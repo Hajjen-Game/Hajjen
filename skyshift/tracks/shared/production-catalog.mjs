@@ -3,12 +3,35 @@ export const PRODUCTION_TRACK=Object.freeze({
  id:'vault',version:'0.28.9.11',name:'NEON VAULT CIRCUIT',
  option:'NEON VAULT — FULL TUNNEL CIRCUIT'
 });
+// The renderer family remains vault; the course and records are independent.
+export const PRODUCTION_RIFT=Object.freeze({id:'rift',version:'0.30.0',name:'NEON RIFT CIRCUIT',option:'NEON RIFT — DYNAMIC 3D CIRCUIT'});
+export function isRiftCourse(search=typeof location==="undefined"?"":location.search){
+ const q=new URLSearchParams(search||"");
+ return (q.get("track")==="vault"&&q.get("course")==="rift"&&q.get("v")==="0.30.0"||q.get("track")==="rift")&&q.get("vaultJump")!=="0";
+}
+export function selectProductionCourse(href,id){
+ const url=new URL(href);
+ url.searchParams.set("track","vault");url.searchParams.set("vaultJump","1");
+ if(id==="rift"){url.searchParams.set("course","rift");url.searchParams.set("v","0.30.0");}
+ else{url.searchParams.delete("course");url.searchParams.set("v","0.29.8.2");}
+ return url.href;
+}
+export function hyperRecordConfig(base,rift=false){
+ return {...base,storageKey:rift?"skyshift-time-trial-ghost-rift-0300":"skyshift-time-trial-ghost-vault-hyper-0297",
+  ...(rift?{trackId:"neon-rift-0300"}:{}),trackRevision:base.trackRevision+"|hyper-0297"};
+}
 export const PRODUCTION_RELEASE_NAME='Authoritative Vault Deck Geometry';
 export const VAULT_JUMP_RELEASE='0.29.0';
 export const VAULT_POLISH_RELEASE='0.29.1';
 export const VAULT_COMPACT_RELEASE='0.29.2';
 export function productionRouteUrl(href){
  const url=new URL(href);
+ if(isRiftCourse(url.search)){
+  const next=new URL(selectProductionCourse(url.href,"rift"));
+  for(const key of ['sharedTunnel','trueSharedRenderer','curveDeck'])next.searchParams.delete(key);
+  return next.href;
+ }
+ url.searchParams.delete("course");
  url.searchParams.set('track',PRODUCTION_TRACK.id);
  const requested=url.searchParams.get('vaultJump');
  const version=url.searchParams.get('v');

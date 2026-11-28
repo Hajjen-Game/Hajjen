@@ -81,10 +81,11 @@ function stepFlight(st,dt,control={}){
  // stunt-preparation command and yaw was multiplied by 0.065 (−93.5%).
  // Require an ACTUAL imminent gap, not just a placeholder jump descriptor.
  // This also preserves Skyline's intended ~100m pre-launch trick window.
+ const approaching=TRIAL.multipleJumps?nextGap(st.s):SKYLINE_LEAP;
  const preArming=control.grip===true&&st.grounded&&
-  Boolean(nextGap(st.s))&&
-  lapS>=SKYLINE_LEAP.approachStart-40&&lapS<SKYLINE_LEAP.start&&
-  st.lastJumpLap!==st.lap;
+  Boolean(nextGap(st.s))&&Boolean(approaching)&&
+  lapS>=approaching.approachStart-40&&lapS<approaching.start&&
+  (TRIAL.multipleJumps?(st.lastJumpLap!==st.lap||st.lastJumpId!==approaching.id):st.lastJumpLap!==st.lap);
  const tricking=control.grip===true&&
   ((!st.grounded&&st.trickLaunchLap>0)||preArming);
  if(preArming)st.gripPreArmTicks++;
@@ -243,14 +244,16 @@ function stepFlight(st,dt,control={}){
  // Authentic road lip, rather than cosmetic jump: below the leap the
  // indexed top deck and raised barriers are both absent.
  const lipLap=Math.floor(beforeS/CIRCUIT.lapLength)+1;
- const lipS=(lipLap-1)*CIRCUIT.lapLength+SKYLINE_LEAP.start;
+ const takeoffJump=TRIAL.multipleJumps?gapAt(st.s):SKYLINE_LEAP;
+ const lipS=(lipLap-1)*CIRCUIT.lapLength+(takeoffJump?.start??Infinity);
  const takeoff=wasGrounded&&beforeS<lipS&&st.s>=lipS&&
-   st.s-beforeS<5&&st.currentSpeed>=SKYLINE_LEAP.minTakeoffSpeed&&
+   st.s-beforeS<5&&st.currentSpeed>=takeoffJump.minTakeoffSpeed&&
    Math.abs(st.lateral)<guardrailLateralLimit(st.s);
  if(takeoff){
-  st.grounded=false;st.vy=SKYLINE_LEAP.launchVelocity+
+  st.grounded=false;st.vy=takeoffJump.launchVelocity+
    clamp((st.currentSpeed-TRIAL.startSpeed)*.013,0,.95);
   st.autoLaunches++;st.jumps++;st.lastJumpLap=lipLap;
+  if(TRIAL.multipleJumps)st.lastJumpId=takeoffJump.id;
   beginAirTrick(st,lipLap);
   jumped=true;
  }else if(wasGrounded&&!solid){st.grounded=false;st.vy=0;}
@@ -273,8 +276,12 @@ function stepFlight(st,dt,control={}){
    }
    st.y=ground+TRIAL.hoverHeight*groundNormalY;st.vy=0;
    st.grounded=true;st.landings++;landed=true;
-   if(st.lastJumpLap===Math.floor(st.s/CIRCUIT.lapLength)+1)
-    st.cleanLeapLandings++;
+   if(st.lastJumpLap===Math.floor(st.s/CIRCUIT.lapLength)+1){
+    if(TRIAL.multipleJumps){
+     const key=st.lastJumpLap+":"+st.lastJumpId;
+     if(st.lastJumpId&&!st.clearedGaps.includes(key)){st.clearedGaps.push(key);st.cleanLeapLandings++;}
+    }else st.cleanLeapLandings++;
+   }
   }
  }
  // Evaluate the roll only while physically airborne. SKYLINE LEAP launches
@@ -372,6 +379,7 @@ function stepFlight(st,dt,control={}){
    st.trickVisualAngle=0;st.landingBoostTimer=0;
    st.landingBoostMultiplier=1;
    st.lastJumpLap=0;
+   if(TRIAL.multipleJumps)st.lastJumpId=null;
    st.vy=0;st.grounded=true;st.lastSteerSign=0;
    st.boostTimer=0;st.boostMultiplier=1;st.currentSpeed=st.zoneCruiseSpeed;
   }

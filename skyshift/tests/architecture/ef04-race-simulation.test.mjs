@@ -639,3 +639,25 @@ test('0.30.1 exhaust guard extends the existing shader once, independent of soli
  assert.match(shader,/p\+=deckN\*max\(0\.,\.025-dot\(p-deckP,deckN\)\)/);
  assert.equal(installPlumeDeckGuard(material,V),u);assert.equal(material.vertexShader,shader);
 });
+
+test('0.30.1 grade fallback: yaw-local pitch corrects a longitudinal collision without changing classic angles or root',()=>{
+ const pitch=.20,yaw=Math.PI,roll=.60,c=Math.cos(pitch),q=Math.sin(pitch);
+ const n={x:0,y:c,z:-q},p={x:0,y:.96*c,z:-.96*q};
+ const rot={x:pitch,y:yaw,z:roll,order:'XYZ'},matrix={elements:[]};
+ const root={position:p,rotation:rot,matrixWorld:matrix,visible:true,children:[],
+  updateMatrixWorld(){
+   const a=Math.cos(rot.z),b=Math.sin(rot.z);
+   // Yaw PI, pitch .20. XYZ has pitch about world X; YXZ about craft X.
+   matrix.elements=rot.order==='XYZ'
+    ?[-a,c*b,q*b,0,b,c*a,q*a,0,0,q,-c,0,p.x,p.y,p.z,1]
+    :[-a,c*b,-q*b,0,b,c*a,-q*a,0,0,-q,-c,0,p.x,p.y,p.z,1];
+  },
+  traverse(fn){fn(this);this.children.forEach(fn);}};
+ const mesh={isMesh:true,visible:true,parent:root,name:'solid hull',geometry:{boundingBox:{min:{x:-2.9,y:-.082,z:-3},max:{x:2.9,y:.3,z:3}}},matrixWorld:matrix};root.children.push(mesh);
+ const guard=createAdaptiveGripBanking({onRoad:()=>true,positionAt:()=>({x:0,y:0,z:0}),surfaceNormalAt:()=>n});
+ guard.bind(root);const before={...p};
+ const result=guard.apply(root,{s:1112,lateral:0,grounded:true},1/60);
+ assert.ok(result.localAxisFallback,JSON.stringify(result));assert.ok(result.afterMeters>=.044999&&!result.unresolved,JSON.stringify(result));
+ assert.equal(rot.order,'YXZ');assert.equal(rot.x,pitch);assert.equal(rot.y,yaw);assert.deepEqual(p,before);
+ assert.equal(guard.stats().localAxisFrames,1);
+});

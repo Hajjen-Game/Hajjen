@@ -74,12 +74,12 @@ function guardVertices(entry,road,n){
  entry.modified=entry.kind==="jet"&&peak>0;return peak;
 }
 export function createAdaptiveGripBanking({onRoad,positionAt,surfaceNormalAt,Vector3}){
- let root=null,hull=[],effects=[],previousDelta=0,correctedFrames=0,unresolvedFrames=0,peakBankCorrection=0,peakJetCorrection=0;
+ let root=null,hull=[],effects=[],previousDelta=0,correctedFrames=0,unresolvedFrames=0,peakBankCorrection=0,peakJetCorrection=0,localAxisFrames=0;
  const pivot={x:0,y:0,z:0},axis={x:0,y:0,z:1},rotated={x:0,y:1,z:0},shownHull=[];
- const blank=()=>({active:false,beforeMeters:null,afterMeters:null,bankCorrectionRadians:0,rootTranslationMeters:0,unresolved:false,meshes:0,shaderPlumes:0});
+ const blank=()=>({active:false,beforeMeters:null,afterMeters:null,bankCorrectionRadians:0,rootTranslationMeters:0,unresolved:false,localAxisFallback:false,meshes:0,shaderPlumes:0});
  let last=blank();
  function disableEffects(){for(const e of effects){if(e.kind==="plume")e.u.uGripDeckActive.value=0;else restoreJet(e);}}
- function reset(){disableEffects();previousDelta=0;correctedFrames=0;unresolvedFrames=0;peakBankCorrection=0;peakJetCorrection=0;last=blank();}
+ function reset(){disableEffects();previousDelta=0;correctedFrames=0;unresolvedFrames=0;peakBankCorrection=0;peakJetCorrection=0;localAxisFrames=0;last=blank();}
  function bind(ship){
   reset();root=ship;hull=[];effects=[];if(!root)return;
   root.traverse(mesh=>{
@@ -98,25 +98,43 @@ export function createAdaptiveGripBanking({onRoad,positionAt,surfaceNormalAt,Vec
   }
   const road=positionAt(view.s,view.lateral,0),n=surfaceNormalAt(view.s);
   ship.updateMatrixWorld(true);
-  const m=ship.matrixWorld.elements,sz=Math.hypot(m[8],m[9],m[10]),sx=Math.hypot(m[0],m[1],m[2]),sy=Math.hypot(m[4],m[5],m[6]);
-  if(!sx||!sy||!sz){previousDelta=0;disableEffects();last=blank();return last;}
-  pivot.x=m[12];pivot.y=m[13];pivot.z=m[14];axis.x=m[8]/sz;axis.y=m[9]/sz;axis.z=m[10]/sz;
-  // Roll axis is world R_x R_y * Z for the existing XYZ hull Euler order.
-  const neutralDelta=Math.atan2(-(m[0]*n.x+m[1]*n.y+m[2]*n.z)/sx,(m[4]*n.x+m[5]*n.y+m[6]*n.z)/sy);
-  const base=(pivot.x-road.x)*n.x+(pivot.y-road.y)*n.y+(pivot.z-road.z)*n.z;
   shownHull.length=0;for(const e of hull)if(visible(e.mesh,root))shownHull.push(e);
   if(!shownHull.length){previousDelta=0;disableEffects();last=blank();return last;}
-  const clearance=delta=>{
-   const rn=delta?inverseRollNormal(n,axis,delta,rotated):n;
-   let min=Infinity;for(const e of shownHull)min=Math.min(min,base+boxPlaneMinimum(e.box,e.mesh.matrixWorld.elements,pivot,rn));return min;
-  };
-  const solved=chooseSafeRoll(clearance,neutralDelta,previousDelta,dt);
+  function solve(){
+   const m=ship.matrixWorld.elements,sz=Math.hypot(m[8],m[9],m[10]),sx=Math.hypot(m[0],m[1],m[2]),sy=Math.hypot(m[4],m[5],m[6]);
+   if(!sx||!sy||!sz)return null;
+   pivot.x=m[12];pivot.y=m[13];pivot.z=m[14];axis.x=m[8]/sz;axis.y=m[9]/sz;axis.z=m[10]/sz;
+   // Both XYZ and YXZ put the local Z rotation last. Project the road
+   // normal into that roll plane to find the road-aligned attitude.
+   const neutralDelta=Math.atan2(-(m[0]*n.x+m[1]*n.y+m[2]*n.z)/sx,(m[4]*n.x+m[5]*n.y+m[6]*n.z)/sy);
+   const base=(pivot.x-road.x)*n.x+(pivot.y-road.y)*n.y+(pivot.z-road.z)*n.z;
+   const clearance=delta=>{
+    const rn=delta?inverseRollNormal(n,axis,delta,rotated):n;
+    let min=Infinity;for(const e of shownHull)min=Math.min(min,base+boxPlaneMinimum(e.box,e.mesh.matrixWorld.elements,pivot,rn));return min;
+   };
+   return chooseSafeRoll(clearance,neutralDelta,previousDelta,dt);
+  }
+  let solved=solve();
+  if(!solved){previousDelta=0;disableEffects();last=blank();return last;}
+  const classicBefore=solved.before;
+  let localAxisFallback=false;
+  // Classic XYZ treats the slope pitch as a world-X rotation. On a
+  // turning, graded deck that can tilt the longitudinal axis across
+  // the surface, and no Z roll can restore clearance. Only then try
+  // the same requested yaw/pitch/roll angles in yaw-local (YXZ) order.
+  // Never change the position or angle inputs; preserve the classic
+  // transform whenever its roll-only solution is safe.
+  if(solved.unresolved&&ship.rotation.order==="XYZ"){
+   ship.rotation.order="YXZ";ship.updateMatrixWorld(true);
+   const candidate=solve();
+   if(candidate&&candidate.after>solved.after){
+    solved=candidate;localAxisFallback=true;localAxisFrames++;
+   }else{ship.rotation.order="XYZ";ship.updateMatrixWorld(true);}
+  }
   previousDelta=solved.delta;
-  // The actual ship is a direct scene child, and only its Z Euler changes.
-  // Position, X/Y angles, scale, camera and authoritative state are untouched.
-  if(solved.delta){ship.rotation.z+=solved.delta;ship.updateMatrixWorld(true);correctedFrames++;}
-  // Validate actual post-rotation transformed solid bounds rather than merely
-  // report predicted clearance. Unsolvable pose remains explicitly visible.
+  if(solved.delta||localAxisFallback){
+   ship.rotation.z+=solved.delta;ship.updateMatrixWorld(true);correctedFrames++;
+  }
   let after=Infinity;for(const e of shownHull)after=Math.min(after,boxPlaneMinimum(e.box,e.mesh.matrixWorld.elements,road,n));
   const unresolved=after<GRIP_HULL_MARGIN-1e-6;if(unresolved)unresolvedFrames++;
   let shaderPlumes=0;
@@ -128,8 +146,8 @@ export function createAdaptiveGripBanking({onRoad,positionAt,surfaceNormalAt,Vec
    }else if(visible(e.mesh,root))peakJetCorrection=Math.max(peakJetCorrection,guardVertices(e,road,n));else restoreJet(e);
   }
   peakBankCorrection=Math.max(peakBankCorrection,Math.abs(solved.delta));
-  last={active:true,beforeMeters:solved.before,afterMeters:after,bankCorrectionRadians:solved.delta,rootTranslationMeters:0,unresolved,meshes:shownHull.length,shaderPlumes};
+  last={active:true,beforeMeters:classicBefore,afterMeters:after,bankCorrectionRadians:solved.delta,rootTranslationMeters:0,unresolved,localAxisFallback,meshes:shownHull.length,shaderPlumes};
   return last;
  }
- return Object.freeze({bind,reset,apply,stats:()=>({version:"0.30.1",marginMeters:GRIP_HULL_MARGIN,exhaustMarginMeters:GRIP_EXHAUST_MARGIN,correctedFrames,unresolvedFrames,peakBankCorrectionDegrees:peakBankCorrection*180/Math.PI,peakJetCorrectionMeters:peakJetCorrection,...last})});
+ return Object.freeze({bind,reset,apply,stats:()=>({version:"0.30.1",marginMeters:GRIP_HULL_MARGIN,exhaustMarginMeters:GRIP_EXHAUST_MARGIN,correctedFrames,unresolvedFrames,localAxisFrames,peakBankCorrectionDegrees:peakBankCorrection*180/Math.PI,peakJetCorrectionMeters:peakJetCorrection,...last})});
 }

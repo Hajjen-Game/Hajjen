@@ -5196,7 +5196,7 @@ try{
   };
   if(adaptiveGripEnabled)window.__skyshiftAdaptiveGripProof=()=>{
    if(uiState.mode!=="playing"||activeShipId!=="manta")throw Error("Adaptive GRIP QA requires live Manta");
-   const saved={position:ship.position.clone(),quaternion:ship.quaternion.clone(),scale:ship.scale.clone(),cameraPosition:camera.position.clone(),cameraQuaternion:camera.quaternion.clone()};
+   const saved={position:ship.position.clone(),quaternion:ship.quaternion.clone(),scale:ship.scale.clone(),cameraPosition:camera.position.clone(),cameraQuaternion:camera.quaternion.clone(),rotationOrder:ship.rotation.order};
    const priorMode=velocityCinematography.stats().mode,rows=[];
    const s=isRift()?957:flight.s,p=positionAt(s,0,0),n=surfaceNormalAt(s),heading=headingAt(s);
    const sample={...flight,s,lateral:0,grounded:true};
@@ -5208,20 +5208,20 @@ try{
     for(const direction of [-1,1]){
      shipPresentation.resetGroundClearance();
      ship.position.set(p.x+n.x*(TRIAL.hoverHeight-.09),p.y+n.y*(TRIAL.hoverHeight-.09),p.z+n.z*(TRIAL.hoverHeight-.09));
-     ship.rotation.set(pitchAt(s),-heading,direction*.60-bankAt(s));
+     ship.rotation.set(pitchAt(s),-heading,direction*.60-bankAt(s),"XYZ");
      sideThrusters.frame(1,direction,0);reactiveWingFlaps.frame(1/30,{steering:direction,gripIntensity:1,yawRate:direction});
      premiumFX.frame({dt:1/60,playing:true,flight:{forwardSpeed:105,boostMultiplier:1.4},ship,sectorColor:COLOR[zoneWave.playerStage].color,motionWeight:cinematicState,velocity:velocityState,presence:velocityPresence});
      const before=ship.position.clone(),roll=ship.rotation.z,pitch=ship.rotation.x,yaw=ship.rotation.y;
      const beforePng=capture();
      const result=shipPresentation.applyAdaptiveGrip(ship,sample,1/60,true);
      const afterPng=capture();
-     rows.push({direction,result,translation:ship.position.distanceTo(before),unchangedPitch:ship.rotation.x===pitch,unchangedYaw:ship.rotation.y===yaw,roll,afterRoll:ship.rotation.z,beforePng,afterPng});
+     rows.push({direction,result,translation:ship.position.distanceTo(before),unchangedPitch:ship.rotation.x===pitch,unchangedYaw:ship.rotation.y===yaw,roll,afterRoll:ship.rotation.z,rotationOrder:ship.rotation.order,pitch,heading,station:s,beforePng,afterPng});
     }
     const beforeAir=ship.rotation.z;
     const airborne=shipPresentation.applyAdaptiveGrip(ship,{...sample,grounded:false},1/60,true);
     return {rows,airborne,airRollUnchanged:beforeAir===ship.rotation.z,bankDegrees:bankDegreesAt(s),physical:{s:flight.s,y:flight.y,heading:flight.heading,elapsed:flight.elapsed}};
    }finally{
-    shipPresentation.resetGroundClearance();ship.position.copy(saved.position);ship.quaternion.copy(saved.quaternion);ship.scale.copy(saved.scale);ship.updateMatrixWorld(true);
+    shipPresentation.resetGroundClearance();ship.rotation.order=saved.rotationOrder;ship.position.copy(saved.position);ship.quaternion.copy(saved.quaternion);ship.scale.copy(saved.scale);ship.updateMatrixWorld(true);
     camera.position.copy(saved.cameraPosition);camera.quaternion.copy(saved.cameraQuaternion);camera.updateMatrixWorld(true);
     sideThrusters.frame(0,0,0);velocityCinematography.setMode(priorMode);
    }

@@ -17,16 +17,19 @@ function verifyAdaptiveGrip(proof,label){
  assert.equal(proof.rows.length,2);
  for(const row of proof.rows){
   const r=row.result;
+  for(const key of ['beforePng','afterPng'])writeFileSync(join(out,'adaptive-grip-'+label+'-'+row.direction+'-'+key+'.png'),Buffer.from(row[key].split(',')[1],'base64'));
   assert.ok(r.beforeMeters<0,JSON.stringify(r));
   assert.ok(r.afterMeters>=.0449&&!r.unresolved,JSON.stringify(r));
-  assert.ok(Math.abs(r.bankCorrectionRadians)>0&&Math.abs(r.bankCorrectionRadians)<.65,JSON.stringify(r));
+  assert.ok(Math.abs(r.bankCorrectionRadians)>0||r.localAxisFallback,JSON.stringify(r));
+  assert.ok(Math.abs(r.bankCorrectionRadians)<=Math.PI,JSON.stringify(r));
+  assert.equal(row.rotationOrder,r.localAxisFallback?'YXZ':'XYZ');
   assert.equal(row.translation,0,'classic root position must never move');
   assert.equal(r.rootTranslationMeters,0);
   assert.ok(row.unchangedPitch&&row.unchangedYaw);
   assert.ok(r.meshes>0&&r.shaderPlumes===1);
   assert.notEqual(row.beforePng,row.afterPng,'actual corrected visual frame must change');
   for(const key of ['beforePng','afterPng']){
-   writeFileSync(join(out,'adaptive-grip-'+label+'-'+row.direction+'-'+key+'.png'),Buffer.from(row[key].split(',')[1],'base64'));delete row[key];
+   delete row[key];
   }
  }
  assert.equal(proof.airborne.active,false);assert.equal(proof.airborne.bankCorrectionRadians,0);

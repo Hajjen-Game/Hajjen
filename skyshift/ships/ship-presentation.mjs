@@ -32,6 +32,9 @@ export function createShipPresentation({
  // bank, collision and camera target remain completely unchanged.
  ship.position.x-=Math.sin(view.heading)*velocityState.recoilMeters;
  ship.position.z+=Math.cos(view.heading)*velocityState.recoilMeters;
+ // Every frame starts from the original Euler convention. The adaptive
+ // guard may use yaw-local pitch only if roll alone cannot clear the road.
+ if(adaptiveGrip&&ship.rotation.order!=="XYZ")ship.rotation.order="XYZ";
  // Cosmetic nose alignment <2 degrees; authoritative world yaw unchanged.
  ship.rotation.y=-view.heading+cinematic.noseYaw;
  // Extra craft attitude is visual-only; heading and yaw rate are already

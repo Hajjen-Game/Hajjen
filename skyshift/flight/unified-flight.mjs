@@ -16,11 +16,11 @@ export function createUnifiedFlightRig({
 }){
  return {
   config:{flightTuning,cinematicTuning,headingAt,surfaceHeightAt,
-   hoverHeight,cameraGain,lapLength,magneticWall,corkscrew,lateralThrustGrip},
+   hoverHeight,cameraGain,lapLength,magneticWall,corkscrew,...(lateralThrustGrip?{lateralThrustGrip:true}:{})},
   motionInput:{trackBank:0,steering:0,sideVelocity:0,yawRate:0,vy:0,heading:0},
   signatureInput:{steering:0,yawRate:0,gripIntensity:0,speed:0,
    boostMultiplier:1,grounded:true,verticalSpeed:0,trickActive:false,
-   wall:false,corkscrew:false},
+   wall:false,corkscrew:false,...(lateralThrustGrip?{lateralThrustGrip:true}:{})},
   kineticInput:{speed:0,steering:0,yawRate:0,gripIntensity:0,
    grounded:true,clearance:0,wall:false,corkscrew:false},
   clearance:0,wall:false,corkscrew:false,updates:0,
@@ -50,7 +50,6 @@ function advanceUnifiedFlightRig(rig,view,flight,dt,time,playing,
  rig.wall=wall;rig.corkscrew=screw;
  const sig=rig.signatureInput;
  sig.steering=view.steering;sig.yawRate=ordinaryYaw;
- sig.lateralThrustGrip=c.lateralThrustGrip;
  sig.gripIntensity=flight.gripIntensity;sig.speed=flight.currentSpeed;
  sig.boostMultiplier=Math.max(flight.boostMultiplier,flight.landingBoostMultiplier);
  sig.grounded=view.grounded;sig.verticalSpeed=view.vy??flight.vy;

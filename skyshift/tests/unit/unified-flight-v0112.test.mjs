@@ -123,3 +123,12 @@ test("unified presentation produces legacy hull, kinetic and camera springs, inc
  resetUnifiedFlightRig(rig);
  assert.equal(rig.updates,0);
 });
+
+test("optional GRIP yaw interpolates across activation, release and reused legacy snapshots",()=>{
+ const old={worldX:0,worldZ:0,y:1,heading:0,s:5,lateral:0,steering:.5,vy:0,yawRate:.2,sideVelocity:0,grounded:true};
+ const a=capturePose(old),b=capturePose({...old,gripYawRate:.5}),out={};
+ assert.equal(interpolatePose(a,b,.5,out).gripYawRate,.25);
+ assert.equal(interpolatePose(b,a,.5,out).gripYawRate,.25);
+ assert.equal(capturePose(old,b),b);assert.equal('gripYawRate' in b,false);
+ assert.deepEqual(interpolatePose(a,b,.5,out),legacyInterpolate(a,b,.5));
+});

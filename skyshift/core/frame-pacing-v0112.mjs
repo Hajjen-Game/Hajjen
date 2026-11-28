@@ -16,7 +16,9 @@ export function capturePose(f,out={}){
  out.heading=f.heading;out.s=f.s;out.lateral=f.lateral;
  out.steering=f.steering;out.vy=f.vy;out.yawRate=f.yawRate;
  out.sideVelocity=f.sideVelocity;out.grounded=f.grounded;
- out.gripYawRate=f.gripYawRate??0;
+ // Keep legacy snapshot shape exact when the optional signal is absent.
+ if(f.gripYawRate!==undefined)out.gripYawRate=f.gripYawRate;
+ else if('gripYawRate' in out)delete out.gripYawRate;
  out.trickVisualAngle=f.trickVisualAngle??0;
  out.trickActive=f.trickActive??false;
  return out;
@@ -35,7 +37,10 @@ export function interpolatePose(previous,current,alpha,out={}){
  const t=clamp01(alpha);
  for(const key of INTERPOLATED_FIELDS)
   out[key]=previous[key]+(current[key]-previous[key])*t;
- out.gripYawRate=(previous.gripYawRate??0)+((current.gripYawRate??0)-(previous.gripYawRate??0))*t;
+ if(previous.gripYawRate!==undefined||current.gripYawRate!==undefined){
+  const a=previous.gripYawRate??0,b=current.gripYawRate??0;
+  out.gripYawRate=a+(b-a)*t;
+ }else if('gripYawRate' in out)delete out.gripYawRate;
  out.heading=interpolateAngle(previous.heading,current.heading,t);
  out.grounded=t<.5?previous.grounded:current.grounded;
  out.trickActive=t<.5?previous.trickActive:current.trickActive;

@@ -21,8 +21,10 @@ const [selection,layout,trial,track3d,risk,boost,smooth,premium,aero,shadow,tt,r
 const src=p=>readFileSync(new URL("../../"+p,import.meta.url),"utf8");
 const near=(a,b,eps=1e-7)=>assert.ok(Math.abs(a-b)<eps,
  "expected "+a+" ≈ "+b);
-test("two independent track choices exist; Aurora truly selected",()=>{
- assert.equal(selection.TRACKS_0160.length,3);
+test("four independent course identities exist; Aurora truly selected",()=>{
+ assert.deepEqual(selection.TRACKS_0160.map(t=>t.id),["skyline","aurora","vault","rift"]);
+ assert.equal(new Set(selection.TRACKS_0160.map(t=>t.trackRevision)).size,4);
+ assert.ok(selection.TRACKS_0160.find(t=>t.id==="rift"&&!t.hasRiskLines&&!t.hasSkylineChallenges));
  assert.equal(selection.parseTrackId("?track=vault"),"vault");
  assert.equal(selection.ACTIVE_TRACK_0160.id,"aurora");
  assert.equal(selection.parseTrackId("?track=skyline"),"skyline");

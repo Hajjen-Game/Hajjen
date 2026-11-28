@@ -5,6 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {TRACKS_0160} from '../../tracks/shared/track-selection-v0160.mjs';
+import {RIFT_SECTIONS} from '../../tracks/rift/rift-layout.mjs';
+import {VAULT_SECTIONS_0270} from '../../tracks/vault/full-tunnel-layout-v0270.mjs';
+import {productionRouteUrl,isRiftCourse} from '../../tracks/shared/production-catalog.mjs';
 import {SHARED_TUNNEL_STYLE_0280,SHARED_TUNNEL_ROUTES_0280,
  makeTunnelPlan0280} from '../../tunnel/shared-tunnel-architecture-v0280.mjs';
 import {buildSharedTunnelSection0280} from '../../tunnel/structural-tunnel-v0213.mjs';
@@ -15,9 +18,12 @@ import {planTrueSharedTunnel0281,adaptSourcePosition0281,
 const rootRead=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 const pos=(s,lateral,height)=>({x:lateral,y:height,z:s});
 
-test('Stage N: all three shipped routes have one shared style and separate geometry',()=>{
- assert.deepEqual(TRACKS_0160.map(t=>t.id),['skyline','aurora','vault']);
- assert.equal(new Set(TRACKS_0160.map(t=>t.trackRevision)).size,3);
+test('Stage N: all four course identities have one shared style and separate geometry',()=>{
+ assert.deepEqual(TRACKS_0160.map(t=>t.id),['skyline','aurora','vault','rift']);
+ assert.equal(new Set(TRACKS_0160.map(t=>t.trackRevision)).size,4);
+ assert.notDeepEqual(RIFT_SECTIONS,VAULT_SECTIONS_0270);
+ const riftRoute=new URL(productionRouteUrl('https://example.test/skyshift/?track=rift&v=0.30.0'));
+ assert.ok(isRiftCourse(riftRoute.search));assert.equal(riftRoute.searchParams.get('track'),'vault');
  const configs={
   skyline:makeTunnelPlan0280({track:'skyline',trackLength:3400}),
   aurora:makeTunnelPlan0280({track:'aurora',trackLength:3400}),
@@ -37,12 +43,14 @@ test('Stage N: all three shipped routes have one shared style and separate geome
  assert.equal(SHARED_TUNNEL_ROUTES_0280.skyline.segments[0].fixturePreset,'skyline-original-0265');
  assert.equal(SHARED_TUNNEL_ROUTES_0280.vault.segments[0].fixturePreset,'vault-source-0273');
  for(const track of TRACKS_0160){
+  // Rift explicitly shares the Vault renderer family, not a fourth renderer.
+  const family=track.id==='rift'?riftRoute.searchParams.get('track'):track.id;
   const runtime=createSharedTunnelRuntime0280({}, {},{
-   track:track.id,trackLength:3400,positionAt:pos,lowMemory:track.id==='vault'
+   track:family,trackLength:3400,positionAt:pos,lowMemory:family==='vault'
   });
   assert.equal(runtime.audit().styleId,SHARED_TUNNEL_STYLE_0280.id);
-  assert.equal(runtime.audit().track,track.id);
-  assert.equal(runtime.audit().sectionCount,configs[track.id].intervals.length);
+  assert.equal(runtime.audit().track,family);
+  assert.equal(runtime.audit().sectionCount,configs[family].intervals.length);
   runtime.dispose();
  }
 });

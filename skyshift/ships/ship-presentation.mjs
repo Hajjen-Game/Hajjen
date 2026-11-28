@@ -5,7 +5,7 @@ import {createAdaptiveGripBanking} from "./adaptive-grip-banking.mjs";
 export function createShipPresentation({
  Vector3,onRoad,surfaceNormalAt,positionAt,bankAt,pitchAt,TRIAL,BOOST_CONFIG,
  NEON_TUNING,SPECTRAL_WHITE,waveResonanceStrength,spectralChargeStrength,
- engineLightFactor,clamp,groundClearanceEnabled=false,adaptiveGripEnabled=false
+ engineLightFactor,clamp,groundClearanceEnabled=false,adaptiveGripEnabled=false,lateralThrustGrip=false
 }){
  const SHADOW_NORMAL=new Vector3(),SHADOW_PLANE_NORMAL=new Vector3(0,0,1);
  const groundClearance=groundClearanceEnabled?createGroundClearance({onRoad,positionAt,surfaceNormalAt}):null;
@@ -49,9 +49,9 @@ export function createShipPresentation({
  const roadBank=bankAt(view.s);
  const naturalRoll=motion.roll-roadBank-
   (view.trickVisualAngle??0)-
-   Math.sign(flight.gripDirection)*flight.gripIntensity*.058+
+   (lateralThrustGrip?0:Math.sign(flight.gripDirection)*flight.gripIntensity*.058)+
    signatureFlight.roll+velocityPresence.hullRoll+
-   racingExperience.hullCarve*
+   (lateralThrustGrip?0:racingExperience.hullCarve)*
     (view.grounded&&!motionRig.wall&&!motionRig.corkscrew?1:0);
  // NO ship-specific banking/GRIP restrictions. Both hulls receive
  // exactly the same physical input-derived, cinematic presentation roll.

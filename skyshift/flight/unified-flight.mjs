@@ -12,11 +12,11 @@ export const UNIFIED_FLIGHT_0112=Object.freeze({
 });
 export function createUnifiedFlightRig({
  flightTuning,cinematicTuning,headingAt,surfaceHeightAt,
- hoverHeight,cameraGain,lapLength,magneticWall,corkscrew
+ hoverHeight,cameraGain,lapLength,magneticWall,corkscrew,lateralThrustGrip=false
 }){
  return {
   config:{flightTuning,cinematicTuning,headingAt,surfaceHeightAt,
-   hoverHeight,cameraGain,lapLength,magneticWall,corkscrew},
+   hoverHeight,cameraGain,lapLength,magneticWall,corkscrew,lateralThrustGrip},
   motionInput:{trackBank:0,steering:0,sideVelocity:0,yawRate:0,vy:0,heading:0},
   signatureInput:{steering:0,yawRate:0,gripIntensity:0,speed:0,
    boostMultiplier:1,grounded:true,verticalSpeed:0,trickActive:false,
@@ -39,7 +39,9 @@ function advanceUnifiedFlightRig(rig,view,flight,dt,time,playing,
  const physicalDt=playing?dt:0;
  const m=rig.motionInput;
  m.trackBank=0;m.steering=view.steering;
- m.sideVelocity=view.sideVelocity;m.yawRate=view.yawRate;
+ m.sideVelocity=view.sideVelocity;
+ const ordinaryYaw=c.lateralThrustGrip?view.yawRate-(view.gripYawRate??0):view.yawRate;
+ m.yawRate=ordinaryYaw;
  m.vy=view.vy;m.heading=view.heading;
  stepFlightMotion(motion,m,physicalDt,time,c.flightTuning);
  const localS=((view.s%c.lapLength)+c.lapLength)%c.lapLength;
@@ -47,7 +49,8 @@ function advanceUnifiedFlightRig(rig,view,flight,dt,time,playing,
  const screw=localS>=c.corkscrew.start&&localS<c.corkscrew.end;
  rig.wall=wall;rig.corkscrew=screw;
  const sig=rig.signatureInput;
- sig.steering=view.steering;sig.yawRate=view.yawRate;
+ sig.steering=view.steering;sig.yawRate=ordinaryYaw;
+ sig.lateralThrustGrip=c.lateralThrustGrip;
  sig.gripIntensity=flight.gripIntensity;sig.speed=flight.currentSpeed;
  sig.boostMultiplier=Math.max(flight.boostMultiplier,flight.landingBoostMultiplier);
  sig.grounded=view.grounded;sig.verticalSpeed=view.vy??flight.vy;

@@ -110,6 +110,29 @@ test('root ownership progresses without resurrecting old root files',()=>{
  console.log('SKYSHIFT_EF08_CURRENT_CONTRACTS '+JSON.stringify({rootFiles:roots.length,retiredRootFiles:cohort.roots.length,retiredNestedSourceFiles:(cohort.sourceFiles||[]).length,relocatedRootFiles:rootRelocations.moves.length,retiredUnitFiles:cohort.unitTests.length,retiredMigrationFiles:cohort.architectureTests.length,retiredBrowserFiles:(cohort.browserTests||[]).length,retiredBytes:retired.reduce((n,f)=>n+f.bytes,0),liveGraph:graph.size}));
 });
 
+// 0.30.0 adds exactly one course data dependency and the explicit Rift
+// boost selection. Reverse only the reviewed hunks for archive comparison.
+// Both identity guards continue to check all original bytes and edges.
+const riftBoostPath='skyshift/flight/boost/risk-reward-v0160.mjs';
+const riftBoostDataPath='skyshift/tracks/rift/rift-layout.mjs';
+const riftBoostImport='import {RIFT_BOOST_PADS,RIFT_RACE_BOOST_PADS} from "../../tracks/rift/rift-layout.mjs";\n';
+function reverseRiftBoostExtension(path,source){
+ if(path!==riftBoostPath)return source;
+ assert.ok(tracked.has(riftBoostDataPath)&&existsSync(resolve(repo,riftBoostDataPath)),'Rift boost data owner must be tracked');
+ const changes=[
+  ['import {ACTIVE_TRACK_0160,isAurora}', 'import {ACTIVE_TRACK_0160,isAurora,isRift}'],
+  ['',riftBoostImport],
+  ['standardBoostPadsPerLap:VAULT_MAIN_BOOST_PADS_0283.length','standardBoostPadsPerLap:isRift()?RIFT_BOOST_PADS.length:VAULT_MAIN_BOOST_PADS_0283.length'],
+  [' VAULT_BOOST_0283_ACTIVE?VAULT_MAIN_BOOST_PADS_0283:BOOST_CHOICES_0151;',' isRift()?RIFT_BOOST_PADS:VAULT_BOOST_0283_ACTIVE?VAULT_MAIN_BOOST_PADS_0283:BOOST_CHOICES_0151;'],
+  [' VAULT_BOOST_0283_ACTIVE?VAULT_RACE_BOOST_PADS_0283:RACE_BOOST_CHOICES_0151;',' isRift()?RIFT_RACE_BOOST_PADS:VAULT_BOOST_0283_ACTIVE?VAULT_RACE_BOOST_PADS_0283:RACE_BOOST_CHOICES_0151;'],
+  [' VAULT_BOOST_0283_ACTIVE?vaultMainBoostAt0283(s,l):skylineRiskChoiceAt(s,l);',' isRift()?RIFT_RACE_BOOST_PADS.find(p=>s>=p.start&&s<p.end&&l>=p.lateralMin&&l<=p.lateralMax)??null:VAULT_BOOST_0283_ACTIVE?vaultMainBoostAt0283(s,l):skylineRiskChoiceAt(s,l);']
+ ];
+ for(const [before,after] of changes.reverse()){
+  assert.equal(source.split(after).length-1,1,path+' exact approved Rift extension inverse anchor');
+  source=source.replace(after,before);
+ }
+ return source;
+}
 // A moved source remains one live owner. Old references are checked only as
 // pinned historical evidence; the recorded path changes must be reversible.
 test('pinned archived ship source relocations preserve exact source identity',()=>{
@@ -117,7 +140,7 @@ test('pinned archived ship source relocations preserve exact source identity',()
  for(const f of rootRelocations.moves.filter(f=>f.historicalArchive)){
   assert.ok(historicalExists(resolve(repo,f.oldPath)));
   if(closedRelocation(f))continue;
-  let destination=readFileSync(resolve(repo,f.newPath),'utf8');
+  let destination=reverseRiftBoostExtension(f.newPath,readFileSync(resolve(repo,f.newPath),'utf8'));
   // 0.29.3.1 intentional runtime extensions, not relocation changes.
   // Undo only the exact reviewed additions, then verify both original hashes.
   // All other edits still fail the historic identity check.
@@ -223,7 +246,12 @@ test('race and boost ownership retains all original relative module targets',()=
  const target=(p,s)=>relative(repo,resolve(dirname(resolve(repo,p)),s.split(/[?#]/)[0])).split(sep).join('/');
  let edges=0;
  for(const f of batch.moves){
-  const source=readFileSync(resolve(repo,f.newPath),'utf8');
+  const liveSource=readFileSync(resolve(repo,f.newPath),'utf8');
+  const source=reverseRiftBoostExtension(f.newPath,liveSource);
+  if(f.newPath===riftBoostPath){
+   assert.equal(specs(liveSource).length,specs(source).length+1,'exactly one new Rift data edge');
+   assert.equal(target(f.newPath,'../../tracks/rift/rift-layout.mjs'),riftBoostDataPath);
+  }
   let original=source;
   for(const e of [...f.pathEdits].reverse()){
    assert.equal(original.split(e.after).length-1,1,f.newPath+' inverse path edit');

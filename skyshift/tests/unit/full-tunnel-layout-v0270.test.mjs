@@ -211,3 +211,51 @@ for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1"
  assert.equal(cmd.status,0,cmd.stderr?.slice(0,3000));
  assert.match(cmd.stdout,/three speed stages/);
 });
+
+test("NEON RIFT 0.30.0: independent closed course, twin leaps and late GRIP",()=>{
+ const code=`
+ globalThis.location={search:"?track=vault&course=rift&v=0.30.0&vaultJump=1"};
+ const assert=(await import("node:assert/strict")).default;
+ const route=await import("./skyshift/tracks/trials/trial-v0165.mjs");
+ const {ACTIVE_TUNNEL_JUMPS,chamberProfileAt}=await import("./skyshift/tracks/vault/vault-mega-jump.mjs");
+ assert.equal(route.TRIAL.id,"neon-rift-0300");assert.equal(route.TRIAL.raceLength,10200);assert.equal(route.CIRCUIT.lapLength,3400);
+ assert.equal(route.GAPS.length,2);assert.equal(ACTIVE_TUNNEL_JUMPS.length,2);assert.equal(route.TRACK_3D.jumpCount,2);
+ assert.ok(route.LOOP_CLOSURE_ERROR_METERS<.001,route.LOOP_CLOSURE_ERROR_METERS);
+ assert.deepEqual(route.validateTrial(),[]);
+ assert.equal(route.elevationAudit().rise,50);
+ const apex=route.COURSE_SEGMENTS.find(t=>t.id==="rift-grip-apex");
+ const k=route.curvatureAt((apex.start+apex.end)/2);
+ const fast=route.TRIAL.endSpeed,slow=route.TRIAL.startSpeed;
+ const normal=v=>route.TRIAL.maxYawRate*route.normalYawFactorAt(v);
+ const grip=v=>route.TRIAL.maxYawRate*route.steeringBalanceAt(v).grip;
+ assert.ok(slow*k<normal(slow));assert.ok(fast*k>normal(fast));assert.ok(fast*.935*k<grip(fast*.935));
+ assert.ok(fast*.935*k>grip(fast*.935)*.85,"late apex needs nearly full authority");
+ assert.ok(Math.abs(route.bankDegreesAt((apex.start+apex.end)/2)-28)<1e-8);
+ for(const j of route.GAPS){
+  assert.ok(route.onRoad(j.start-1,0));assert.ok(!route.onRoad(j.start+1,0));assert.ok(route.onRoad(j.end+1,0));
+  assert.ok(chamberProfileAt(j.start,20,20)[0]>24);
+ }
+ for(let stage=0;stage<9;stage++){
+  const st=route.newFlightState();
+  for(const [index,j] of route.GAPS.entries()){
+   const s=j.start-24,p=route.positionAt(s);
+   Object.assign(st,{s,lateral:0,worldX:p.x,worldZ:p.z,heading:route.headingAt(s),y:route.surfaceHeightAt(s)+route.TRIAL.hoverHeight,vy:0,grounded:true,steering:0,yawRate:0,gripIntensity:0,zoneSpeedStage:stage,zoneCruiseSpeed:route.speedAt(s,stage),currentSpeed:route.speedAt(s,stage),checkpoint:Math.floor(s/340)*340,checkpointsPassed:Math.floor(s/340),landingBoostTimer:0,landingBoostMultiplier:1,boostTimer:0,boostMultiplier:1});
+   let impact=null;
+   for(let i=0;i<1200&&st.cleanLeapLandings<=index&&!st.falls;i++){
+    const rolling=!st.grounded&&!st.trickReady;
+    const r=route.stepFlight(st,1/120,{grip:rolling,steer:rolling?.65:0});if(r.landed)impact=r.landImpact;
+   }
+   assert.equal(st.autoLaunches,index+1,"stage "+stage+" "+j.id);
+   assert.equal(st.falls,0,"stage "+stage+" "+j.id);
+   assert.equal(st.cleanLeapLandings,index+1,"stage "+stage+" "+j.id);
+   assert.equal(st.trickFullRotations,index+1);
+   assert.ok(Number.isFinite(impact)&&impact<=18,"impact "+impact);
+   assert.equal(st.landingBoostActivations,index+1,st.lastTrickFailReason);
+   assert.equal(st.lastJumpId,j.id);assert.ok(st.clearedGaps.includes("1:"+j.id));
+  }
+ }
+ console.log("RIFT_TWIN_LEAPS_OK");
+ `;
+ const cmd=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});
+ assert.equal(cmd.status,0,cmd.stderr?.slice(0,4000));assert.match(cmd.stdout,/RIFT_TWIN_LEAPS_OK/);
+});

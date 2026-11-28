@@ -1,4 +1,4 @@
-import {ACTIVE_TRACK_0160,isAurora,isVault} from "../shared/track-selection-v0160.mjs";
+import {ACTIVE_TRACK_0160,isAurora,isVault,isRift} from "../shared/track-selection-v0160.mjs";
 const isFlowTrack=()=>isAurora()||isVault();
 // SKYSHIFT 0.16.4 — SAME physics for all circuits; geometry only changes course.
 import {BOOST_PADS,BOOST_CONFIG,initBoostState,stepBoostState} from "../../flight/boost/boost-v0160.mjs";
@@ -6,8 +6,9 @@ import {createFlightPhysics} from "../../flight/flight-physics.mjs";
 import {VAULT_JUMP_POLISH_ACTIVE,VAULT_RAIL_SHIELD_DAMAGE,VAULT_HYPER_VELOCITY_ACTIVE} from "../vault/vault-mega-jump.mjs";
 import {createTrackSampler} from "../shared/track-sampler.mjs";
 import {STEERING_AUTHORITY,normalYawFactorAt,yawAuthorityAt,steeringBalanceAt} from "../../flight/steering-authority-v01348.mjs";
+import {RIFT_APEX_PULSES,RIFT_GRIP_APEXES} from "../rift/rift-layout.mjs";
 import {AIR_TRICKS} from "../../flight/air-tricks-v083.mjs";
-import {TRACK_3D,SKYLINE_LEAP,elevationAt,gradeAt,pitchAt,groundNormalAt,jumpAt,upcomingJump,elevationAudit,MAGNETIC_WALL,magneticBankAt,magneticWallAt,CORKSCREW,corkscrewBankAt,corkscrewAt,corkscrewProgressAt} from "../shared/track-3d-v0160.mjs";
+import {TRACK_3D,SKYLINE_LEAP,COURSE_JUMPS,elevationAt,gradeAt,pitchAt,groundNormalAt,jumpAt,upcomingJump,elevationAudit,MAGNETIC_WALL,magneticBankAt,magneticWallAt,CORKSCREW,corkscrewBankAt,corkscrewAt,corkscrewProgressAt} from "../shared/track-3d-v0160.mjs";
 import {CIRCUIT,CIRCUIT_LENGTH,COURSE_SEGMENTS as LOOP_SEGMENTS,
  lapPosition,sectionAt,circuitPlanSummary as baseCircuitPlanSummary} from "../shared/circuit-layout-v0160.mjs";
 export {BOOST_PADS,BOOST_CONFIG,CIRCUIT,TRACK_3D,SKYLINE_LEAP,MAGNETIC_WALL,CORKSCREW,pitchAt,gradeAt,elevationAudit,AIR_TRICKS,STEERING_AUTHORITY,normalYawFactorAt,yawAuthorityAt,steeringBalanceAt};
@@ -35,13 +36,14 @@ export function velocityPresentationRatio(speed){
   (SPEED_PROFILE.endSpeed-SPEED_PROFILE.startSpeed));
 }
 export const TRIAL=Object.freeze({
- id:isVault()?"neon-vault-full-tunnel-0270":
+ id:isRift()?"neon-rift-0300":isVault()?"neon-vault-full-tunnel-0270":
   ACTIVE_TRACK_0160.id==="aurora"?"aurora-flow-v0160":"skyline-grip-first-v0901",
  name:ACTIVE_TRACK_0160.name,length:CIRCUIT.lapLength,
  raceLength:CIRCUIT.totalDistance,laps:CIRCUIT.laps,
  hoverHeight:1.05,gravity:22,fallDepth:8.5,shieldPenalty:20,
  ...(VAULT_JUMP_POLISH_ACTIVE?{railShieldDamage:VAULT_RAIL_SHIELD_DAMAGE}:{}),
  ...(VAULT_HYPER_VELOCITY_ACTIVE?{surfaceRelativeLandingImpact:true}:{}),
+ ...(isRift()?{multipleJumps:true}:{}),
  startSpeed:SPEED_PROFILE.startSpeed,endSpeed:SPEED_PROFILE.endSpeed,
  zoneSpeedStep:SPEED_PROFILE.zoneSpeedStep,zoneAccelerationSeconds:.85,targetDurationSeconds:SPEED_PROFILE.targetDurationSeconds,
  // 0.8.4: original reference yaw preserved, but ordinary steering turns
@@ -66,7 +68,7 @@ export const COURSE_SEGMENTS=LOOP_SEGMENTS;
 // Pulse area is zero: no heading drift downstream or handwritten chicanes.
 // Full-speed laps need deliberate GRIP at technical apexes, while lap one
 // remains learnable without it. Never add lane magnets or steering assists.
-export const TECHNICAL_APEX_PULSES=Object.freeze(isFlowTrack()?{}:{
+export const TECHNICAL_APEX_PULSES=Object.freeze(isRift()?RIFT_APEX_PULSES:isFlowTrack()?{}:{
  "high-speed-sweep":0.00857070014,
  "precision-apex":0.0145,
  "back-sweeper":0.014,
@@ -83,7 +85,7 @@ export function circuitPlanSummary(){
   gripApexes:Object.keys(TECHNICAL_APEX_PULSES)};
 }
 export const MAX_BANK_RAD=2*Math.PI;
-export const GAPS=Object.freeze(TRACK_3D.jumpCount?[SKYLINE_LEAP]:[]);
+export const GAPS=COURSE_JUMPS;
 export const ISLANDS=Object.freeze([]);
 export const SPLITS=Object.freeze([]);
 export const RISK_CUTS=Object.freeze([]);
@@ -126,7 +128,7 @@ export const SPEED_SECTIONS=Object.freeze([
 // UI-only "challenge". An early C2 funnel makes the 14m throat visible
 // before the technical 90° bend; at high zone speeds the apex requires GRIP
 // to avoid the rail. Low-speed laps teach the line without a forced crash.
-export const GRIP_APEX=Object.freeze({
+export const GRIP_APEX=isRift()?RIFT_GRIP_APEXES[0]:Object.freeze({
  id:isFlowTrack()?"no-narrow-apex":"precision-grip-apex",name:"GRIP APEX",
  funnelStart:isFlowTrack()?4000:777,throatStart:isFlowTrack()?4010:840,
  throatEnd:isFlowTrack()?4020:962,funnelEnd:isFlowTrack()?4030:995,
@@ -136,10 +138,10 @@ export const GRIP_APEX=Object.freeze({
 });
 export function gripApexAt(s){
  const d=lapPosition(s);
- return d>=GRIP_APEX.funnelStart&&d<GRIP_APEX.funnelEnd?GRIP_APEX:null;
+ return isRift()?RIFT_GRIP_APEXES.find(g=>d>=g.funnelStart&&d<g.funnelEnd)??null:d>=GRIP_APEX.funnelStart&&d<GRIP_APEX.funnelEnd?GRIP_APEX:null;
 }
 export function widthAt(s){
- const d=lapPosition(s),g=GRIP_APEX;
+ const d=lapPosition(s),g=isRift()?gripApexAt(s)??GRIP_APEX:GRIP_APEX;
  let narrow=0;
  if(d>=g.funnelStart&&d<g.throatStart)
   narrow=easedCurvature((d-g.funnelStart)/(g.throatStart-g.funnelStart));
@@ -282,7 +284,7 @@ export function validateTrial(){
   errors.push("track bank leaks into lap seam");
  if(gripApexAt(SKYLINE_LEAP.start)||gripApexAt(MAGNETIC_WALL.start))
   errors.push("grip apex overlaps leap or wall");
- if(CORKSCREW.start-MAGNETIC_WALL.end<850)
+ if(!isRift()&&CORKSCREW.start-MAGNETIC_WALL.end<850)
   errors.push("spectacle sections are too closely spaced");
  if(widthAt(GRIP_APEX.throatStart)!==GRIP_APEX.minWidthMeters)
   errors.push("grip apex has no physical deck narrowing");

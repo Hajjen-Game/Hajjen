@@ -8,7 +8,7 @@ import {createDistantDetailLod} from "./rendering/distant-detail-lod.mjs";
 import {readPerformance,savePerformance,createPresentationGate} from "./core/smart-performance.mjs";
 import {createTrackSectionVisibility} from "./rendering/track-section-visibility.mjs";
 import * as THREE from "three";
-import {VAULT_MEGA_JUMP,VAULT_MEGA_JUMP_ACTIVE,VAULT_JUMP_POLISH_ACTIVE,VAULT_COMPACT_ACTIVE,VAULT_SMART_ACTIVE,VAULT_ADVANCED_GPU_ACTIVE,VAULT_VELOCITY_ACTIVE,VAULT_EXTREME_BLUR_ACTIVE,VAULT_TRUE_BLUR_ACTIVE,VAULT_MANTA_REBIRTH_ACTIVE,VAULT_JUMP_VERSION,chamberProfileAt} from "./tracks/vault/vault-mega-jump.mjs";
+import {VAULT_MEGA_JUMP,VAULT_MEGA_JUMP_ACTIVE,VAULT_JUMP_POLISH_ACTIVE,VAULT_COMPACT_ACTIVE,VAULT_SMART_ACTIVE,VAULT_ADVANCED_GPU_ACTIVE,VAULT_VELOCITY_ACTIVE,VAULT_EXTREME_BLUR_ACTIVE,VAULT_TRUE_BLUR_ACTIVE,VAULT_MANTA_REBIRTH_ACTIVE,VAULT_JUMP_VERSION,chamberProfileAt,ACTIVE_TUNNEL_JUMPS} from "./tracks/vault/vault-mega-jump.mjs";
 import {createTunnelProfileSampler} from "./tunnel/profile-sampler.mjs";
 import {createRaceLifecycle} from "./core/race-lifecycle.mjs";
 import {createRaceCountdown} from "./core/race-countdown.mjs";
@@ -21,7 +21,7 @@ import {createRaceHud} from "./ui/race-hud.mjs";
 import {createRunAudit,createRaceTelemetry,downloadRaceAudit} from "./core/race-diagnostics.mjs";
 import {createChaseCameraController} from "./flight/chase-camera-controller.mjs";
 import {createShipPresentation} from "./ships/ship-presentation.mjs";
-import {TRACKS_0160,ACTIVE_TRACK_0160,TRACK_ID_0160,isAurora,isVault}
+import {TRACKS_0160,ACTIVE_TRACK_0160,TRACK_ID_0160,isAurora,isVault,isRift}
  from "./tracks/shared/track-selection-v0160.mjs";
 import {perfConfig as readPerfConfig,newPerfMonitor,resetPerfMonitor,recordPerfFrame,perfSummary,gpuTimer as createGpuTimer,createEnduranceAudit} from "./core/performance-audit-v0114.mjs";
 import {
@@ -148,7 +148,7 @@ import {createSharedTunnelRuntime0280}
 import {omitLegacyRoadResponseEF05,startupSamplerEnabled02897} from "./tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
-import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK} from "./tracks/shared/production-catalog.mjs";
+import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {VAULT_LIGHT_SEAL_0270,vaultLightLevels0270}
@@ -250,9 +250,9 @@ import {FIDELITY_0121,readFidelityChoice,saveFidelityChoice,chooseFidelity0121}
  from "./core/fidelity-settings-v0121.mjs";
 import * as timeTrialAPI from "./core/time-trial-v0160.mjs";
 import {createTimeTrialAPI} from "./core/time-trial.mjs";
-const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI({...timeTrialAPI.TIME_TRIAL_0160,storageKey:"skyshift-time-trial-ghost-vault-hyper-0297",trackRevision:timeTrialAPI.TIME_TRIAL_0160.trackRevision+"|hyper-0297"}):timeTrialAPI;
+const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift())):timeTrialAPI;
 const {formatTrialTime,formatTrialDelta,updateGhostDelta,ghostAudit}=raceTimeTrialAPI;
-const raceBestKey=SPEED_PROFILE.id==="hyper-0297"?"skyshift-zone-wave-best-vault-hyper-0297":undefined;
+const raceBestKey=SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
 import {createRaceSession,readLegacyRaceBest,updateLegacyRaceBest} from "./core/race-session.mjs";
 import {GHOST_VISUAL_0130,createPersonalGhostVisual}
  from "./ui/ghost-visual-v0130.mjs";
@@ -707,7 +707,7 @@ window.__skyshiftStartupAudit=()=>{
    Math.round((stamps.sceneReady-stamps.sharedTunnelReady)*10)/10:null
  };
  return {
-  track:TRACK_ID_0160,version:VAULT_MEGA_JUMP_ACTIVE?VAULT_JUMP_VERSION:vaultPolish02899?PRODUCTION_TRACK.version:surfaceFinish02898?"0.28.9.8":"0.28.9.7",
+  track:TRACK_ID_0160,...(isRift()?{course:"rift"}:{}),version:VAULT_MEGA_JUMP_ACTIVE?VAULT_JUMP_VERSION:vaultPolish02899?PRODUCTION_TRACK.version:surfaceFinish02898?"0.28.9.8":"0.28.9.7",
   elapsedSinceModuleMs:Math.round((now-startupOrigin)*10)/10,
   browserBootMs:window.__skyshiftBoot?.readyAfterMs??null,
   phase:window.__skyshiftBoot?.phase??"loading",
@@ -841,7 +841,8 @@ const chaseCameraController=createChaseCameraController({
  CLASSIC_BOOST_FOV,BOOST_SPRING,clamp,lerp,
  adjustFov:velocityExperience?(base,aspect,speed)=>adaptiveVelocityFov(base,aspect,speed,velocityExperience.adaptiveCamera):null
 });
-const dynamicGroundClearance=VAULT_MEGA_JUMP_ACTIVE&&VAULT_JUMP_VERSION==="0.29.8.2";
+const refinedImpactHaptics=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.2","0.30.0"].includes(VAULT_JUMP_VERSION);
+const dynamicGroundClearance=refinedImpactHaptics&&new URLSearchParams(location.search).get("groundClearance")!=="classic";
 const shipPresentation=createShipPresentation({
  Vector3:THREE.Vector3,onRoad,surfaceNormalAt,positionAt,bankAt,pitchAt,
  TRIAL,BOOST_CONFIG,NEON_TUNING,SPECTRAL_WHITE,waveResonanceStrength,
@@ -859,8 +860,8 @@ const visualWaveView02899=createSinglePassWaveView02899();
 let tunnelInside=false,tunnelEntries=0,tunnelExits=0,tunnelSeconds=0,tunnelMaxIntensity=0;
 let waveSmokeHold=false;
 
-const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.1","0.29.8.2"].includes(VAULT_JUMP_VERSION);
-const haptics=countdownEnabled?createRaceHaptics({refined:dynamicGroundClearance,mode:window.__skyshiftBoot?.menuSnapshot?.haptics??readHapticMode(fleetStorage()),vibrate:typeof navigator.vibrate==="function"?pattern=>navigator.vibrate(pattern):null,now:()=>performance.now()}):null;
+const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.1","0.29.8.2","0.30.0"].includes(VAULT_JUMP_VERSION);
+const haptics=countdownEnabled?createRaceHaptics({refined:refinedImpactHaptics,mode:window.__skyshiftBoot?.menuSnapshot?.haptics??readHapticMode(fleetStorage()),vibrate:typeof navigator.vibrate==="function"?pattern=>navigator.vibrate(pattern):null,now:()=>performance.now()}):null;
 const raceCountdown=createRaceCountdown();
 const countdownProofFrames=[];
 let countdownFrameReady=false;
@@ -955,8 +956,8 @@ function buildRoad(){
  }
  // The chamber remains enclosed: a recessed, non-driveable pit floor
  // and end faces are batched into existing road sidewalls, not a second deck.
- if(VAULT_MEGA_JUMP_ACTIVE){
-  const {start,end,pitDepth}=VAULT_MEGA_JUMP,w=widthAt(start)/2;
+ if(VAULT_MEGA_JUMP_ACTIVE)for(const jump of ACTIVE_TUNNEL_JUMPS){
+  const {start,end,pitDepth}=jump,w=widthAt(start)/2;
   for(let d=start;d<end-.001;d+=.8){
    const e=Math.min(d+.8,end);
    addQuad(walls,wallColors,toVec(d,-w,-pitDepth),toVec(d,w,-pitDepth),toVec(e,w,-pitDepth),toVec(e,-w,-pitDepth),tintSide);
@@ -1111,7 +1112,7 @@ function makeShip(id=fleetProgress.selected){
  releaseShip();
  shipGlow=neonKit.ship;
  const craft=id==="stingray"?
-   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2"].includes(mantaQaOverride??VAULT_JUMP_VERSION)}):buildPremiumMantaBlade(THREE,shipGlow);
+   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0"].includes(mantaQaOverride??VAULT_JUMP_VERSION)}):buildPremiumMantaBlade(THREE,shipGlow);
  activeCraft=craft;activeShipId=id;ship=craft.ship;
  // A stable SINGLE transform for the full craft (including animated tail
  // and attached engine FX), never evaluated from wing-road intersections.
@@ -1135,7 +1136,7 @@ function makeShip(id=fleetProgress.selected){
  shipWhiteSpill?.attachShip(ship);
  sharedShipLight?.attachShip(ship);
  pmremPipeline?.attachShip(ship);
- premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2"].includes(mantaQaOverride??VAULT_JUMP_VERSION)});
+ premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0"].includes(mantaQaOverride??VAULT_JUMP_VERSION)});
  reactiveWingFlaps=installReactiveWingFlaps(THREE,ship,{variant:id});
  livingWake=createLivingWakeFX(THREE,scene,ship,{variant:id,
   lowMemory:claritySettings?.lowMemory??false});
@@ -1178,7 +1179,7 @@ function refreshHangar(){
   art.heroApplied?"HERO 4.0 · PANSARSVANS · STABIL SVÄNG":
   art.status==="loading"?"HERO-MODELL · LADDAR 3D-GEOMETRI":
   "Segmenterad mekanisk svans · reagerar på styrning, GRIP och boost":
-  VAULT_MANTA_REBIRTH_ACTIVE?(["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2"].includes(VAULT_JUMP_VERSION)?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
+  VAULT_MANTA_REBIRTH_ACTIVE?(["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0"].includes(VAULT_JUMP_VERSION)?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
  for(const item of FLEET){
   const card=document.querySelector('[data-fleet-card="'+item.id+'"]');
   const status=document.querySelector('[data-fleet-status="'+item.id+'"]');
@@ -3750,7 +3751,7 @@ async function initScene(){
     .map(x=>({name:x.name,count:x.count,isInstanced:x.isInstancedMesh}))??[]
   });
  UI.hangarBtn.disabled=false;
- UI.trackPicker.value=TRACK_ID_0160;
+ UI.trackPicker.value=isRift()?"rift":TRACK_ID_0160;
  UI.trackName.textContent=ACTIVE_TRACK_0160.name;
  UI.topbarTrack.textContent=ACTIVE_TRACK_0160.name+" · "+SKYSHIFT_BUILD_VERSION;
  // Original Skyline boot version remains 0.26.5; show VAULT's actual
@@ -3781,11 +3782,11 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  UI.trackName.textContent="NEON VAULT · MEGA JUMP · "+VAULT_JUMP_VERSION;
-  UI.topbarTrack.textContent="NEON VAULT · MEGA JUMP · "+VAULT_JUMP_VERSION;
-  UI.trackTagline.textContent="EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
-  UI.trackFeatures.textContent="3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
-  document.title="SKYSHIFT · Vault Mega Jump · "+VAULT_JUMP_VERSION;
+  UI.trackName.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+VAULT_JUMP_VERSION;
+  UI.topbarTrack.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+VAULT_JUMP_VERSION;
+  UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
+  UI.trackFeatures.textContent=isRift()?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
+  document.title="SKYSHIFT · "+(isRift()?"Neon Rift · ":"Vault Mega Jump · ")+VAULT_JUMP_VERSION;
   if(VAULT_COMPACT_ACTIVE)UI.hud.classList.add('hud-compact-0292');
   if(VAULT_JUMP_POLISH_ACTIVE){
    UI.speed.closest(".hud-module").querySelector(".hud-module-heading").textContent="HASTIGHET";
@@ -4221,7 +4222,7 @@ function integrate(dt){
  if(outcome!==null){
   // In 0.29.8.2 a terminal failure is already emitted by the actual step
   // as kind=failed. Do not cancel that pulse when the result screen opens.
-  if(!result.crashed&&!(dynamicGroundClearance&&result.kind==="failed"))haptics?.stop();
+  if(!result.crashed&&!(refinedImpactHaptics&&result.kind==="failed"))haptics?.stop();
   endRun(outcome);
  }
 }
@@ -4979,7 +4980,7 @@ function exportAudit(){
  downloadRaceAudit(data,perfSettings.preset,{Blob,URL,document,setTimeout});
 }
 function syncSmartSettings(){
- if(haptics)syncHapticSettings(document,haptics.mode,haptics.supported,dynamicGroundClearance);
+ if(haptics)syncHapticSettings(document,haptics.mode,haptics.supported,refinedImpactHaptics);
  const root=$('smart-performance-settings');root.classList.remove('hidden');UI.settings.classList.add('smart-settings');
  $('frame-cap').value=String(smartPerformance.fps);$('graphics-quality').value=smartPerformance.quality;
  $('extended-diagnostics').checked=smartPerformance.diagnostics;$('section-culling').checked=smartPerformance.sections;
@@ -4988,11 +4989,11 @@ function syncSmartSettings(){
 }
 function installControls(){
  if(haptics){
-  syncHapticSettings(document,haptics.mode,haptics.supported,dynamicGroundClearance);
+  syncHapticSettings(document,haptics.mode,haptics.supported,refinedImpactHaptics);
   runtimeLifetime.listenActive($("haptic-mode"),"change",()=>{
    if(uiState.mode!=="settings")return;
    haptics.setMode(saveHapticMode(fleetStorage(),$("haptic-mode").value));
-   syncHapticSettings(document,haptics.mode,haptics.supported,dynamicGroundClearance);
+   syncHapticSettings(document,haptics.mode,haptics.supported,refinedImpactHaptics);
   });
  }
  if(smartPerformance){
@@ -5027,6 +5028,7 @@ function installControls(){
   if(!["menu","ended"].includes(uiState.mode))return;
   const selected=UI.trackPicker.value;
   if(!TRACKS_0160.some(t=>t.id===selected))return;
+  if(selected==="rift"||(selected==="vault"&&isRift())){location.assign(selectProductionCourse(location.href,selected));return;}
   const uri=new URL(location.href);
   if(selected==="skyline")uri.searchParams.delete("track");
   else uri.searchParams.set("track",selected);
@@ -5088,8 +5090,8 @@ try{
  // Wire the buttons before costly WebGL scene construction.
  installFullscreen();
  installControls();
- if(isVault()&&["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2"].includes(new URLSearchParams(location.search).get("v"))&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
-  (!VAULT_MEGA_JUMP_ACTIVE||!trueSharedVaultEnabled||!authoritativeDeck028911||GAPS.length!==1))
+ if(isVault()&&["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0"].includes(new URLSearchParams(location.search).get("v"))&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
+  (!VAULT_MEGA_JUMP_ACTIVE||!trueSharedVaultEnabled||!authoritativeDeck028911||GAPS.length!==(isRift()?2:1)))
   throw Error("0.29.0 requested but physical Mega Jump unavailable");
  runtimeLifetime.bind(window,UI.canvas);
  await initScene();
@@ -5249,7 +5251,7 @@ try{
    };
    try{
     velocityCinematography.setMode("off");
-    const plumeRelease=["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2"].includes(VAULT_JUMP_VERSION);
+    const plumeRelease=["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0"].includes(VAULT_JUMP_VERSION);
     const corrected=plumeRelease||VAULT_JUMP_VERSION==="0.29.5.1";
     const before=capture(corrected?"0.29.5":false);
     const exhaustBefore=plumeRelease&&playing?capture("0.29.5.1"):null;
@@ -5387,12 +5389,18 @@ try{
     speedProfile:{...SPEED_PROFILE,cruiseTargets:Array.from({length:9},(_,i)=>speedAt(0,i)),launchPresentationRatio:velocityPresentationRatio(TRIAL.startSpeed)},
     roadBefore:onRoad(j.start-2,0),roadGap:onRoad(j.start+2,0),roadAfter:onRoad(j.end+2,0)};
   };
-  window.__skyshiftVaultJumpCapture=(phase,stage=0)=>{
+  if(isRift())window.__skyshiftRiftProof=()=>{
+   const road=world.getObjectByName("Zone Ribbon · integrated PBR racing deck")?.geometry;
+   const a=road?.getAttribute("aTrackCoord"),idx=road?.getIndex();
+   const gaps=GAPS.map(j=>{let inside=0,before=0,after=0;if(a&&idx)for(let k=0;k<idx.count;k+=3){const s=(a.getX(idx.getX(k))+a.getX(idx.getX(k+1))+a.getX(idx.getX(k+2)))/3;if(s>=j.start&&s<j.end)inside++;if(s>=j.start-5&&s<j.start)before++;if(s>=j.end&&s<j.end+5)after++;}return {...j,inside,before,after};});
+   return {id:TRIAL.id,track:ACTIVE_TRACK_0160.id,lap:CIRCUIT.lapLength,race:TRIAL.raceLength,gaps,pmrem:pmremPipeline?.active??false,groundClearance:dynamicGroundClearance,recordKey:raceBestKey,sections:COURSE_SEGMENTS.map(t=>({id:t.id,start:t.start,end:t.end})),bankDegrees:COURSE_SEGMENTS.filter(t=>t.type==="turn").map(t=>bankDegreesAt((t.start+t.end)/2)),elevation:elevationAudit()};
+  };
+  window.__skyshiftVaultJumpCapture=(phase,stage=0,gapIndex=0)=>{
    if(uiState.mode!=="playing"||!VAULT_MEGA_JUMP_ACTIVE)throw Error("Mega Jump QA needs live race");
-   const j=VAULT_MEGA_JUMP,s=j.start-24,p=positionAt(s,0,0);
+   const j=isRift()?GAPS[gapIndex]:VAULT_MEGA_JUMP,s=j.start-24,p=positionAt(s,0,0);
    waveSmokeHold=true;
    Object.assign(flight,newFlightState(),{s,worldX:p.x,worldZ:p.z,lateral:0,heading:headingAt(s),y:surfaceHeightAt(s)+TRIAL.hoverHeight,
-    zoneSpeedStage:stage,zoneCruiseSpeed:speedAt(s,stage),currentSpeed:speedAt(s,stage),checkpoint:1020,checkpointsPassed:3});
+    zoneSpeedStage:stage,zoneCruiseSpeed:speedAt(s,stage),currentSpeed:speedAt(s,stage),checkpoint:Math.floor(s/340)*340,checkpointsPassed:Math.floor(s/340)});
    if(phase!=="approach")for(let i=0;i<1200;i++){
     const rolling=!flight.grounded&&!flight.trickReady;
     stepFlight(flight,1/120,{grip:rolling,steer:rolling?.65:0});

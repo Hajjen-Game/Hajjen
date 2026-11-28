@@ -240,7 +240,7 @@ try{
     assert.equal(query.get('track'),'vault');assert.equal(query.get('v'),PRODUCTION_TRACK.version);
     assert.equal(query.get('startupAudit'),'1');assert.equal(query.get('trackRepairSmoke'),'1');
     assert.notEqual(query.get('sharedTunnel'),'classic');assert.notEqual(query.get('trueSharedRenderer'),'classic');
-    assert.deepEqual(boot.catalog,mode==='bundle'?['vault']:['skyline','aurora','vault']);
+    assert.deepEqual(boot.catalog,mode==='bundle'?['vault','rift']:['skyline','aurora','rift','vault']);
     console.log('SKYSHIFT_EF05_CATALOG '+JSON.stringify({mode,memory,phase,requested:route,selected:boot.selected,catalog:boot.catalog,query:boot.query}));
     const timing={phase,bootMs:boot.state.readyAfterMs,wallMs:performance.now()-started,encodedBytes:transferred,completed,requestCount:requests.length,requests:[...requests]};
     const startup=await page.evaluate(()=>{const a=window.__skyshiftStartupAudit();return {stamps:a.stamps,durations:a.durations,renderer:a.renderer,scene:a.scene,heapMB:a.jsHeapMB};});

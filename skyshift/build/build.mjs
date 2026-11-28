@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readArchivedWorldAsset} from './archived-world-assets.mjs';
 import {build} from 'vite';
-import {PRODUCTION_TRACK,PRODUCTION_RELEASE_NAME,productionRouteUrl} from '../tracks/shared/production-catalog.mjs';
+import {PRODUCTION_TRACK,PRODUCTION_RIFT,PRODUCTION_RELEASE_NAME,productionRouteUrl} from '../tracks/shared/production-catalog.mjs';
 import {specializeVaultGame,specializeVaultTunnelRuntime,retiredSceneryModules,retiredTunnelModules,comparisonOnlyWorldAssets} from './production-specialization.mjs';
 import {reconcileEF05Owners} from './ef05-owner-reconciliation.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),source=resolve(here,'..');
@@ -50,7 +50,7 @@ html=replaceOnce(html,/(<span id="menu-track-name">[^<]+<\/span> · )\d+(?:\.\d+
 // Retire ordinary Skyline/Aurora selection only in the published bundle.
 // The original source HTML/boot remain intact for explicit historical QA.
 html=replaceOnce(html,/<select id="track-picker" class="track-picker" aria-label="Välj bana">[\s\S]*?<\/select>/g,
- '<select id="track-picker" class="track-picker" aria-label="Välj bana"><option value="'+PRODUCTION_TRACK.id+'">'+PRODUCTION_TRACK.option+'</option></select>','production track catalog');
+ '<select id="track-picker" class="track-picker" aria-label="Välj bana">'+[PRODUCTION_TRACK,PRODUCTION_RIFT].map(t=>'<option value="'+t.id+'">'+t.option+'</option>').join('')+'</select>','production track catalog');
 html=replaceOnce(html,/<span id="menu-track-name">[^<]+<\/span>/g,'<span id="menu-track-name">'+PRODUCTION_TRACK.name+'</span>','initial track name');
 html=replaceOnce(html,/<p class="tagline" id="track-tagline">[^<]+<\/p>/g,'<p class="tagline" id="track-tagline">CONTINUOUS 3D TUNNEL · FAST C2 CORNERS · THREE LAPS.</p>','initial track tagline');
 html=replaceOnce(html,/<div class="prototype-label" id="track-features">[^<]+<\/div>/g,'<div class="prototype-label" id="track-features">3 × 3,400 M · FULL TUNNEL · MAIN BOOST · GRIP · NO RISK LANES</div>','initial track features');
@@ -84,6 +84,7 @@ for(const version of ['0.29.5','0.29.5.1','0.29.5.2','0.29.6','0.29.7','0.29.8',
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),version);assert.equal(canonical.searchParams.get('vaultJump'),'1');
 }
+assert.equal(new URL(productionRouteUrl('https://example.invalid/skyshift/?track=rift&v=0.30.0')).searchParams.get('course'),'rift');
 for(const query of ['?track=vault&v=0.29.4.2','?track=vault&v=0.29.4.2&vaultJump=1']){
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),'0.29.4.2');assert.equal(canonical.searchParams.get('vaultJump'),'1');
@@ -163,5 +164,5 @@ const files=[];
 async function walk(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await walk(p);else{const b=await readFile(p);files.push({path:relative(dist,p).replaceAll('\\','/'),bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});}}}
 await walk(dist);
 files.sort((a,b)=>a.path.localeCompare(b.path));
-await writeFile(join(dist,'build-report.json'),JSON.stringify({schema:1,sourceVersion:version,productionCatalog:[PRODUCTION_TRACK],retiredProductionModules,comparisonAssets,ef05Owners,cssOrder:styles,three:'0.180.0',graph,files},null,2)+'\n');
+await writeFile(join(dist,'build-report.json'),JSON.stringify({schema:1,sourceVersion:version,productionCatalog:[PRODUCTION_TRACK,PRODUCTION_RIFT],retiredProductionModules,comparisonAssets,ef05Owners,cssOrder:styles,three:'0.180.0',graph,files},null,2)+'\n');
 console.log('SKYSHIFT_EF03_BUILD '+JSON.stringify({version,styles,modules:graph.modules.length,chunks:graph.chunks,outputBytes:files.reduce((n,x)=>n+x.bytes,0),files:files.length}));

@@ -595,3 +595,47 @@ test('0.29.8.2 lift is visual only, immediate safe rise and smooth release, no a
  p.y=3;const recovery=guard.apply(root,flight,1/60,true);assert.ok(recovery.liftMeters>0&&recovery.liftMeters<first.liftMeters);
  p.y=1;assert.equal(guard.apply(root,{...flight,grounded:false},1/60,true).liftMeters,0);assert.equal(p.y,1);assert.equal(flight.y,1);
 });
+
+import {chooseSafeRoll,inverseRollNormal,GRIP_HULL_MARGIN,createAdaptiveGripBanking,installPlumeDeckGuard} from '../../ships/adaptive-grip-banking.mjs';
+test('0.30.1 minimal visual bank correction uses local plane, not a global angle or a lift',()=>{
+ const box={min:{x:-2.9,y:-.082,z:-2.1},max:{x:2.9,y:.3,z:2.62}};
+ for(const roadBank of [-28,0,28])for(const direction of [-1,1]){
+  const bank=roadBank*Math.PI/180,n={x:-Math.sin(bank),y:Math.cos(bank),z:0},axis={x:0,y:0,z:1},pivot={x:n.x*.96,y:n.y*.96,z:0};
+  const angle=bank+direction*.60,c=Math.cos(angle),q=Math.sin(angle);
+  const m=[c,q,0,0,-q,c,0,0,0,0,1,0,pivot.x,pivot.y,pivot.z,1];
+  const clearance=d=>.96+boxPlaneMinimum(box,m,pivot,inverseRollNormal(n,axis,d));
+  const result=chooseSafeRoll(clearance,-direction*.60,0,1/60);
+  assert.ok(result.before<0);assert.ok(result.after>=GRIP_HULL_MARGIN-1e-8);
+  assert.ok(Math.abs(result.delta)<.60&&Math.sign(result.delta)===-direction);
+  assert.ok(clearance(result.delta+direction*.001)<GRIP_HULL_MARGIN);
+  const safe=chooseSafeRoll(()=>1,-direction*.60,0,1/60);assert.equal(safe.delta,0);
+ }
+ const recovery=chooseSafeRoll(()=>1,-.60,-.3,1/60);
+ assert.ok(recovery.delta<0&&recovery.delta>-.3);
+ const reversed=chooseSafeRoll(()=>1,.60,-.3,1/60);assert.equal(reversed.delta,0);
+ const impossible=chooseSafeRoll(d=>-.2+Math.abs(d)*.1,.60);assert.equal(impossible.unresolved,true);
+});
+test('0.30.1 real presentation owner preserves root position, pitch, yaw, and airborne roll',()=>{
+ const p={x:0,y:.96,z:0},rot={x:0,y:0,z:.60},matrix={elements:[]};
+ const root={position:p,rotation:rot,matrixWorld:matrix,visible:true,children:[],
+  updateMatrixWorld(){const c=Math.cos(rot.z),q=Math.sin(rot.z);matrix.elements=[c,q,0,0,-q,c,0,0,0,0,1,0,p.x,p.y,p.z,1];},
+  traverse(fn){fn(this);this.children.forEach(fn);}};
+ const mesh={isMesh:true,visible:true,parent:root,name:'solid hull',geometry:{boundingBox:{min:{x:-2.9,y:-.082,z:-2},max:{x:2.9,y:.3,z:2.5}}},matrixWorld:matrix};root.children.push(mesh);
+ const guard=createAdaptiveGripBanking({onRoad:()=>true,positionAt:()=>({x:0,y:0,z:0}),surfaceNormalAt:()=>({x:0,y:1,z:0})});
+ guard.bind(root);
+ const flight=Object.freeze({s:10,lateral:0,grounded:true,y:.96});
+ const result=guard.apply(root,flight,1/60,true);
+ assert.ok(result.afterMeters>=.044999&&!result.unresolved);assert.ok(rot.z>0&&rot.z<.60);
+ assert.deepEqual(p,{x:0,y:.96,z:0});assert.equal(rot.x,0);assert.equal(rot.y,0);
+ rot.z=2.4;const air=guard.apply(root,{...flight,grounded:false},1/60,true);
+ assert.equal(air.active,false);assert.equal(rot.z,2.4);assert.equal(flight.y,.96);
+ guard.reset();rot.z=0;assert.equal(guard.apply(root,flight,1/60,true).bankCorrectionRadians,0);
+});
+test('0.30.1 exhaust guard extends the existing shader once, independent of solid hull',()=>{
+ class V{constructor(x=0,y=0,z=0){Object.assign(this,{x,y,z});}}
+ const material={uniforms:{uLength:{value:12},uWidth:{value:.5},uBias:{value:0}},vertexShader:'void main(){ vec3 p=vec3(0.);\n  gl_Position=projectionMatrix*vec4(p,1.);\n}'};
+ const u=installPlumeDeckGuard(material,V),shader=material.vertexShader;
+ assert.equal(u.uGripDeckActive.value,0);assert.equal(u.uLength.value,12);
+ assert.match(shader,/p\+=deckN\*max\(0\.,\.025-dot\(p-deckP,deckN\)\)/);
+ assert.equal(installPlumeDeckGuard(material,V),u);assert.equal(material.vertexShader,shader);
+});

@@ -1,12 +1,12 @@
 # SKYSHIFT
 
-A futuristic browser racing game built with Three.js/WebGL. **Neon Vault Circuit** is the active development track.
+A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neon Rift** use the same production tunnel and flight engine.
 
 ## Play
 
-[Current game — 0.28.9.11](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.28.9.11)
+[Vault — 0.30.1](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.1&vaultJump=1) · [Rift — 0.30.1](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.1)
 
-The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. Latest release: [0.28.9.11 — Authoritative Vault Deck Geometry](docs/releases/current/RELEASE-028911-AUTHORITATIVE-VAULT-DECK.md). Player visual acceptance remains pending.
+The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. Release candidate: [0.30.1 — Classic Flight Restoration & Adaptive Grip Banking](docs/releases/0301-adaptive-grip.md). Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
 
 ## Active development
 

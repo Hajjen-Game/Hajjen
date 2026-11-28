@@ -1,16 +1,21 @@
 // Vehicle presentation owns hull, engine and contact-shadow transforms.
  // It receives authoritative flight and interpolated pose without writing to either.
 import {createGroundClearance} from "./ground-clearance.mjs";
+import {createAdaptiveGripBanking} from "./adaptive-grip-banking.mjs";
 export function createShipPresentation({
  Vector3,onRoad,surfaceNormalAt,positionAt,bankAt,pitchAt,TRIAL,BOOST_CONFIG,
  NEON_TUNING,SPECTRAL_WHITE,waveResonanceStrength,spectralChargeStrength,
- engineLightFactor,clamp,groundClearanceEnabled=false
+ engineLightFactor,clamp,groundClearanceEnabled=false,adaptiveGripEnabled=false
 }){
  const SHADOW_NORMAL=new Vector3(),SHADOW_PLANE_NORMAL=new Vector3(0,0,1);
  const groundClearance=groundClearanceEnabled?createGroundClearance({onRoad,positionAt,surfaceNormalAt}):null;
+ const adaptiveGrip=adaptiveGripEnabled?createAdaptiveGripBanking({onRoad,positionAt,surfaceNormalAt,Vector3}):null;
  function frame(time,view,flight,motion,cinematic,motionRig,signatureFlight,
   velocityState,velocityPresence,racingExperience,zoneWave,ship,sideThrusters,
   engineLights,engineCore,enginePlumes,shadowMesh){
+ // Every frame starts from the original Euler convention. The adaptive
+ // guard may use yaw-local pitch only if roll alone cannot clear the road.
+ if(adaptiveGrip&&ship.rotation.order!=="XYZ")ship.rotation.order="XYZ";
  // True world-space heading remains pilot-owned. Body pose is visual-only.
  const clearance=motionRig.clearance;
  const solid=onRoad(view.s,view.lateral);
@@ -108,8 +113,10 @@ export function createShipPresentation({
  }
  }
  return Object.freeze({frame,
-  bindGroundClearance:ship=>groundClearance?.bind(ship),
-  resetGroundClearance:()=>groundClearance?.reset(),
+  bindGroundClearance:ship=>{groundClearance?.bind(ship);adaptiveGrip?.bind(ship);},
+  resetGroundClearance:()=>{groundClearance?.reset();adaptiveGrip?.reset();},
+  applyAdaptiveGrip:(ship,view,dt,active)=>adaptiveGrip?.apply(ship,view,dt,active),
+  adaptiveGripStats:()=>adaptiveGrip?.stats()??null,
   applyGroundClearance:(ship,view,dt,active)=>groundClearance?.apply(ship,view,dt,active),
   clearanceStats:()=>groundClearance?.stats()??null});
 }

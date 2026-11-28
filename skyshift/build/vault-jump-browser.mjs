@@ -13,6 +13,29 @@ assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
+function verifyAdaptiveGrip(proof,label){
+ assert.equal(proof.rows.length,2);
+ for(const row of proof.rows){
+  const r=row.result;
+  for(const key of ['beforePng','afterPng'])writeFileSync(join(out,'adaptive-grip-'+label+'-'+row.direction+'-'+key+'.png'),Buffer.from(row[key].split(',')[1],'base64'));
+  assert.ok(r.beforeMeters<0,JSON.stringify(r));
+  assert.ok(r.afterMeters>=.0449&&!r.unresolved,JSON.stringify(r));
+  assert.ok(Math.abs(r.bankCorrectionRadians)>0||r.localAxisFallback,JSON.stringify(r));
+  assert.ok(Math.abs(r.bankCorrectionRadians)<=Math.PI,JSON.stringify(r));
+  assert.equal(row.rotationOrder,r.localAxisFallback?'YXZ':'XYZ');
+  assert.equal(row.translation,0,'classic root position must never move');
+  assert.equal(r.rootTranslationMeters,0);
+  assert.ok(row.unchangedPitch&&row.unchangedYaw);
+  assert.ok(r.meshes>0&&r.shaderPlumes===1);
+  assert.notEqual(row.beforePng,row.afterPng,'actual corrected visual frame must change');
+  for(const key of ['beforePng','afterPng']){
+   delete row[key];
+  }
+ }
+ assert.equal(proof.airborne.active,false);assert.equal(proof.airborne.bankCorrectionRadians,0);
+ assert.equal(proof.airRollUnchanged,true);
+ return proof;
+}
 try{
  if(server)await sleep(600);
  browser=await chromium.launch({headless:true,executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
@@ -29,7 +52,7 @@ try{
    page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('renderer crash'));
    page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|shader error|INVALID_OPERATION|context lost|startup failed/i.test(m.text()))errors.push(m.text());});
    const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
-   url.search=memory===8?'track=vault&v=0.29.8.2&vaultJump=1':'track=vault&v=0.29.8.2';
+   url.search=memory===8?'track=vault&v=0.30.1&vaultJump=1':'track=vault&v=0.30.1';
    url.searchParams.set('vaultJumpSmoke','1');url.searchParams.set('release','0290-public-proof-'+Date.now());
    await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
@@ -80,14 +103,14 @@ try{
    await page.locator('#pause-menu-btn').click();
    if(await page.evaluate(()=>!!document.fullscreenElement))await page.evaluate(()=>document.exitFullscreen());
    const probe=await page.evaluate(()=>window.__skyshiftVaultJumpProbe());
-   assert.equal(probe.active,true,JSON.stringify(probe));assert.equal(probe.version,'0.29.8.2');assert.equal(new URLSearchParams(probe.query).get('v'),'0.29.8.2');
+   assert.equal(probe.active,true,JSON.stringify(probe));assert.equal(probe.version,'0.30.1');assert.equal(new URLSearchParams(probe.query).get('v'),'0.30.1');
    assert.equal(probe.polish,true);assert.equal(probe.rampRise,7.5);
    assert.equal(probe.speedProfile.id,'hyper-0297');assert.equal(probe.speedProfile.startSpeed,60);assert.equal(probe.speedProfile.endSpeed,105);
    assert.deepEqual(probe.speedProfile.cruiseTargets,Array.from({length:9},(_,i)=>Math.min(105,60*1.11**i)));
    assert.equal(probe.speedProfile.launchPresentationRatio,1);
    assert.equal(probe.mounted,true);assert.equal(probe.pmrem,true);assert.equal(probe.gaps.length,1);assert.equal(probe.gaps[0].id,'vault-mega-jump');
    assert.equal(probe.inside,0);assert.ok(probe.before>0&&probe.after>0);assert.equal(probe.roadBefore,true);assert.equal(probe.roadGap,false);assert.equal(probe.roadAfter,true);
-   assert.match(await page.locator('#menu-track-name').textContent(),/MEGA JUMP.*0\.29\.8\.2/);
+   assert.match(await page.locator('#menu-track-name').textContent(),/MEGA JUMP.*0\.30\.1/);
    const verifyManta=async(label)=>{
     const p=await page.evaluate(()=>window.__skyshiftMantaVisualProbe());
     for(const k of ['before','after']){
@@ -162,21 +185,7 @@ try{
     // Keep the expensive full-browser proof in the existing job.
     if(phase==='approach'){
      mantaRace=await verifyManta('race');assert.equal(mantaRace.mode,'playing');
-     clearanceProof=await page.evaluate(()=>window.__skyshiftGroundClearanceProof());
-     assert.equal(clearanceProof.rows.length,2);
-     for(const row of clearanceProof.rows){
-      assert.ok(row.clearance.beforeMeters<0,JSON.stringify(row.clearance));
-      assert.ok(row.clearance.afterMeters>=.1199,JSON.stringify(row.clearance));
-      assert.ok(row.clearance.liftMeters>0&&row.unchangedRoll);
-      assert.ok(Math.abs(row.translation-row.clearance.liftMeters)<1e-6);
-      assert.ok(row.clearance.meshes>0&&row.clearance.shaderPlumes===1);
-      assert.notEqual(row.beforePng,row.afterPng,'actual corrected visual frame must change');
-      for(const key of ['beforePng','afterPng']){
-       writeFileSync(join(out,'grip-clearance-'+memory+'GB-'+row.direction+'-'+key+'.png'),Buffer.from(row[key].split(',')[1],'base64'));delete row[key];
-      }
-     }
-     assert.equal(clearanceProof.airborne.liftMeters,0);
-     assert.equal(clearanceProof.airborne.active,false);
+     clearanceProof=verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'vault-'+memory+'GB');
      const proof=await page.evaluate(()=>window.__skyshiftColorWaveProof());
      const wave=proof.zones;
      assert.equal(wave[0].palette.secondary,0x70c9ff);
@@ -268,8 +277,9 @@ try{
  const riftContext=await browser.newContext({viewport:{width:1280,height:720}});
  try{
   const page=await riftContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|shader error|INVALID_OPERATION|context lost|startup failed/i.test(m.text()))errors.push(m.text());});
   const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
-  url.search='track=rift&v=0.30.0&vaultJumpSmoke=1';
+  url.search='track=rift&v=0.30.1&vaultJumpSmoke=1';
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
   assert.equal(await page.locator('#track-picker').inputValue(),'rift');
@@ -279,6 +289,9 @@ try{
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,true);
+  proof.adaptiveGripProof=verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked');
+  assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
   for(const [index,g] of proof.gaps.entries()){
    assert.equal(g.inside,0);assert.ok(g.before>0&&g.after>0);

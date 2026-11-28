@@ -28,7 +28,7 @@ export const RIFT_JUMPS=Object.freeze([625,2325].map((start,i)=>Object.freeze({
  id:"rift-leap-"+(i+1),name:i?"ABYSS LEAP":"RIFT LEAP",
  start,end:start+54.4,lipMeters:start,approachStart:start-46,
  landingClearance:54.4,launchVelocity:15.6,gravity:22,autoLaunch:true,minTakeoffSpeed:40,widthMeters:23.2,
- chamberStart:start-80,chamberFullStart:start,chamberFullEnd:start+175,chamberEnd:start+240,
+ chamberStart:start-80,chamberFullStart:start,chamberFullEnd:start+165,chamberEnd:start+240,
  rampRise:7.5,pitDepth:8,upperWidthScale:1.28,roofScale:1.7
 })));
 export const RIFT_BOOST_PADS=Object.freeze([[58,90],[1120,1155],[1300,1340],[1758,1790],[2820,2855]].map(([start,end],i)=>Object.freeze({

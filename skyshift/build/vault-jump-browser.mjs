@@ -264,6 +264,34 @@ try{
    reports.push({memory,boot,countdown:{frozen,launched},probe,frames,layout,endurance,comparisons,advanced,velocity,mantaHangar,mantaRace,clearanceProof});
   }finally{await context.close();}
  }
+ // Separate course: same published entry, same real WebGL renderer and real jump solver.
+ const riftContext=await browser.newContext({viewport:{width:1280,height:720}});
+ try{
+  const page=await riftContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
+  url.search='track=rift&v=0.30.0&vaultJumpSmoke=1';
+  await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
+  await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
+  assert.equal(await page.locator('#track-picker').inputValue(),'rift');
+  await page.locator('#start-btn').click();
+  await page.waitForFunction(()=>window.__skyshiftPerfProbe?.().state==='playing',null,{timeout:260000});
+  const proof=await page.evaluate(()=>window.__skyshiftRiftProof());
+  assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
+  assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
+  assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
+  assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
+  for(const [index,g] of proof.gaps.entries()){
+   assert.equal(g.inside,0);assert.ok(g.before>0&&g.after>0);
+   for(const phase of ['approach','air','landing']){
+    const row=await page.evaluate(({phase,index})=>window.__skyshiftVaultJumpCapture(phase,0,index),{phase,index});
+    if(phase==='air'){assert.equal(row.grounded,false);assert.equal(row.launches,1);}
+    if(phase==='landing'){assert.equal(row.landings,1);assert.equal(row.rolls,1);assert.equal(row.boosts,1);assert.equal(row.falls,0);}
+    await page.screenshot({path:join(out,'rift-'+index+'-'+phase+'.png'),timeout:60000});
+   }
+  }
+  assert.deepEqual(errors,[]);
+  writeFileSync(join(out,'rift-proof.json'),JSON.stringify(proof,null,2));
+ }finally{await riftContext.close();}
  writeFileSync(join(out,'vault-jump-report.json'),JSON.stringify(reports,null,2));
  console.log('SKYSHIFT_VAULT_JUMP_PUBLIC_PROOF '+JSON.stringify(reports));
 }finally{await browser?.close();server?.kill('SIGTERM');}

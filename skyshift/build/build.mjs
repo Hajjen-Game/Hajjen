@@ -50,7 +50,7 @@ html=replaceOnce(html,/(<span id="menu-track-name">[^<]+<\/span> · )\d+(?:\.\d+
 // Retire ordinary Skyline/Aurora selection only in the published bundle.
 // The original source HTML/boot remain intact for explicit historical QA.
 html=replaceOnce(html,/<select id="track-picker" class="track-picker" aria-label="Välj bana">[\s\S]*?<\/select>/g,
- '<select id="track-picker" class="track-picker" aria-label="Välj bana"><option value="'+PRODUCTION_TRACK.id+'">'+PRODUCTION_TRACK.option+'</option></select>','production track catalog');
+ '<select id="track-picker" class="track-picker" aria-label="Välj bana"><option value="'+PRODUCTION_TRACK.id+'">'+PRODUCTION_TRACK.option+'</option><option value="rift">NEON RIFT — DYNAMIC 3D CIRCUIT</option></select>','production track catalog');
 html=replaceOnce(html,/<span id="menu-track-name">[^<]+<\/span>/g,'<span id="menu-track-name">'+PRODUCTION_TRACK.name+'</span>','initial track name');
 html=replaceOnce(html,/<p class="tagline" id="track-tagline">[^<]+<\/p>/g,'<p class="tagline" id="track-tagline">CONTINUOUS 3D TUNNEL · FAST C2 CORNERS · THREE LAPS.</p>','initial track tagline');
 html=replaceOnce(html,/<div class="prototype-label" id="track-features">[^<]+<\/div>/g,'<div class="prototype-label" id="track-features">3 × 3,400 M · FULL TUNNEL · MAIN BOOST · GRIP · NO RISK LANES</div>','initial track features');
@@ -84,6 +84,7 @@ for(const version of ['0.29.5','0.29.5.1','0.29.5.2','0.29.6','0.29.7','0.29.8',
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),version);assert.equal(canonical.searchParams.get('vaultJump'),'1');
 }
+assert.equal(new URL(productionRouteUrl('https://example.invalid/skyshift/?track=rift&v=0.30.0')).searchParams.get('course'),'rift');
 for(const query of ['?track=vault&v=0.29.4.2','?track=vault&v=0.29.4.2&vaultJump=1']){
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),'0.29.4.2');assert.equal(canonical.searchParams.get('vaultJump'),'1');

@@ -76,3 +76,12 @@ test('Color Wave 1.0: nine distinct aligned roles and explicit rollback',()=>{
  assert.equal(colorWaveEnabled('?track=vault&v=0.29.6&colorWave=classic'),false);
  assert.equal(colorWaveEnabled('?track=vault&v=0.29.5.2'),false);
 });
+
+test("Rift alias selects a separate course, Vault switch clears only the course, rollback remains available",async()=>{
+ const {productionRouteUrl,selectProductionCourse,hyperRecordConfig,isRiftCourse}=await import("../../tracks/shared/production-catalog.mjs");
+ const r=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&groundClearance=classic"));
+ assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.0");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
+ const v=new URL(productionRouteUrl(selectProductionCourse(r.href,"vault")));
+ assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.29.8.2");assert.equal(v.searchParams.get("groundClearance"),"classic");
+ assert.notEqual(hyperRecordConfig({trackRevision:"x"},true).storageKey,hyperRecordConfig({trackRevision:"x"},false).storageKey);
+});

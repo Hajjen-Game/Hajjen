@@ -1,19 +1,26 @@
 // The player-facing production catalog is distinct from historical source QA.
+// Explicitly shipped jump releases, in feature-introduction order. Never
+// accept arbitrary future/unknown versions merely because their number is high.
+export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"]);
+export const SHARED_FLIGHT_RELEASE=JUMP_RELEASES.at(-1);
+export function jumpReleaseAtLeast(release,first){
+ const index=JUMP_RELEASES.indexOf(release),start=JUMP_RELEASES.indexOf(first);
+ return start>=0&&index>=start;
+}
 export const PRODUCTION_TRACK=Object.freeze({
  id:'vault',version:'0.28.9.11',name:'NEON VAULT CIRCUIT',
  option:'NEON VAULT — FULL TUNNEL CIRCUIT'
 });
 // The renderer family remains vault; the course and records are independent.
-export const PRODUCTION_RIFT=Object.freeze({id:'rift',version:'0.30.3',name:'NEON RIFT CIRCUIT',option:'NEON RIFT — DYNAMIC 3D CIRCUIT'});
+export const PRODUCTION_RIFT=Object.freeze({id:'rift',version:SHARED_FLIGHT_RELEASE,name:'NEON RIFT CIRCUIT',option:'NEON RIFT — DYNAMIC 3D CIRCUIT'});
 export function isRiftCourse(search=typeof location==="undefined"?"":location.search){
  const q=new URLSearchParams(search||"");
- return (q.get("track")==="vault"&&q.get("course")==="rift"&&["0.30.0","0.30.1","0.30.2","0.30.3"].includes(q.get("v"))||q.get("track")==="rift")&&q.get("vaultJump")!=="0";
+ return (q.get("track")==="vault"&&q.get("course")==="rift"&&jumpReleaseAtLeast(q.get("v"),"0.30.0")||q.get("track")==="rift")&&q.get("vaultJump")!=="0";
 }
-export const SHARED_FLIGHT_RELEASE="0.30.3";
 export function selectProductionCourse(href,id,release=SHARED_FLIGHT_RELEASE){
  const url=new URL(href);
  url.searchParams.set("track","vault");url.searchParams.set("vaultJump","1");
- if(id==="rift"){url.searchParams.set("course","rift");url.searchParams.set("v",["0.30.0","0.30.1","0.30.2"].includes(release)?release:SHARED_FLIGHT_RELEASE);}
+ if(id==="rift"){url.searchParams.set("course","rift");url.searchParams.set("v",jumpReleaseAtLeast(release,"0.30.0")?release:SHARED_FLIGHT_RELEASE);}
  else{url.searchParams.delete("course");url.searchParams.set("v",SHARED_FLIGHT_RELEASE);}
  return url.href;
 }
@@ -36,7 +43,7 @@ export function productionRouteUrl(href){
  url.searchParams.set('track',PRODUCTION_TRACK.id);
  const requested=url.searchParams.get('vaultJump');
  const version=url.searchParams.get('v');
- const polish=version===VAULT_POLISH_RELEASE||version===VAULT_COMPACT_RELEASE||version==='0.29.3'||version==='0.29.3.1'||version==='0.29.4'||version==='0.29.4.1'||version==='0.29.4.2'||version==='0.29.5'||version==='0.29.5.1'||version==='0.29.5.2'||version==='0.29.6'||version==='0.29.7'||version==='0.29.8'||version==='0.29.8.1'||version==='0.29.8.2'||version==='0.30.1'||version==='0.30.2'||version===SHARED_FLIGHT_RELEASE;
+ const polish=jumpReleaseAtLeast(version,"0.29.1")&&version!=="0.30.0";
  const jump=requested==='1'||(requested!=='0'&&(version===VAULT_JUMP_RELEASE||polish));
  url.searchParams.set('v',jump?(polish?version:VAULT_JUMP_RELEASE):PRODUCTION_TRACK.version);
  if(jump){

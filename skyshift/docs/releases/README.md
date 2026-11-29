@@ -1,4 +1,4 @@
-# SKYSHIFT — historical release notes
+# SKYSHIFT — release notes and archive
 
 This directory collects **documentation only**. It is not a JavaScript bundle, a new game build, or a source for live track/lighting configuration.
 
@@ -70,7 +70,7 @@ Fourteen additional release notes were moved byte-for-byte; all 53 archived rele
 - [0220-P4](RELEASE-0220-P4.md)
 - [0230-P1](RELEASE-0230-P1.md)
 
-Other historical release notes stay in `skyshift/` pending separate audit. This archive is **not** a source of active game code or a replacement for Git history.
+At this historical migration stage other notes still remained in `skyshift/`; batch 4 below completed that migration. This archive is **not** a source of active game code or a replacement for Git history.
 
 
 ### Path policy
@@ -134,7 +134,7 @@ Moved all remaining historical `skyshift/RELEASE-*.md` notes **without changing 
 
 ## Releases after Engineering Foundation 1.0
 
-New release notes are authored under `current/`, separate from the 97 immutable migrated documents and their original SHA manifest.
+New release notes are separate from the 97 immutable migrated documents and their original SHA manifest. The initial post-EF notes use `current/`; the newer 0.30.x notes use the release directory directly. Keep these existing paths stable (including links in previous PRs).
 
 - [0.28.9.8 — Upper Wall Stability & Edge-Only Road](current/RELEASE-02898-UPPER-WALL-EDGE-ROAD.md)
 
@@ -143,3 +143,12 @@ New release notes are authored under `current/`, separate from the 97 immutable 
 - [0.28.9.10 — Curve Deck Cleanup](current/RELEASE-028910-CURVE-DECK-CLEANUP.md)
 
 - [0.28.9.11 — Authoritative Vault Deck Geometry](current/RELEASE-028911-AUTHORITATIVE-VAULT-DECK.md)
+
+## Current approved flight generation
+
+- [0.30.0 — NEON RIFT · Dynamic 3D Circuit Foundation](0300-neon-rift.md) — course foundation accepted; superseded flight presentation.
+- [0.30.1 — Classic Flight Restoration & Adaptive Grip Banking](0301-adaptive-grip.md) — rejected visual experiment, comparison only.
+- [0.30.2 — Classic Flight & Lateral Thrust GRIP](0302-lateral-thrust-grip.md) — accepted flight/GRIP baseline; superseded by terrain-only correction.
+- [0.30.3 — Terrain Pitch Stability](0303-terrain-pitch.md) — **current owner-approved stable baseline** (2026-11-29).
+
+See the [current project README](../../README.md) for active constraints, supported tracks and play URLs. Historical acceptance statements describe the original release, not today's status. The 97 archived original note blobs remain untouched.

@@ -6,7 +6,7 @@ import {readAdvancedGpu,saveAdvancedGpu} from "../core/advanced-gpu-settings.mjs
 import {readVelocityExperience,saveVelocityExperience} from "../core/velocity-experience-settings.mjs";
 import {readFidelityChoice,saveFidelityChoice} from "../core/fidelity-preference.mjs";
 import {createTimeTrialAPI} from "../core/time-trial.mjs";
-import {isRiftCourse,selectProductionCourse,hyperRecordConfig} from "../tracks/shared/production-catalog.mjs";
+import {isRiftCourse,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast} from "../tracks/shared/production-catalog.mjs";
 import {TIME_TRIAL_0160} from "../core/time-trial-v0160.mjs";
 import {readHapticMode,saveHapticMode,syncHapticSettings} from "../core/race-haptics.mjs";
 
@@ -19,7 +19,7 @@ export function mountInstantMenu({document,window}){
  let fleet=readFleet(storage),preview=fleet.selected;
  const q=new URLSearchParams(window.location.search),release=q.get("v");
  const rift=isRiftCourse(window.location.search);
- const refinedHaptics=rift||["0.29.8.2","0.30.1","0.30.2","0.30.3"].includes(release);
+ const refinedHaptics=rift||release==="0.29.8.2"||jumpReleaseAtLeast(release,"0.30.1");
  const hapticEnabled=refinedHaptics||release==="0.29.8.1",hapticSupported=typeof window.navigator.vibrate==="function";
  let hapticMode=readHapticMode(storage);
  const performance=readPerformance(storage,window.matchMedia("(pointer:coarse)").matches,{enabled:q.get("perf")==="1"});

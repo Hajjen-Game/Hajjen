@@ -6,7 +6,15 @@ A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neo
 
 [Vault — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.3&vaultJump=1) · [Rift — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.3)
 
-The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. Release candidate: [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md). Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
+The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. **Current owner-approved stable baseline:** [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md), merged in [PR #276](https://github.com/Hajjen-Game/Hajjen/pull/276) at `b97de09f2e75f47234bf29dd255284189d36a5f2`. Exact-head CI passed all four workflows; owner confirmed the Rift nose behavior is now good on 2026-11-29. No independent post-merge Pages or new physical-device performance measurement is asserted here. Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
+
+## Accepted baseline — 2026-11-29
+
+- Vault and Rift are the two supported production courses. One shared tunnel, road sampler, flight engine and presentation; separate route data and records. Rift: 3 × 3,400 m, twin jumps, banked turns and 50 m authored elevation range (excluding ramp overlays). Vault: one mega jump.
+- Preserve classic flight/hover and ordinary steering. GRIP is extra pilot-owned yaw authority (lateral thruster torque), with normal hull roll; no ground-lift or adaptive bank guard in the current release. Rift's grade contribution follows the ship-right axis; Vault retains its approved 0.30.2 attitude. Jumps, air tricks, collision and camera stay unchanged.
+- Retain the current shared palette wave, PMREM, velocity blur, performance options and graphics quality. No new FPS/thermal claim without physical measurement.
+- The 0.29.8.2 root lift and 0.30.1 adaptive bank are **rejected for current gameplay**, retained only as explicit historical comparison and regression dependencies. Do not silently restore them or delete their tests/URLs without a separate retirement audit. Restore the accepted baseline from Git if future changes regress feel.
+- Current release identity remains 0.30.3 for maintenance-only changes. Feature introduction order is centralized in `tracks/shared/production-catalog.mjs`; known version allowlists stay explicit. Synchronous classic boot retains its independently verified literal allowlist.
 
 ## Active development
 
@@ -16,7 +24,7 @@ Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resu
 - Check current main and open PRs first. Follow relevant CI in the active development session, fix failures, merge when the required exact-head checks pass, and verify Pages. No repeated user approval for already authorized implementation or merge.
 - Keep checks proportional to the change. Preserve current functional, physics, build and real WebGL coverage. Historical migration tests are not design requirements. Retain them until equivalent protection has been demonstrated or they are proven obsolete; don't bypass required checks.
 - Report actual results and provide a versioned play link once published. If a chat turn ends before CI finishes, state the remaining gate honestly; no claim of continuous monitoring after the response. No separate EF-monitoring workflow as the default.
-- Keep release notes concise and local to the changed feature. No routine updates of completed EF migration logs.
+- Keep release notes concise and local to the changed feature. No routine updates of completed EF migration logs. At accepted stable milestones, do a bounded maintenance pass: reconcile README/release acceptance, consolidate demonstrably duplicate checks, remove only proven-unused files after dependency and test review, preserve rollback and validate CI. Do not reopen EF or invent a new game release for documentation-only or behavior-neutral maintenance.
 
 ## Architecture
 

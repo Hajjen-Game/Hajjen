@@ -46,7 +46,7 @@ test("Neon Vault menu resolves the live production catalog while source QA keeps
 test("0.29.2 explicit endurance route retains correct version and rollback",async()=>{
  const {productionRouteUrl,PRODUCTION_TRACK}=await import("../../tracks/shared/production-catalog.mjs");
  const base="https://example.test/skyshift/";
- for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5"]){
+ for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1"]){
   const route=new URL(productionRouteUrl(base+"?track=vault&v="+version));
   assert.equal(route.searchParams.get("v"),version);
   assert.equal(route.searchParams.get("vaultJump"),"1");
@@ -80,9 +80,9 @@ test('Color Wave 1.0: nine distinct aligned roles and explicit rollback',()=>{
 test("Rift alias selects a separate course, Vault switch clears only the course, rollback remains available",async()=>{
  const {productionRouteUrl,selectProductionCourse,hyperRecordConfig,isRiftCourse}=await import("../../tracks/shared/production-catalog.mjs");
  const r=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&groundClearance=classic"));
- assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.5");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
+ assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.5.1");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
  const v=new URL(productionRouteUrl(selectProductionCourse(r.href,"vault")));
- assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.5");assert.equal(v.searchParams.get("groundClearance"),"classic");
+ assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.5.1");assert.equal(v.searchParams.get("groundClearance"),"classic");
  const historic=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.0"));
  assert.equal(historic.searchParams.get("v"),"0.30.0");assert.ok(isRiftCourse(historic.search));
  assert.equal(colorWaveEnabled("?track=vault&v=0.30.1"),true);
@@ -97,8 +97,8 @@ test("Rift alias selects a separate course, Vault switch clears only the course,
 test("0.30.3 maintenance: exact shipped feature profiles and route gates",async()=>{
  const {JUMP_RELEASES,SHARED_FLIGHT_RELEASE,jumpReleaseAtLeast,productionRouteUrl}=await import("../../tracks/shared/production-catalog.mjs");
  const {vaultMegaJumpEnabled,vaultJumpPolishEnabled,vaultHyperVelocityEnabled}=await import("../../tracks/vault/vault-mega-jump.mjs");
- const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5"];
- assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.5");
+ const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1"];
+ assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.5.1");
  for(const first of expected)for(const version of [...expected,null,"0.29.9","0.30.6","1.0.0","0.29.04","0.30.3.1"]){
   assert.equal(jumpReleaseAtLeast(version,first),expected.includes(version)&&expected.indexOf(version)>=expected.indexOf(first),first+"/"+version);
  }
@@ -154,7 +154,7 @@ test("0.30.4 shield arcs are mirrored bottom-anchored meters with projection fal
  arcs.dispose();assert.equal(hud.children[0].removed,true);
 });
 
-import {installSkyshieldSurface,patchSkyshieldSurface,skyshieldLevel} from "../../rendering/road/skyshield-surface.mjs";
+import {installSkyshieldSurface,patchSkyshieldSurface,skyshieldLevel,skyshieldCellRank} from "../../rendering/road/skyshield-surface.mjs";
 test("0.30.5 shared road shield: independent levels, lap seam, preview and chained shader",()=>{
  const material={onBeforeCompile(shader){shader.fragmentShader+="\n// prior";},customProgramCacheKey(){return "road";}};
  const surface=installSkyshieldSurface(material,3400);
@@ -170,4 +170,33 @@ test("0.30.5 shared road shield: independent levels, lap seam, preview and chain
  surface.setPreview(null);surface.update(5,100,80,true);assert.equal(surface.stats().right,80);
  assert.equal(skyshieldLevel(-1),0);assert.equal(skyshieldLevel(NaN),0);assert.equal(skyshieldLevel(110),100);
  assert.throws(()=>patchSkyshieldSurface("bad"));
+});
+
+test("0.30.5.1 whole-cell nested density, compact window, palette and impact",()=>{
+ for(let col=0;col<6;col++){
+  const ranks=Array.from({length:8},(_,row)=>skyshieldCellRank(col,row));
+  assert.equal(new Set(ranks).size,8);
+  for(const [level,count] of [[0,0],[25,2],[50,4],[75,6],[100,8]])
+   assert.equal(ranks.filter(rank=>rank<=level/100).length,count);
+  for(let row=0;row<8;row++){
+   assert.equal(skyshieldCellRank(col,row),skyshieldCellRank(col,row+8));
+   assert.ok(skyshieldCellRank(col,row)>0&&skyshieldCellRank(col,row)<1);
+  }
+ }
+ const material={onBeforeCompile(){},customProgramCacheKey(){return "road";}};
+ const surface=installSkyshieldSurface(material,3400,{refined:true});
+ const shader={uniforms:{},fragmentShader:"#include <common>\nvarying vec2 vTrackCoord;\n#include <opaque_fragment>"};
+ material.onBeforeCompile(shader);
+ assert.match(shader.fragmentShader,/#define SKYSHIELD_REFINED/);
+ assert.match(shader.fragmentShader,/float fill=step\(skyshieldCellRank\(center\),level\*\.01\)/);
+ assert.match(shader.fragmentShader,/smoothstep\(-12\.0,-8\.0,ds\)/);
+ assert.equal(material.customProgramCacheKey(),"road|integrated-skyshield-03051");
+ surface.update(3399,100,100,true,{r:.1,g:.2,b:.3},.016);
+ surface.update(3401,50,50,true,{r:.2,g:.1,b:.8},.016);
+ const proof=surface.stats();assert.equal(proof.arc,1);assert.equal(proof.left,50);assert.equal(proof.right,50);
+ assert.equal(proof.windowMeters,34);assert.deepEqual(proof.accent,[.2,.1,.8]);assert.equal(proof.impact,1);
+ surface.update(3402,50,50,true,null,.3);assert.equal(surface.stats().impact,0);
+ surface.setPreview(25);surface.update(3403,50,50,true);assert.equal(surface.stats().impact,0);assert.equal(surface.stats().left,25);
+ surface.setPreview(null);surface.update(3404,50,50,false);assert.equal(surface.stats().visible,false);
+ assert.equal(surface.stats().impact,0);
 });

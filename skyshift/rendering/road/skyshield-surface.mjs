@@ -2,7 +2,22 @@
 export function skyshieldLevel(value){
  return Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
 }
+// Ordered density threshold. Every column has exactly 4/8 active cells at
+// 50%, with nested activation as charge increases. No per-frame randomness.
+export function skyshieldCellRank(column,row){
+ const mod8=n=>((n%8)+8)%8;
+ return (mod8(row*5+column*3)+(mod8(column*3+row*2)+.5)/8)/8;
+}
 const declarations=`
+#ifdef SKYSHIELD_REFINED
+uniform vec3 uSkyshieldAccent;
+uniform float uSkyshieldImpact;
+float skyshieldCellRank(vec2 center){
+ float column=floor(center.x+.001);
+ float row=floor(center.y/.8660254+.5);
+ return (mod(row*5.0+column*3.0,8.0)+(mod(column*3.0+row*2.0,8.0)+.5)/8.0)/8.0;
+}
+#endif
 uniform float uSkyshieldArc,uSkyshieldLap,uSkyshieldVisible,uSkyshieldLeft,uSkyshieldRight;
 float skyshieldBox(vec2 p,vec2 size,float aa){
  vec2 d=abs(p)-size;
@@ -33,7 +48,11 @@ vec3 skyshieldSurface(vec2 track,vec3 original){
  float u=(lateral-4.27)/4.26;
  float level=track.y<0.0?uSkyshieldLeft:uSkyshieldRight;
  // Soft longitudinal envelope follows interpolated track progress, not hull yaw/lateral motion.
+ #ifdef SKYSHIELD_REFINED
+ float window=smoothstep(-12.0,-8.0,ds)*(1.0-smoothstep(11.0,22.0,ds))*uSkyshieldVisible;
+ #else
  float window= smoothstep(-24.0,-17.0,ds)*(1.0-smoothstep(42.0,65.0,ds))*uSkyshieldVisible;
+ #endif
  float edge=smoothstep(0.0,.025,u)*(1.0-smoothstep(.975,1.0,u));
  vec2 p=vec2(u*5.0+.5,ds/1.05);
  vec2 h=skyshieldHex(p);
@@ -41,6 +60,28 @@ vec3 skyshieldSurface(vec2 track,vec3 original){
  float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.65,.015,.25);
  float cell=1.0-smoothstep(.445-aa,.445+aa,dist);
  float core=1.0-smoothstep(.36-aa,.36+aa,dist);
+ #ifdef SKYSHIELD_REFINED
+ // Rank the hex CENTER, not the current pixel. This prevents half-lit
+ // cells and keeps the pattern stable in the player-relative grid.
+ vec2 center=p-h;
+ float fill=step(skyshieldCellRank(center),level*.01);
+ float fullCell=step(.95,center.x)*step(center.x,5.05);
+ cell*=fullCell;
+ // Dark glass core, brighter fine rim, and controlled palette response.
+ float rim=max(0.0,cell-core*fullCell);
+ vec3 accent=max(uSkyshieldAccent,vec3(0.0));
+ accent/=max(.001,max(accent.r,max(accent.g,accent.b)));
+ vec3 healthy=mix(vec3(.045,.65,.79),accent,.66);
+ vec3 energy=level>30.0?healthy:level>15.0?vec3(.95,.39,.035):vec3(.95,.045,.055);
+ energy=mix(energy,vec3(.92,.08,.065),uSkyshieldImpact*.34);
+ // Reduce the active interior energy approximately 60-70% relative to 0.30.5.
+ // Unlit cells retain a subtle, almost black outline.
+ vec3 cells=mix(vec3(.007,.013,.019)*cell+vec3(.015,.026,.034)*rim,
+  energy*(.19*cell+.10*rim+.055*core*fullCell),fill);
+ float label=smoothstep(-4.4,-3.9,ds)*(1.0-smoothstep(-.1,.4,ds));
+ float x=track.y<0.0?1.0-u:u;
+ vec2 q=vec2((x-.5)*5.5,(ds+2.0)/2.2);
+ #else
  float fill=smoothstep(u-.028,u+.028,level*.01);
  fill*=step(.001,level);
  vec3 energy=level>30.0?vec3(.025,.70,.84):level>15.0?vec3(.95,.39,.035):vec3(.95,.045,.055);
@@ -48,53 +89,86 @@ vec3 skyshieldSurface(vec2 track,vec3 original){
  float label=smoothstep(-13.0,-12.5,ds)*(1.0-smoothstep(-8.1,-7.6,ds));
  float x=track.y<0.0?1.0-u:u;
  vec2 q=vec2((x-.5)*4.0,(ds+10.3)/3.2);
+ #endif
  float value=floor(level+.5),digits=0.0;
  float digitAA=clamp(max(fwidth(q.x),fwidth(q.y))*.45,.018,.12);
  if(value>=100.0)digits=max(digits,skyshieldDigit(q-vec2(-1.25,0.),1.0,digitAA));
  if(value>=10.0)digits=max(digits,skyshieldDigit(q-vec2(-.55,0.),mod(floor(value/10.0),10.0),digitAA));
  digits=max(digits,skyshieldDigit(q-vec2(.15,0.),mod(value,10.0),digitAA));
  vec2 pc=q-vec2(.94,0.);
- float percent=max(skyshieldBox(pc,vec2(.042,.32),digitAA),0.0);
+ float percent;
  // Diagonal slash, plus two tiny circular dots.
  percent=max(skyshieldBox(vec2(pc.x*.707-pc.y*.707,pc.x*.707+pc.y*.707),vec2(.045,.38),digitAA),max(1.0-smoothstep(.09,.09+digitAA,length(pc-vec2(-.19,.25))),1.0-smoothstep(.09,.09+digitAA,length(pc-vec2(.19,-.25)))));
  float border=skyshieldBox(q,vec2(1.88,.62),digitAA)-skyshieldBox(q,vec2(1.82,.57),digitAA);
+ #ifdef SKYSHIELD_REFINED
+ // Compact shield glyph, to the left of the reserved three-digit readout.
+ vec2 sg=(q-vec2(-1.88,0.))*1.65;
+ float shape=max(max(abs(sg.x)-.27,sg.y-.30),-sg.y+abs(sg.x)*.75-.36);
+ float glyph=1.0-smoothstep(.025,.025+digitAA,abs(shape));
+ float plate=skyshieldBox(q+vec2(.17,0.),vec2(2.12,.62),digitAA)*label;
+ // Fine rim rather than a full bright plate. Preserve the surrounding road.
+ vec3 result=mix(original,original*.82+cells,cell*.86);
+ vec3 labelColor=vec3(.009,.015,.021)+energy*(max(max(digits,percent),glyph)*.69+border*.095);
+ result=mix(result,original*.60+labelColor,plate);
+ return mix(original,result,window*edge);
+ #else
  vec3 labelColor=vec3(.015,.035,.047)+energy*(max(digits,percent)*1.25+border*.28);
  // Keep original PBR shading/reflections beneath the low-profile cell inlay.
  vec3 result=mix(original,original*.70+cells,cell*.86);
  result=mix(result,original*.40+labelColor,label);
  return mix(original,result,window*edge);
+ #endif
 }
 `;
-export function patchSkyshieldSurface(fragment){
+export function patchSkyshieldSurface(fragment,{refined=false}={}){
  const common="#include <common>",opaque="#include <opaque_fragment>";
  if(!fragment.includes(common)||!fragment.includes(opaque)||!fragment.includes("vTrackCoord"))
   throw Error("Skyshield requires the shared premium road shader");
- return fragment.replace(common,common+"\n"+declarations)
+ return fragment.replace(common,common+"\n"+(refined?"#define SKYSHIELD_REFINED\n":"")+declarations)
   .replace(opaque,"outgoingLight = skyshieldSurface(vTrackCoord, outgoingLight);\n"+opaque);
 }
-export function installSkyshieldSurface(material,lap){
+export function installSkyshieldSurface(material,lap,{refined=false}={}){
  if(!material||!Number.isFinite(lap)||lap<=0)throw Error("Invalid shared Skyshield road");
  const uniforms={uSkyshieldArc:{value:0},uSkyshieldLap:{value:lap},uSkyshieldVisible:{value:0},
   uSkyshieldLeft:{value:100},uSkyshieldRight:{value:100}};
+ if(refined){
+  uniforms.uSkyshieldAccent={value:[.045,.65,.79]};
+  uniforms.uSkyshieldImpact={value:0};
+ }
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey;
- let compiled=0,preview=null;
+ let compiled=0,preview=null,previousLevel=null;
  material.onBeforeCompile=function(shader,renderer){
   previous.call(this,shader,renderer);
   Object.assign(shader.uniforms,uniforms);
-  shader.fragmentShader=patchSkyshieldSurface(shader.fragmentShader);
+  shader.fragmentShader=patchSkyshieldSurface(shader.fragmentShader,{refined});
   compiled++;
  };
- material.customProgramCacheKey=function(){return key.call(this)+"|integrated-skyshield-0305";};
+ material.customProgramCacheKey=function(){return key.call(this)+(refined?"|integrated-skyshield-03051":"|integrated-skyshield-0305");};
  material.needsUpdate=true;
  return {
-  update(s,left,right,visible){
+  update(s,left,right,visible,accent=null,dt=0){
    uniforms.uSkyshieldArc.value=Number.isFinite(s)?((s%lap)+lap)%lap:0;
    uniforms.uSkyshieldLeft.value=skyshieldLevel(preview??left);
    uniforms.uSkyshieldRight.value=skyshieldLevel(preview??right);
    uniforms.uSkyshieldVisible.value=visible?1:0;
+   if(refined){
+    const value=skyshieldLevel(Math.min(left,right));
+    const impact=uniforms.uSkyshieldImpact;
+    impact.value=Math.max(0,impact.value-Math.max(0,Number.isFinite(dt)?dt:0)*4.5);
+    if(!visible){previousLevel=null;impact.value=0;}
+    else{
+     if(previousLevel!==null&&value<previousLevel&&preview===null)impact.value=1;
+     previousLevel=value;
+    }
+    if(accent&&Number.isFinite(accent.r)&&Number.isFinite(accent.g)&&Number.isFinite(accent.b)){
+     const rgb=uniforms.uSkyshieldAccent.value;
+     rgb[0]=accent.r;rgb[1]=accent.g;rgb[2]=accent.b;
+    }
+   }
   },
   setPreview(value){preview=value==null?null:skyshieldLevel(value);},
   stats(){return {compiled,visible:!!uniforms.uSkyshieldVisible.value,arc:uniforms.uSkyshieldArc.value,lap,
-   left:uniforms.uSkyshieldLeft.value,right:uniforms.uSkyshieldRight.value};}
+   left:uniforms.uSkyshieldLeft.value,right:uniforms.uSkyshieldRight.value,
+   ...(refined?{refined:true,windowMeters:34,accent:uniforms.uSkyshieldAccent.value.slice(),impact:uniforms.uSkyshieldImpact.value}:{})};}
  };
 }

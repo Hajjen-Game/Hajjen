@@ -1,7 +1,7 @@
 // The player-facing production catalog is distinct from historical source QA.
 // Explicitly shipped jump releases, in feature-introduction order. Never
 // accept arbitrary future/unknown versions merely because their number is high.
-export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5"]);
+export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1"]);
 export const SHARED_FLIGHT_RELEASE=JUMP_RELEASES.at(-1);
 export function jumpReleaseAtLeast(release,first){
  const index=JUMP_RELEASES.indexOf(release),start=JUMP_RELEASES.indexOf(first);

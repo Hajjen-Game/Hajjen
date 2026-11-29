@@ -1682,7 +1682,7 @@ async function initScene(){
     ...(isVault()?{levelsAt:vaultLightLevels0270}:{})
    });
  if(surfaceShieldEnabled){
-  skyshieldSurface=installSkyshieldSurface(premiumSurface.material,CIRCUIT.lapLength);
+  skyshieldSurface=installSkyshieldSurface(premiumSurface.material,CIRCUIT.lapLength,{refined:jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.5.1")});
   UI.hud.classList.add("shield-surface-live");
  }
  // HDR multilayer bloom renders *after* the beauty pass and before tone mapping.
@@ -4359,7 +4359,7 @@ function loop(now){
     snapRacePose(raceSimulation,flight);
    }
    const view=raceRenderPose(raceSimulation,flight,uiState.mode==="playing");
-   skyshieldSurface?.update(view.s,flight.shield,flight.shield,uiState.mode==="playing"||uiState.mode==="countdown");
+   skyshieldSurface?.update(view.s,flight.shield,flight.shield,uiState.mode==="playing"||uiState.mode==="countdown",targetAccent,presentationDt);
    whiteCoreContainment?.update(view.s,uiState.mode==="playing");
    shipWhiteSpill?.update(view.s,targetAccent,uiState.mode==="playing");
    sharedShipLight?.update(view.s,COLOR_WAVE_ACTIVE?visualWaveView02899(zoneWave,flight.s):null);
@@ -5184,7 +5184,7 @@ try{
   if(skyshieldSurface)window.__skyshiftShieldSurfaceProof=(value=null)=>{
    if(uiState.mode!=="playing")throw Error("Skyshield surface QA requires live race");
    skyshieldSurface.setPreview(value);
-   skyshieldSurface.update(flight.s,flight.shield,flight.shield,true);
+   skyshieldSurface.update(flight.s,flight.shield,flight.shield,true,targetAccent);
    return {...skyshieldSurface.stats(),authoritativeShield:flight.shield};
   };
   if(shieldArcs)window.__skyshiftShieldArcProof=(value=null,projection=blurCraftProjection)=>{

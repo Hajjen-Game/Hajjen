@@ -158,3 +158,5 @@ See the [current project README](../../README.md) for active constraints, suppor
 - [0.30.4.1 — Fixed Shield Arc Layout](03041-fixed-shield-arcs.md) — candidate; player acceptance pending.
 
 - [0.30.5 — Integrated Skyshield Surface](0305-integrated-skyshield.md) — experiment; CI and owner visual acceptance pending.
+
+- [0.30.5.1 — Skyshield Surface Refinement](03051-skyshield-refinement.md) — shorter/darker inlay and whole-cell density; CI and owner visual acceptance pending.

@@ -827,6 +827,7 @@ const reactiveHud=createReactiveHud(UI.hud);
  const fixedShieldArcs=hudFocus&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.4.1");
  const surfaceShieldEnabled=hudFocus&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.5")&&new URLSearchParams(location.search).get("shieldSurface")!=="classic"&&new URLSearchParams(location.search).get("shieldArcs")!=="classic";
  const dualTelemetry=surfaceShieldEnabled&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.6")&&new URLSearchParams(location.search).get("dualTelemetry")!=="classic";
+ const sharpTelemetry=dualTelemetry&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.6.1");
  let skyshieldSurface=null;
  const shieldArcs=hudFocus&&!surfaceShieldEnabled&&new URLSearchParams(location.search).get("shieldArcs")!=="classic"?createShieldArcs({document,hud:UI.hud,fixed:fixedShieldArcs}):null;
  if(hudFocus)UI.hud.classList.add("hud-focus-0304");
@@ -1683,7 +1684,7 @@ async function initScene(){
     ...(isVault()?{levelsAt:vaultLightLevels0270}:{})
    });
  if(surfaceShieldEnabled){
-  skyshieldSurface=installSkyshieldSurface(premiumSurface.material,CIRCUIT.lapLength,{refined:jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.5.1"),dual:dualTelemetry});
+  skyshieldSurface=installSkyshieldSurface(premiumSurface.material,CIRCUIT.lapLength,{refined:jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.5.1"),dual:dualTelemetry,sharp:sharpTelemetry});
   UI.hud.classList.add("shield-surface-live");
  }
  // HDR multilayer bloom renders *after* the beauty pass and before tone mapping.
@@ -1692,9 +1693,16 @@ async function initScene(){
  });
  neonPipeline.resize(innerWidth,innerHeight);
  // Selective HDR velocity pass between SMAA and OutputPass; off when idle.
- velocityCinematography=velocityExperience?installTrueVelocityMotionBlur(THREE,neonPipeline,camera,{mode:velocityExperience.motionBlur}):installVelocityCinematography(THREE,neonPipeline,{
+ velocityCinematography=velocityExperience?installTrueVelocityMotionBlur(THREE,neonPipeline,camera,{mode:velocityExperience.motionBlur,protectTelemetry:sharpTelemetry}):installVelocityCinematography(THREE,neonPipeline,{
   enabled:velocityCinemaEnabled,lowMemory:limitedMemory
  });
+ if(sharpTelemetry){
+  const render=neonPipeline.render.bind(neonPipeline);
+  neonPipeline.render=(dt)=>{
+   skyshieldSurface.setBlurTag(velocityCinematography.pass.enabled);
+   try{return render(dt);}finally{skyshieldSurface.setBlurTag(false);}
+  };
+ }
  velocityCinematography.resize?.(innerWidth,innerHeight,neonPipeline.internalPixelRatio);
  // P4 grade follows P3 optional blur, still before the original OutputPass.
  unifiedCinematicGrade=installUnifiedCinematicGrade(THREE,neonPipeline,{
@@ -4615,6 +4623,7 @@ function exportAudit(){
    ...(endurance?{enduranceAudit:endurance.report()}:{}),
    fullscreen:{...fullscreenController?.audit(),bootHistory:window.__skyshiftBoot?.fullscreenHistory??[]},
    ...(velocityExperience?{velocityExperience:velocityExperienceAudit()}:{}),
+   ...(skyshieldSurface?{surfaceTelemetry:skyshieldSurface.stats()}:{}),
    ...(haptics?{haptics:haptics.stats()}:{}),
    ...(dynamicGroundClearance?{groundClearance:shipPresentation.clearanceStats()}:{}),
    ...(adaptiveGripEnabled?{adaptiveGripBanking:shipPresentation.adaptiveGripStats()}:{}),
@@ -5413,6 +5422,7 @@ try{
     camera.updateMatrixWorld(true);
    };
    const draw=(mode,f,scale=original,raw=false)=>{
+    if(sharpTelemetry)skyshieldSurface.update(flight.s,flight.shield,flight.shield,true,targetAccent,0,flight.currentSpeed);
     ctrl.setMode(mode);ctrl.update(f);
     neonPipeline.setBloomResolutionScale(scale);
     neonPipeline.bloom.enabled=raw?false:priorBloomEnabled;neonPipeline.smaa.enabled=raw?false:priorSmaa;
@@ -5448,18 +5458,51 @@ try{
      stationary=summarize(base,draw('extreme',{...fixture,probePreviousWorld:camera.matrixWorld.clone()})),
      launch=summarize(base,draw('extreme',{...fixture,speedMultiplier:1,boostMultiplier:1.4})),
      bloom65Base=draw('off',fixture,.65),bloom65=summarize(bloom65Base,draw('extreme',{...fixture,boostMultiplier:1.4},.65)),
-     rawBase=draw('off',fixture,original,true),rawExtreme=summarize(rawBase,draw('extreme',fixture,original,true));
+     rawBase=draw('off',fixture,original,true),rawExtreme=summarize(rawBase,draw('extreme',{...fixture,telemetryProof:sharpTelemetry},original,true));
+    const telemetryMask=sharpTelemetry?ctrl.telemetryProof():null;
     // Second real camera step: no synthetic history or motion magnitude.
     ctrl.reset();ctrl.setMode('high');ctrl.update(frame());advance();
     const next=draw('high',frame());
     const strip=({data,...row})=>row;
-    return {off:strip(base),high,ultra,extreme,boost,stationary,launch,bloom65,rawExtreme,
+    return {off:strip(base),high,ultra,extreme,boost,stationary,launch,bloom65,rawExtreme,telemetryMask,
      actual:strip(actual),next:strip(next),speedMultiplier:f.speedMultiplier,
      cameraTravel:Math.hypot(camera.matrixWorld.elements[12]-previous.elements[12],camera.matrixWorld.elements[13]-previous.elements[13],camera.matrixWorld.elements[14]-previous.elements[14]),
      settings:{...velocityExperience},referenceFov:{mobile:adaptiveVelocityFov(75,780/360,f.speedMultiplier),desktop:adaptiveVelocityFov(75,16/9,f.speedMultiplier)}};
    }finally{
     neonPipeline.setBloomResolutionScale(priorBloom);neonPipeline.bloom.enabled=priorBloomEnabled;neonPipeline.smaa.enabled=priorSmaa;
     ctrl.reset();ctrl.setMode(priorMode);
+   }
+  };
+  if(sharpTelemetry)window.__skyshiftTelemetryBenchmark=()=>{
+   // Same mounted road, camera, speed, settings and compositor. The off
+   // case isolates the pre-telemetry road (not a complete historical build).
+   const ctrl=velocityCinematography,oldMode=ctrl.stats().mode,gl=renderer.getContext();
+   const results=[];
+   try{
+    ctrl.setMode("off");
+    skyshieldSurface.update(flight.s,flight.shield,flight.shield,true,targetAccent,0,flight.currentSpeed);
+    trackVisibility.begin(camera,true,advancedGpu?.occlusion===true);
+    if(advancedGpu){detailLod.begin(camera,advancedGpu.detailLod);spaceBackdrop.setVisible(advancedGpu.exterior);}
+    for(const variant of ["off","legacy","sharp"]){
+     skyshieldSurface.setBenchmarkVariant(variant);
+     neonPipeline.render(0);gl.finish(); // one warmup, outside measurement
+     const timer=createGpuTimer(gl,true),times=[];
+     try{
+      for(let i=0;i<10;i++){
+       renderer.info.reset();timer.begin();
+       const start=performance.now();neonPipeline.render(0);timer.end();gl.finish();
+       times.push(performance.now()-start);
+      }
+      times.sort((a,b)=>a-b);
+      results.push({variant,frames:times.length,completionWallMs:{p50:times[4],p95:times[9]},gpu:timer.summary(),work:{...renderer.info.render}});
+     }finally{timer.reset();}
+    }
+    return {results,pose:{s:flight.s,speedKmh:Math.round(flight.currentSpeed*3.6)},width:renderer.domElement.width,height:renderer.domElement.height,
+     settings:{...smartPerformance},note:"Fixed-pose synchronized wall time includes CPU/driver; GPU timer optional, software WebGL is not device thermals. Blur off isolates road shader."};
+   }finally{
+    skyshieldSurface.setBenchmarkVariant("sharp");skyshieldSurface.setBlurTag(false);
+    if(advancedGpu){detailLod.end();spaceBackdrop.setVisible(true);}
+    trackVisibility.end();ctrl.reset();ctrl.setMode(oldMode);
    }
   };
   if(advancedGpu)window.__skyshiftAdvancedGpuProbe=({capture=false}={})=>{

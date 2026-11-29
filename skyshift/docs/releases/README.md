@@ -162,3 +162,5 @@ See the [current project README](../../README.md) for active constraints, suppor
 - [0.30.5.1 — Skyshield Surface Refinement](03051-skyshield-refinement.md) — shorter/darker inlay and whole-cell density; CI and owner visual acceptance pending.
 
 - [0.30.6 — Dual Surface Telemetry Experiment](0306-dual-surface-telemetry.md) — left shield, right speed and inward-facing readout; CI and owner visual acceptance pending.
+
+- [0.30.6.1 — Sharp Telemetry & GPU Efficiency](03061-sharp-telemetry-gpu.md) — local shader bounds and blur exclusion; CI and physical-device acceptance pending.

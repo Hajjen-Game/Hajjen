@@ -2,12 +2,18 @@
  // It receives authoritative flight and interpolated pose without writing to either.
 import {createGroundClearance} from "./ground-clearance.mjs";
 import {createAdaptiveGripBanking} from "./adaptive-grip-banking.mjs";
+// The grade is defined along the course tangent; project it onto the nose
+// direction, then rotate about the horizontal ship-right axis in world space.
+export function terrainPitchAlongHeading(gradePitch,noseHeading,courseHeading){
+ return Math.atan(Math.tan(gradePitch)*Math.cos(noseHeading-courseHeading));
+}
 export function createShipPresentation({
  Vector3,onRoad,surfaceNormalAt,positionAt,bankAt,pitchAt,TRIAL,BOOST_CONFIG,
  NEON_TUNING,SPECTRAL_WHITE,waveResonanceStrength,spectralChargeStrength,
- engineLightFactor,clamp,groundClearanceEnabled=false,adaptiveGripEnabled=false,lateralThrustGrip=false
+ engineLightFactor,clamp,groundClearanceEnabled=false,adaptiveGripEnabled=false,lateralThrustGrip=false,terrainPitchEnabled=false,headingAt
 }){
  const SHADOW_NORMAL=new Vector3(),SHADOW_PLANE_NORMAL=new Vector3(0,0,1);
+ const terrainAxis=terrainPitchEnabled?new Vector3():null;
  const groundClearance=groundClearanceEnabled?createGroundClearance({onRoad,positionAt,surfaceNormalAt}):null;
  const adaptiveGrip=adaptiveGripEnabled?createAdaptiveGripBanking({onRoad,positionAt,surfaceNormalAt,Vector3}):null;
  function frame(time,view,flight,motion,cinematic,motionRig,signatureFlight,
@@ -65,6 +71,19 @@ export function createShipPresentation({
  // or automatic horizontal steering is introduced.
  ship.rotation.x=motion.pitch+velocityState.pitchRadians+pitchAt(view.s)+
    signatureFlight.pitch+velocityPresence.hullPitch;
+ // Only the terrain term changes axis. Classic steering, roll, hover and
+ // all jump/landing/boost springs retain the original Euler convention.
+ if(terrainAxis){
+  const gradePitch=pitchAt(view.s);
+  if(gradePitch!==0){
+   ship.rotation.x=motion.pitch+velocityState.pitchRadians+
+    signatureFlight.pitch+velocityPresence.hullPitch;
+   const noseHeading=view.heading-cinematic.noseYaw;
+   const along=terrainPitchAlongHeading(gradePitch,noseHeading,headingAt(view.s));
+   terrainAxis.set(Math.cos(noseHeading),0,Math.sin(noseHeading));
+   ship.rotateOnWorldAxis(terrainAxis,along);
+  }
+ }
  const crossingPulse=waveResonanceStrength(zoneWave,flight.elapsed);
  const charge=spectralChargeStrength(flight.elapsed);
  // Reuse two wing engine lights for a subtle neutral-white crest crossing.

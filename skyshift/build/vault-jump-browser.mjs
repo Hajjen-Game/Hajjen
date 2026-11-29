@@ -11,7 +11,7 @@ mkdirSync(out,{recursive:true});
 const chrome=[process.env.CHROME_PATH,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].filter(Boolean).find(existsSync);
 assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
-const release=process.env.SKYSHIFT_GRIP_RELEASE==='0.30.1'?'0.30.1':'0.30.2';
+const release=['0.30.1','0.30.2'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.3';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
 function verifyAdaptiveGrip(proof,label){
@@ -299,10 +299,21 @@ try{
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
-  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release==='0.30.2');
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,release==='0.30.3');
   proof.adaptiveGripProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'rift-banked');
   assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
+  if(release==='0.30.3'){
+   const pitch=await page.evaluate(()=>window.__skyshiftTerrainPitchProof());
+   assert.equal(pitch.rows.length,4);assert.ok(pitch.rows.some(r=>r.grade>.08));assert.ok(pitch.rows.some(r=>r.grade<-.08));
+   assert.ok(pitch.rows.some(r=>Math.abs(r.oldNose-r.grade)>.1),'old world-X pitch must exhibit the defect');
+   for(const row of pitch.rows){
+    assert.ok(Math.abs(row.nose-row.grade)<1e-6,JSON.stringify({...row,png:undefined}));
+    assert.ok(row.forwardX*Math.sin(row.heading)-row.forwardZ*Math.cos(row.heading)>.9,'nose direction remains forward');
+    writeFileSync(join(out,'rift-terrain-pitch-'+row.s+'.png'),Buffer.from(row.png.split(',')[1],'base64'));delete row.png;
+   }
+   proof.terrainPitchProof=pitch;
+  }
   for(const [index,g] of proof.gaps.entries()){
    assert.equal(g.inside,0);assert.ok(g.before>0&&g.after>0);
    for(const phase of ['approach','air','landing']){

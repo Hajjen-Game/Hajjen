@@ -151,3 +151,54 @@ export function createRaceHud({UI,uiState,domWrites,ZONE_PALETTES,TRIAL,CIRCUIT,
  return Object.freeze({refreshHud,maybeShowCue,reset,advance,
   get gripCueDisplays(){return gripCueDisplays},get gripCueSeconds(){return gripCueSeconds}});
 }
+
+
+// 0.30.4: cosmetic screen-space instrument, not ship geometry or simulation.
+// Normalized SVG paths start at the bottom, so loss erases the top first.
+export function shieldArcValue(shield){
+ return Number.isFinite(shield)?Math.max(0,Math.min(100,shield)):0;
+}
+export function createShieldArcs({document,hud}){
+ const ns="http://www.w3.org/2000/svg";
+ const svg=document.createElementNS(ns,"svg");
+ svg.id="shield-arcs";svg.setAttribute("class","shield-arcs hidden");
+ svg.setAttribute("viewBox","0 0 200 100");
+ svg.setAttribute("role","meter");svg.setAttribute("aria-label","Skyshield");
+ svg.setAttribute("aria-valuemin","0");svg.setAttribute("aria-valuemax","100");
+ const fills=[];
+ for(const d of ["M 45 90 Q 8 50 45 10","M 155 90 Q 192 50 155 10"]){
+  for(const kind of ["track","fill"]){
+   const path=document.createElementNS(ns,"path");
+   path.setAttribute("d",d);path.setAttribute("pathLength","100");
+   path.setAttribute("class","shield-arc-"+kind);
+   if(kind==="fill"){path.setAttribute("stroke-dasharray","100 100");fills.push(path);}
+   svg.appendChild(path);
+  }
+ }
+ hud.appendChild(svg);
+ let width=0,height=0,size=0,lastShield=-1,lastTransform="",visible=false,preview=null;
+ function resize(w,h){
+  width=w;height=h;size=Math.max(80,Math.min(230,h*.29,w*.32));
+  svg.style.width=size+"px";svg.style.height=size*.5+"px";
+  lastTransform="";
+ }
+ function frame(projection,shield,active){
+  // Fallback to original corner meter whenever projection is unavailable.
+  const valid=!!(active&&width&&height&&projection&&Number.isFinite(projection.x)&&Number.isFinite(projection.y)&&
+   Number.isFinite(projection.z)&&Math.abs(projection.x)<.94&&Math.abs(projection.y)<.9&&projection.z>=-1&&projection.z<=1);
+  if(valid!==visible){visible=valid;svg.classList.toggle("hidden",!valid);hud.classList.toggle("shield-arcs-live",valid);}
+  if(!valid)return;
+  const x=Math.round((projection.x*.5+.5)*width-size*.5);
+  const y=Math.round((.5-projection.y*.5)*height-size*.25);
+  const transform="translate3d("+x+"px,"+y+"px,0)";
+  if(transform!==lastTransform){svg.style.transform=transform;lastTransform=transform;}
+  const value=shieldArcValue(preview??shield);
+  if(value!==lastShield){
+   lastShield=value;svg.setAttribute("aria-valuenow",String(value));
+   svg.dataset.level=value<=30?"critical":value<=60?"damaged":value===100?"full":"normal";
+   for(const path of fills){path.setAttribute("stroke-dasharray",value+" 100");path.style.visibility=value===0?"hidden":"visible";}
+  }
+ }
+ return {resize,frame,hide:()=>frame(null,0,false),dispose(){hud.classList.remove("shield-arcs-live");svg.remove();},
+  setPreview(value){preview=value;},stats:()=>({visible,value:lastShield,transform:lastTransform,size,preview})};
+}

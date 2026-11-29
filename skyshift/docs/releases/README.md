@@ -152,3 +152,5 @@ New release notes are separate from the 97 immutable migrated documents and thei
 - [0.30.3 — Terrain Pitch Stability](0303-terrain-pitch.md) — **current owner-approved stable baseline** (2026-11-29).
 
 See the [current project README](../../README.md) for active constraints, supported tracks and play URLs. Historical acceptance statements describe the original release, not today's status. The 97 archived original note blobs remain untouched.
+
+- [0.30.4 — HUD Focus & Shield Arc Experiment](0304-hud-focus-shield-arcs.md) — candidate; player acceptance pending.

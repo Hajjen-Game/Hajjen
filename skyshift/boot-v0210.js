@@ -9,7 +9,9 @@
  const status=document.getElementById("boot-state");
  if(!app||!start||!fullscreen||!status)return;
  const q=new URLSearchParams(location.search);
- const deferred=q.get("track")==="vault"&&["0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1"].includes(q.get("v"))&&q.get("vaultJump")!=="0"&&q.get("instantBoot")!=="classic";
+ const deferred=q.get("track")==="vault"&&["0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7"].includes(q.get("v"))&&q.get("vaultJump")!=="0"&&q.get("instantBoot")!=="classic";
+ const polishedStart=deferred&&q.get("v")==="0.30.7";
+ if(polishedStart)app.classList.add("race-start-0307");
  const boot={deferred,phase:deferred?"menu":"loading",pendingStart:false,pendingMode:"time-trial",fullscreenRequested:false,
   moduleReady:false,error:"",startedAt:performance.now(),readyAfterMs:null};
  window.__skyshiftBoot=boot;
@@ -17,6 +19,12 @@
  const progress=document.getElementById("race-loading-progress");
  const message=document.getElementById("race-loading-message");
  let menuController=null,loadPromise=null;
+ window.__skyshiftRevealRaceFrame=()=>{
+  if(!boot.awaitingRaceFrame)return false;
+  boot.awaitingRaceFrame=false;
+  boot.raceRevealMs=Math.round(performance.now()-boot.loadStartedAt);
+  loading.classList.add("hidden");return true;
+ };
  const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  window.__skyshiftLoadingStage=async(label,step)=>{
   if(!deferred||boot.phase!=="loading")return;
@@ -97,7 +105,8 @@
  window.__skyshiftBootReady=function(startQueued){
   boot.moduleReady=true;boot.phase="ready";boot.error="";
   document.removeEventListener("fullscreenchange",syncBootFullscreen);document.removeEventListener("webkitfullscreenchange",syncBootFullscreen);
-  if(deferred){delete boot.menuSnapshot;boot.raceLoadMs=Math.round(performance.now()-boot.loadStartedAt);progress.value=6;loading.classList.add("hidden");start.disabled=false;document.getElementById("fleet-preview-mode").textContent="LIVE 3D PREVIEW";}
+  if(deferred){delete boot.menuSnapshot;boot.raceLoadMs=Math.round(performance.now()-boot.loadStartedAt);progress.value=6;boot.awaitingRaceFrame=polishedStart&&boot.pendingStart;
+   if(!boot.awaitingRaceFrame)loading.classList.add("hidden");start.disabled=false;document.getElementById("fleet-preview-mode").textContent="LIVE 3D PREVIEW";}
   boot.readyAfterMs=Math.round((performance.now()-boot.startedAt)*10)/10;
   status.classList.add("hidden");
   start.firstChild.textContent="START RUN ";

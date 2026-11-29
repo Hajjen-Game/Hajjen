@@ -1,0 +1,7 @@
+# 0.30.7 — Race Start & Telemetry Polish
+
+Owner requests after playing 0.30.6.1 on both courses. Baseline af9505ea98a3553dda0366ef9984ec73d2f1fb8c, all main checks and deployment successful.
+
+Hide duplicate upper-right speed module only when dual road telemetry is active; retain DOM, layout and fallback. During frozen countdown display 0 km/h in road telemetry and HUD fallback without altering preinitialized flight speed, acceleration or launch. At GO retain original start physics. Keep opaque loading overlay through real prepared spawn render; reveal then start visible countdown clock. Dark app/canvas background, compact cyan segmented countdown with green GO, no new WebGL work. White flash reported on device may also originate from browser/fullscreen compositor; physical retest required.
+
+Extend shared rail contact diagnostics (last 64 contacts, discarded count) with pre-step speed, lowest contact speed, lowest until recovery, release speed, duration, max rail penalty, elapsed recovery and outcome. Recovery is >=99% of current hypothetical rail-free speed with same GRIP and boost; interruptions are labeled. No collision/flight balancing changes. Unit tests for recovery/interruptions, browser checks for rendered zero speed uniform, hidden duplicate HUD, loading handoff and existing sharp telemetry. No claim of device verification until tested. Initial countdown design is a CSS-only choice. Earlier versions preserve their presentation; diagnostics are shared.

@@ -1,6 +1,7 @@
 // Renderer-independent flight engine. The selected course supplies geometry,
 // configured flight rules, jump descriptor and boost policy. No active-track
 // selection or browser globals are imported here.
+import {recordRailSpeedTrace} from "./rail-speed-trace.mjs";
 import {initGripState,stepGripState} from "./precision-grip-v084.mjs";
 import {normalYawFactorAt,yawAuthorityAt} from "./steering-authority-v01348.mjs";
 import {AIR_TRICKS,initAirTrickState,beginAirTrick,advanceAirTrick,
@@ -30,7 +31,7 @@ function newFlightState(){
   railContacts:0,railSeconds:0,railMaxPenetration:0,lastRailSide:0,
   railHeadingCorrections:0,railPeakBlockedAngle:0,reverseProjectionTicks:0,
   railMaxInstantCorrection:0,railMaxSingleStepYaw:0,
-  railGripBlockedTicks:0,railContactDiagnostics:[],
+  railGripBlockedTicks:0,railContactDiagnostics:[],railSpeedTrace:null,railDiagnosticsDiscarded:0,
   gripPreArmTicks:0,gripYawSuppressedTicks:0,
   steerReversals:0,lastSteerSign:0,neutralFrames:0,
   y:surfaceHeightAt(5)+TRIAL.hoverHeight,vy:0,grounded:true,
@@ -57,7 +58,7 @@ function newFlightState(){
 function stepFlight(st,dt,control={}){
  if(st.finished||st.failed)return {kind:"idle"};
  const steer=clamp(control.steer??0,-1,1);
- const headingBeforeContact=st.heading;
+ const headingBeforeContact=st.heading,speedBeforeStep=st.currentSpeed;
  st.elapsed+=dt;
  if(Math.abs(steer)>.12){
   st.steerSeconds+=dt;
@@ -174,8 +175,7 @@ function stepFlight(st,dt,control={}){
    const roadYaw=headingAt(st.s);
    const yawError=Math.atan2(Math.sin(st.heading-roadYaw),
     Math.cos(st.heading-roadYaw))*180/Math.PI;
-   if(st.railContactDiagnostics.length>=16)
-    st.railContactDiagnostics.shift();
+   if(st.railContactDiagnostics.length>=64){st.railContactDiagnostics.shift();st.railDiagnosticsDiscarded++;}
    st.railContactDiagnostics.push({
     t:+st.elapsed.toFixed(2),s:+st.s.toFixed(1),side:st.lastRailSide,
     speed:+st.currentSpeed.toFixed(1),
@@ -208,6 +208,8 @@ function stepFlight(st,dt,control={}){
   1-Math.exp(-dt/railResponse));
  if(contacted)st.railScrubSeconds+=dt;
  st.railScrubPeak=Math.max(st.railScrubPeak,st.railScrubIntensity);
+ if(railContactStarted||st.railSpeedTrace)recordRailSpeedTrace(st,{contacted,started:railContactStarted,dt,before:speedBeforeStep,
+  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale});
  // Evaluate the physically narrowed GRIP funnel only on the actual track,
  // not just an instructional popup. An exit earns a clean-line result only
  // when the pilot has stayed clear of the rails throughout the apex.
@@ -393,6 +395,10 @@ function stepFlight(st,dt,control={}){
     st.s>=TRIAL.raceLength-.15&&
     onRoad(TRIAL.raceLength-.05,st.lateral)){
   st.s=TRIAL.raceLength;st.finished=true;finished=true;
+ }
+ if((st.finished||st.failed||crashed)&&st.railSpeedTrace){
+  st.railSpeedTrace.recoveryStatus=crashed?"crash":st.failed?"failed":"race-ended";
+  st.railSpeedTrace=null;
  }
  return {kind:st.failed?"failed":finished?"finished":
    crashed?"crashed":"moving",crashed,finished,

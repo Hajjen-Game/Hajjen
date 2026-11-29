@@ -823,7 +823,8 @@ let kineticCamera=createKineticCameraState();
 let signatureFlight=createSignatureFlightState();
 const reactiveHud=createReactiveHud(UI.hud);
  const hudFocus=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.4");
- const shieldArcs=hudFocus&&new URLSearchParams(location.search).get("shieldArcs")!=="classic"?createShieldArcs({document,hud:UI.hud}):null;
+ const fixedShieldArcs=hudFocus&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.4.1");
+ const shieldArcs=hudFocus&&new URLSearchParams(location.search).get("shieldArcs")!=="classic"?createShieldArcs({document,hud:UI.hud,fixed:fixedShieldArcs}):null;
  if(hudFocus)UI.hud.classList.add("hud-focus-0304");
 let previousHudShield=100;
 const flightTuning={...MOTION_DEFAULTS};
@@ -4499,8 +4500,8 @@ function loop(now){
    });
  }
  // 0.29.4: follow the actual projected craft; legacy releases retain P3.
- if((velocityExperience||shieldArcs)&&ship&&camera){camera.updateMatrixWorld(true);ship.getWorldPosition(blurCraftProjection).project(camera);}
- shieldArcs?.frame(ship&&camera?blurCraftProjection:null,flight?.shield??100,uiState.mode==="playing"||uiState.mode==="countdown");
+ if((velocityExperience||(shieldArcs&&!fixedShieldArcs))&&ship&&camera){camera.updateMatrixWorld(true);ship.getWorldPosition(blurCraftProjection).project(camera);}
+ shieldArcs?.frame(!fixedShieldArcs&&ship&&camera?blurCraftProjection:null,flight?.shield??100,uiState.mode==="playing"||uiState.mode==="countdown");
  velocityCinematography?.update?.({
   dt,craftX:blurCraftProjection.x*.5+.5,craftY:blurCraftProjection.y*.5+.5,craftZ:blurCraftProjection.z,
   playing:uiState.mode==="playing",
@@ -5172,9 +5173,9 @@ try{
   UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,STINGRAY_PRESENTATION_01347,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites});
  // Verify the exact mounted deck and fly its real physics only on explicit QA URLs.
  if(new URLSearchParams(location.search).get("vaultJumpSmoke")==="1"){
-  if(shieldArcs)window.__skyshiftShieldArcProof=(value=null)=>{
+  if(shieldArcs)window.__skyshiftShieldArcProof=(value=null,projection=blurCraftProjection)=>{
    if(uiState.mode!=="playing")throw Error("Shield arc QA requires live race");
-   shieldArcs.setPreview(value);shieldArcs.frame(blurCraftProjection,flight.shield,true);
+   shieldArcs.setPreview(value);shieldArcs.frame(projection,flight.shield,true);
    return {...shieldArcs.stats(),authoritativeShield:flight.shield};
   };
   if(dynamicGroundClearance)window.__skyshiftGroundClearanceProof=()=>{

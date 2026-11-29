@@ -131,3 +131,6 @@
 @media (max-height:520px),(max-width:900px){
  .hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-center{top:-16px}
 }
+
+/* Fixed 0.30.4.1 HUD: no moving compositor layer hint, unchanged shield color/opacity. */
+.hud-focus-0304 .shield-arcs.shield-arcs-fixed{will-change:auto}

@@ -208,7 +208,8 @@ test('EF04 camera and ship presentation preserve original transform formulas and
  const ship=readFileSync(new URL('../../ships/ship-presentation.mjs',import.meta.url),'utf8');
  const camera=readFileSync(new URL('../../flight/chase-camera-controller.mjs',import.meta.url),'utf8');
  const approvedHull=applyApprovedDelta(hull,"   Math.sign(flight.gripDirection)*flight.gripIntensity*.058+\n   signatureFlight.roll+velocityPresence.hullRoll+\n   racingExperience.hullCarve*","   (lateralThrustGrip?0:Math.sign(flight.gripDirection)*flight.gripIntensity*.058)+\n   signatureFlight.roll+velocityPresence.hullRoll+\n   (lateralThrustGrip?0:racingExperience.hullCarve)*");
- assert.ok(ship.includes(approvedHull),'Hull, engine and shadow formulas must remain exact except approved GRIP bank removal');
+ const terrainHull=applyApprovedDelta(approvedHull," ship.rotation.x=motion.pitch+velocityState.pitchRadians+pitchAt(view.s)+\n   signatureFlight.pitch+velocityPresence.hullPitch;"," ship.rotation.x=motion.pitch+velocityState.pitchRadians+pitchAt(view.s)+\n   signatureFlight.pitch+velocityPresence.hullPitch;\n // Only the terrain term changes axis. Classic steering, roll, hover and\n // all jump/landing/boost springs retain the original Euler convention.\n if(terrainAxis){\n  const gradePitch=pitchAt(view.s);\n  if(gradePitch!==0){\n   ship.rotation.x=motion.pitch+velocityState.pitchRadians+\n    signatureFlight.pitch+velocityPresence.hullPitch;\n   const noseHeading=view.heading-cinematic.noseYaw;\n   const along=terrainPitchAlongHeading(gradePitch,noseHeading,headingAt(view.s));\n   terrainAxis.set(Math.cos(noseHeading),0,Math.sin(noseHeading));\n   ship.rotateOnWorldAxis(terrainAxis,along);\n  }\n }");
+ assert.ok(ship.includes(terrainHull),'Hull, engine and shadow formulas must remain exact except approved GRIP and terrain pitch deltas');
  assert.ok(camera.includes(chase),'Chase, boost and protected track camera formulas must remain exact');
  const live=readFileSync(new URL('../../game-v0210.mjs',import.meta.url),'utf8');
  assert.match(live,/shipPresentation\.frame\(time,view,flight/);
@@ -690,4 +691,14 @@ test('0.30.2 shared rig separates normal pose from actual yaw and GRIP engine dr
  const flight={gripIntensity:0,currentSpeed:105,boostMultiplier:1,landingBoostMultiplier:1,trickActive:false};
  for(let i=0;i<60;i++){advance(a,v,flight,1/60,i/60,true,ma,sa,{}, {previewMeters:40});advance(b,{...v,yawRate:.75,gripYawRate:.5},{...flight,gripIntensity:1},1/60,i/60,true,mb,sb,{}, {previewMeters:40});}
  for(const k of ['roll','pitch','hover'])assert.equal(ma[k],mb[k]);for(const k of ['roll','pitch','lift'])assert.equal(sa[k],sb[k]);assert.ok(sb.engineEnergy>sa.engineEnergy);
+});
+
+import {terrainPitchAlongHeading} from '../../ships/ship-presentation.mjs';
+test('0.30.3 terrain grade follows nose heading, not fixed world X',()=>{
+ for(const grade of [-.22,-.1,0,.1,.22])for(const heading of [0,Math.PI/2,Math.PI,Math.PI*1.5,Math.PI*2]){
+  assert.ok(Math.abs(terrainPitchAlongHeading(grade,heading,heading)-grade)<1e-12);
+  assert.ok(Math.abs(terrainPitchAlongHeading(grade,heading+Math.PI/2,heading))<1e-12);
+  assert.ok(Math.abs(terrainPitchAlongHeading(grade,heading+Math.PI,heading)+grade)<1e-12);
+  assert.ok(Math.abs(terrainPitchAlongHeading(grade,heading+.3,heading))<=Math.abs(grade)+1e-12);
+ }
 });

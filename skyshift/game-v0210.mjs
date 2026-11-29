@@ -830,7 +830,8 @@ if(CAMERA_GAIN===0){
  cinematicTuning.previewMaximum=.12;
 }
 // One shared source of cosmetic input signals for hull, camera and engines.
-const lateralThrustGrip=VAULT_MEGA_JUMP_ACTIVE&&VAULT_JUMP_VERSION==="0.30.2";
+const lateralThrustGrip=VAULT_MEGA_JUMP_ACTIVE&&["0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
+ const terrainPitchEnabled=isRift()&&VAULT_JUMP_VERSION==="0.30.3"&&new URLSearchParams(location.search).get("terrainPitch")!=="classic";
 const motionRig=createUnifiedFlightRig({
  lateralThrustGrip,
  flightTuning,cinematicTuning,headingAt,surfaceHeightAt,
@@ -843,14 +844,14 @@ const chaseCameraController=createChaseCameraController({
  CLASSIC_BOOST_FOV,BOOST_SPRING,clamp,lerp,
  adjustFov:velocityExperience?(base,aspect,speed)=>adaptiveVelocityFov(base,aspect,speed,velocityExperience.adaptiveCamera):null
 });
-const refinedImpactHaptics=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(VAULT_JUMP_VERSION);
+const refinedImpactHaptics=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
 const clearanceChoice=new URLSearchParams(location.search).get("groundClearance");
 const adaptiveGripEnabled=VAULT_MEGA_JUMP_ACTIVE&&VAULT_JUMP_VERSION==="0.30.1"&&clearanceChoice!=="classic"&&clearanceChoice!=="lift";
 const dynamicGroundClearance=!lateralThrustGrip&&refinedImpactHaptics&&clearanceChoice!=="classic"&&(VAULT_JUMP_VERSION!=="0.30.1"||clearanceChoice==="lift");
 const shipPresentation=createShipPresentation({
  Vector3:THREE.Vector3,onRoad,surfaceNormalAt,positionAt,bankAt,pitchAt,
  TRIAL,BOOST_CONFIG,NEON_TUNING,SPECTRAL_WHITE,waveResonanceStrength,
- spectralChargeStrength,engineLightFactor,clamp,groundClearanceEnabled:dynamicGroundClearance,adaptiveGripEnabled,lateralThrustGrip
+ spectralChargeStrength,engineLightFactor,clamp,groundClearanceEnabled:dynamicGroundClearance,adaptiveGripEnabled,lateralThrustGrip,terrainPitchEnabled,headingAt
 });
 const raceTelemetry=createRaceTelemetry();
 let previousSector=0,sceneReady=false,fullscreenController=null,lastRailLog=0;
@@ -864,7 +865,7 @@ const visualWaveView02899=createSinglePassWaveView02899();
 let tunnelInside=false,tunnelEntries=0,tunnelExits=0,tunnelSeconds=0,tunnelMaxIntensity=0;
 let waveSmokeHold=false;
 
-const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(VAULT_JUMP_VERSION);
+const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
 const haptics=countdownEnabled?createRaceHaptics({refined:refinedImpactHaptics,mode:window.__skyshiftBoot?.menuSnapshot?.haptics??readHapticMode(fleetStorage()),vibrate:typeof navigator.vibrate==="function"?pattern=>navigator.vibrate(pattern):null,now:()=>performance.now()}):null;
 const raceCountdown=createRaceCountdown();
 const countdownProofFrames=[];
@@ -1116,7 +1117,7 @@ function makeShip(id=fleetProgress.selected){
  releaseShip();
  shipGlow=neonKit.ship;
  const craft=id==="stingray"?
-   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(mantaQaOverride??VAULT_JUMP_VERSION)}):buildPremiumMantaBlade(THREE,shipGlow);
+   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(mantaQaOverride??VAULT_JUMP_VERSION)}):buildPremiumMantaBlade(THREE,shipGlow);
  activeCraft=craft;activeShipId=id;ship=craft.ship;
  // A stable SINGLE transform for the full craft (including animated tail
  // and attached engine FX), never evaluated from wing-road intersections.
@@ -1140,7 +1141,7 @@ function makeShip(id=fleetProgress.selected){
  shipWhiteSpill?.attachShip(ship);
  sharedShipLight?.attachShip(ship);
  pmremPipeline?.attachShip(ship);
- premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(mantaQaOverride??VAULT_JUMP_VERSION)});
+ premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(mantaQaOverride??VAULT_JUMP_VERSION)});
  reactiveWingFlaps=installReactiveWingFlaps(THREE,ship,{variant:id});
  livingWake=createLivingWakeFX(THREE,scene,ship,{variant:id,
   lowMemory:claritySettings?.lowMemory??false});
@@ -1183,7 +1184,7 @@ function refreshHangar(){
   art.heroApplied?"HERO 4.0 · PANSARSVANS · STABIL SVÄNG":
   art.status==="loading"?"HERO-MODELL · LADDAR 3D-GEOMETRI":
   "Segmenterad mekanisk svans · reagerar på styrning, GRIP och boost":
-  VAULT_MANTA_REBIRTH_ACTIVE?(["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(VAULT_JUMP_VERSION)?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
+  VAULT_MANTA_REBIRTH_ACTIVE?(["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION)?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
  for(const item of FLEET){
   const card=document.querySelector('[data-fleet-card="'+item.id+'"]');
   const status=document.querySelector('[data-fleet-status="'+item.id+'"]');
@@ -5097,7 +5098,7 @@ try{
  // Wire the buttons before costly WebGL scene construction.
  installFullscreen();
  installControls();
- if(isVault()&&["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(new URLSearchParams(location.search).get("v"))&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
+ if(isVault()&&["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(new URLSearchParams(location.search).get("v"))&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
   (!VAULT_MEGA_JUMP_ACTIVE||!trueSharedVaultEnabled||!authoritativeDeck028911||GAPS.length!==(isRift()?2:1)))
   throw Error("0.29.0 requested but physical Mega Jump unavailable");
  runtimeLifetime.bind(window,UI.canvas);
@@ -5258,6 +5259,35 @@ try{
     camera.position.copy(saved.cameraPosition);camera.quaternion.copy(saved.cameraQuaternion);camera.updateMatrixWorld(true);sideThrusters.frame(0,0,0);velocityCinematography.setMode(priorMode);
    }
   };
+  if(terrainPitchEnabled)window.__skyshiftTerrainPitchProof=()=>{
+   if(uiState.mode!=="playing"||activeShipId!=="manta")throw Error("Terrain pitch QA requires live Manta");
+   const saved={position:ship.position.clone(),quaternion:ship.quaternion.clone(),scale:ship.scale.clone(),cameraPosition:camera.position.clone(),cameraQuaternion:camera.quaternion.clone()};
+   const priorMode=velocityCinematography.stats().mode,rows=[];
+   try{
+    velocityCinematography.setMode("off");
+    // Real Rift inclines in opposite halves, on both climbs and descents.
+    for(const s of [125,395,1825,2095]){
+     const p=positionAt(s,0,0),heading=headingAt(s),grade=pitchAt(s);
+     const sample={...flight,s,lateral:0,worldX:p.x,worldZ:p.z,y:surfaceHeightAt(s)+TRIAL.hoverHeight,heading,grounded:true,trickVisualAngle:0,steering:0};
+     const motion=createFlightMotionState(heading),sig=createSignatureFlightState(),cinematic=createCinematicState();
+     const neutralVelocity={...velocityState,pitchRadians:0,recoilMeters:0},neutralPresence={...velocityPresence,hullPitch:0,hullRoll:0};
+     const craftFlight={...flight,gripIntensity:0,gripDirection:0,trickActive:false};
+     shipPresentation.frame(0,sample,craftFlight,motion,cinematic,motionRig,sig,neutralVelocity,neutralPresence,racingExperience,zoneWave,ship,sideThrusters,engineLights,engineCore,enginePlumes,shadowMesh);
+     ship.updateMatrixWorld(true);
+     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(ship.quaternion);
+     const nose=Math.asin(Math.max(-1,Math.min(1,forward.y)));
+     const oldNose=Math.asin(Math.sin(grade)*Math.cos(heading));
+     const back=positionAt(s-13.8,0,7.8),target=positionAt(s+12,0,1.3);
+     camera.position.set(back.x,back.y,back.z);camera.lookAt(target.x,target.y,target.z);camera.updateMatrixWorld(true);
+     trackVisibility.begin(camera,true);let png;try{neonPipeline.render(0);png=renderer.domElement.toDataURL("image/png");}finally{trackVisibility.end();}
+     rows.push({s,grade,heading,nose,oldNose,forwardX:forward.x,forwardZ:forward.z,png});
+    }
+    return {rows};
+   }finally{
+    ship.position.copy(saved.position);ship.quaternion.copy(saved.quaternion);ship.scale.copy(saved.scale);ship.updateMatrixWorld(true);
+    camera.position.copy(saved.cameraPosition);camera.quaternion.copy(saved.cameraQuaternion);camera.updateMatrixWorld(true);sideThrusters.frame(0,0,0);velocityCinematography.setMode(priorMode);
+   }
+  };
   window.__skyshiftCountdownProbe=()=>({mode:uiState.mode,label:raceCountdown.label,elapsed:flight.elapsed,distance:flight.s,history:raceCountdown.history(),frameReady:countdownFrameReady,documentHidden:document.hidden,frames:countdownProofFrames.map(row=>({...row})),visible:!$("race-countdown").classList.contains("hidden")});
   if(endurance)window.__skyshiftEnduranceProbe=()=>{endurance.sample(frameProfiler,readEnduranceSnapshot,true);return endurance.report();};
   if(smartPerformance)window.__skyshiftSmartPerformanceProbe=()=>{
@@ -5320,7 +5350,7 @@ try{
    };
    try{
     velocityCinematography.setMode("off");
-    const plumeRelease=["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2"].includes(VAULT_JUMP_VERSION);
+    const plumeRelease=["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
     const corrected=plumeRelease||VAULT_JUMP_VERSION==="0.29.5.1";
     const before=capture(corrected?"0.29.5":false);
     const exhaustBefore=plumeRelease&&playing?capture("0.29.5.1"):null;
@@ -5462,7 +5492,7 @@ try{
    const road=world.getObjectByName("Zone Ribbon · integrated PBR racing deck")?.geometry;
    const a=road?.getAttribute("aTrackCoord"),idx=road?.getIndex();
    const gaps=GAPS.map(j=>{let inside=0,before=0,after=0;if(a&&idx)for(let k=0;k<idx.count;k+=3){const s=(a.getX(idx.getX(k))+a.getX(idx.getX(k+1))+a.getX(idx.getX(k+2)))/3;if(s>=j.start&&s<j.end)inside++;if(s>=j.start-5&&s<j.start)before++;if(s>=j.end&&s<j.end+5)after++;}return {...j,inside,before,after};});
-   return {id:TRIAL.id,track:ACTIVE_TRACK_0160.id,lap:CIRCUIT.lapLength,race:TRIAL.raceLength,gaps,pmrem:pmremPipeline?.active??false,groundClearance:dynamicGroundClearance,adaptiveGrip:adaptiveGripEnabled,lateralThrustGrip,recordKey:raceBestKey,sections:COURSE_SEGMENTS.map(t=>({id:t.id,start:t.start,end:t.end})),bankDegrees:COURSE_SEGMENTS.filter(t=>t.type==="turn").map(t=>bankDegreesAt((t.start+t.end)/2)),elevation:elevationAudit()};
+   return {id:TRIAL.id,track:ACTIVE_TRACK_0160.id,lap:CIRCUIT.lapLength,race:TRIAL.raceLength,gaps,pmrem:pmremPipeline?.active??false,groundClearance:dynamicGroundClearance,adaptiveGrip:adaptiveGripEnabled,lateralThrustGrip,terrainPitchEnabled,recordKey:raceBestKey,sections:COURSE_SEGMENTS.map(t=>({id:t.id,start:t.start,end:t.end})),bankDegrees:COURSE_SEGMENTS.filter(t=>t.type==="turn").map(t=>bankDegreesAt((t.start+t.end)/2)),elevation:elevationAudit()};
   };
   window.__skyshiftVaultJumpCapture=(phase,stage=0,gapIndex=0)=>{
    if(uiState.mode!=="playing"||!VAULT_MEGA_JUMP_ACTIVE)throw Error("Mega Jump QA needs live race");

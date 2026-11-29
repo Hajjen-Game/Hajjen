@@ -4,9 +4,9 @@ A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neo
 
 ## Play
 
-[Vault — 0.30.2](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.2&vaultJump=1) · [Rift — 0.30.2](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.2)
+[Vault — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.3&vaultJump=1) · [Rift — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.3)
 
-The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. Release candidate: [0.30.2 — Classic Flight & Lateral Thrust GRIP](docs/releases/0302-lateral-thrust-grip.md). Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
+The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. Release candidate: [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md). Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
 
 ## Active development
 

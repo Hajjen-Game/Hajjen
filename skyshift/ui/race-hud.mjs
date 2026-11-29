@@ -185,7 +185,7 @@ export function createShieldArcs({document,hud}){
  function frame(projection,shield,active){
   // Fallback to original corner meter whenever projection is unavailable.
   const valid=!!(active&&width&&height&&projection&&Number.isFinite(projection.x)&&Number.isFinite(projection.y)&&
-   Number.isFinite(projection.z)&&Math.abs(projection.x)<.94&&Math.abs(projection.y)<.9&&projection.z>=-1&&projection.z<=1);
+   Number.isFinite(projection.z)&&Math.abs(projection.x)<=1-size/width&&Math.abs(projection.y)<=1-size*.5/height&&projection.z>=-1&&projection.z<=1);
   if(valid!==visible){visible=valid;svg.classList.toggle("hidden",!valid);hud.classList.toggle("shield-arcs-live",valid);}
   if(!valid)return;
   const x=Math.round((projection.x*.5+.5)*width-size*.5);

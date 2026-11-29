@@ -1398,6 +1398,7 @@ async function initScene(){
  }
  renderer.setPixelRatio(claritySettings.renderDpr);
  renderer.setSize(innerWidth,innerHeight,false);
+ shieldArcs?.resize(innerWidth,innerHeight);
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  // Sum renderer workload across all composer passes (last pass alone=1 call).
  renderer.info.autoReset=false;

@@ -11,8 +11,8 @@ mkdirSync(out,{recursive:true});
 const chrome=[process.env.CHROME_PATH,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].filter(Boolean).find(existsSync);
 assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
-const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.5.1';
-const surfaceShield=['0.30.5','0.30.5.1'].includes(release),refinedShield=release==='0.30.5.1';
+const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.6';
+const surfaceShield=['0.30.5','0.30.5.1','0.30.6'].includes(release),refinedShield=['0.30.5.1','0.30.6'].includes(release),dualShield=release==='0.30.6';
 const shieldExperiment=['0.30.4','0.30.4.1'].includes(release),fixedShield=release==='0.30.4.1';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
@@ -87,6 +87,7 @@ async function verifyShieldSurface(page,label){
    const proof=await page.evaluate(v=>window.__skyshiftShieldSurfaceProof(v),level);
    assert.ok(proof.compiled>0);assert.equal(proof.visible,true);
    assert.equal(proof.left,level);assert.equal(proof.right,level);
+   if(dualShield){assert.equal(proof.dual,true);assert.equal(proof.rightMetric,'speed');assert.equal(proof.speedKmh,proof.authoritativeSpeedKmh);assert.equal(proof.labelBaseline,'inward');}
    if(refinedShield){assert.equal(proof.refined,true);assert.equal(proof.windowMeters,34);assert.ok(proof.accent.every(Number.isFinite));}
    assert.ok(proof.arc>=0&&proof.arc<proof.lap);
    assert.equal(await page.locator('#shield-arcs').count(),0);
@@ -94,7 +95,13 @@ async function verifyShieldSurface(page,label){
    await page.screenshot({path:join(out,'road-shield-'+label+'-'+level+'.png'),timeout:60000});
    rows.push(proof);
   }
- }finally{await page.evaluate(()=>window.__skyshiftShieldSurfaceProof(null));}
+  if(dualShield)for(const kmh of [0,240,378,540]){
+   const proof=await page.evaluate(v=>window.__skyshiftShieldSurfaceProof(76,v/3.6),kmh);
+   assert.equal(proof.left,76);assert.equal(proof.speedKmh,kmh);assert.equal(proof.speedScaleKmh,540);
+   await page.screenshot({path:join(out,'road-speed-'+label+'-'+kmh+'.png'),timeout:60000});
+   rows.push(proof);
+  }
+ }finally{await page.evaluate(()=>window.__skyshiftShieldSurfaceProof(null,null));}
  return rows;
 }
 
@@ -365,11 +372,11 @@ try{
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
-  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1'].includes(release));
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6'].includes(release));
   proof.adaptiveGripProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'rift-banked');
   assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
-  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1'].includes(release)){
+  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6'].includes(release)){
    const pitch=await page.evaluate(()=>window.__skyshiftTerrainPitchProof());
    assert.equal(pitch.rows.length,4);assert.ok(pitch.rows.some(r=>r.grade>.08));assert.ok(pitch.rows.some(r=>r.grade<-.08));
    assert.ok(pitch.rows.some(r=>Math.abs(r.oldNose-r.grade)>.1),'old world-X pitch must exhibit the defect');

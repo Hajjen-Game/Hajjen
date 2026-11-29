@@ -46,7 +46,7 @@ test("Neon Vault menu resolves the live production catalog while source QA keeps
 test("0.29.2 explicit endurance route retains correct version and rollback",async()=>{
  const {productionRouteUrl,PRODUCTION_TRACK}=await import("../../tracks/shared/production-catalog.mjs");
  const base="https://example.test/skyshift/";
- for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4"]){
+ for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1"]){
   const route=new URL(productionRouteUrl(base+"?track=vault&v="+version));
   assert.equal(route.searchParams.get("v"),version);
   assert.equal(route.searchParams.get("vaultJump"),"1");
@@ -80,9 +80,9 @@ test('Color Wave 1.0: nine distinct aligned roles and explicit rollback',()=>{
 test("Rift alias selects a separate course, Vault switch clears only the course, rollback remains available",async()=>{
  const {productionRouteUrl,selectProductionCourse,hyperRecordConfig,isRiftCourse}=await import("../../tracks/shared/production-catalog.mjs");
  const r=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&groundClearance=classic"));
- assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.4");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
+ assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.4.1");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
  const v=new URL(productionRouteUrl(selectProductionCourse(r.href,"vault")));
- assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.4");assert.equal(v.searchParams.get("groundClearance"),"classic");
+ assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.4.1");assert.equal(v.searchParams.get("groundClearance"),"classic");
  const historic=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.0"));
  assert.equal(historic.searchParams.get("v"),"0.30.0");assert.ok(isRiftCourse(historic.search));
  assert.equal(colorWaveEnabled("?track=vault&v=0.30.1"),true);
@@ -97,8 +97,8 @@ test("Rift alias selects a separate course, Vault switch clears only the course,
 test("0.30.3 maintenance: exact shipped feature profiles and route gates",async()=>{
  const {JUMP_RELEASES,SHARED_FLIGHT_RELEASE,jumpReleaseAtLeast,productionRouteUrl}=await import("../../tracks/shared/production-catalog.mjs");
  const {vaultMegaJumpEnabled,vaultJumpPolishEnabled,vaultHyperVelocityEnabled}=await import("../../tracks/vault/vault-mega-jump.mjs");
- const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4"];
- assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.4");
+ const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1"];
+ assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.4.1");
  for(const first of expected)for(const version of [...expected,null,"0.29.9","0.30.5","1.0.0","0.29.04","0.30.3.1"]){
   assert.equal(jumpReleaseAtLeast(version,first),expected.includes(version)&&expected.indexOf(version)>=expected.indexOf(first),first+"/"+version);
  }
@@ -134,4 +134,22 @@ test("0.30.4 shield arcs are mirrored bottom-anchored meters with projection fal
  arcs.frame({...projection,z:2},50,true);assert.equal(arcs.stats().visible,false);assert.ok(!hud.classes.has("shield-arcs-live"));
  arcs.frame(projection,50,true);arcs.hide();assert.equal(arcs.stats().visible,false);arcs.dispose();assert.equal(hud.children[0].removed,true);
  assert.equal(shieldArcValue(-10),0);assert.equal(shieldArcValue(110),100);assert.equal(shieldArcValue(NaN),0);
+});
+
+ test("0.30.4.1 fixed shield arcs only reposition on viewport resize",()=>{
+ const element=()=>({attributes:{},dataset:{},style:{},children:[],classes:new Set(),setAttribute(k,v){this.attributes[k]=v;},appendChild(c){this.children.push(c);},remove(){this.removed=true;}});
+ const decorate=e=>{e.classList={toggle:(k,on)=>on?e.classes.add(k):e.classes.delete(k),remove:k=>e.classes.delete(k)};return e;};
+ const hud=decorate(element()),arcs=createShieldArcs({document:{createElementNS:()=>decorate(element())},hud,fixed:true});
+ for(const [w,h] of [[780,360],[1280,720],[360,780]]){
+  arcs.resize(w,h);const size=Math.min(320,h*.43,w*.46);assert.equal(arcs.stats().size,size);
+  const position="translate3d("+Math.round(w*.5-size*.5)+"px,"+Math.round(h*.67-size*.25)+"px,0)";
+  for(const [pose,value] of [[{x:0,y:-.3,z:.5},100],[{x:.8,y:.7,z:.9},65],[{x:2,y:-2,z:5},25],[null,0]]){
+   arcs.frame(pose,value,true);assert.equal(arcs.stats().visible,true);assert.equal(arcs.stats().transform,position);assert.equal(arcs.stats().value,value);
+   assert.ok(hud.classes.has("shield-arcs-live"));const svg=hud.children[0];assert.equal(svg.attributes["aria-valuenow"],String(value));
+   assert.equal(svg.children[1].attributes.d,"M 30 90 Q 0 50 30 10");assert.equal(svg.children[3].attributes.d,"M 170 90 Q 200 50 170 10");
+   for(const path of [svg.children[1],svg.children[3]]){assert.equal(path.attributes["stroke-dasharray"],value+" 100");assert.equal(path.style.visibility,value?"visible":"hidden");}
+  }
+  arcs.hide();assert.equal(arcs.stats().visible,false);assert.ok(!hud.classes.has("shield-arcs-live"));
+ }
+ arcs.dispose();assert.equal(hud.children[0].removed,true);
 });

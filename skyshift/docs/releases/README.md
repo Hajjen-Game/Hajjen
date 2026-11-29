@@ -153,4 +153,6 @@ New release notes are separate from the 97 immutable migrated documents and thei
 
 See the [current project README](../../README.md) for active constraints, supported tracks and play URLs. Historical acceptance statements describe the original release, not today's status. The 97 archived original note blobs remain untouched.
 
-- [0.30.4 — HUD Focus & Shield Arc Experiment](0304-hud-focus-shield-arcs.md) — candidate; player acceptance pending.
+- [0.30.4 — HUD Focus & Shield Arc Experiment](0304-hud-focus-shield-arcs.md) — first arc placement rejected; superseded by fixed layout experiment.
+
+- [0.30.4.1 — Fixed Shield Arc Layout](03041-fixed-shield-arcs.md) — candidate; player acceptance pending.

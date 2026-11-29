@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trueVelocityResponse,cameraHistoryValid,TRUE_VELOCITY_SHADER} from '../../rendering/true-velocity-motion-blur.mjs';
+import {trueVelocityResponse,cameraHistoryValid,TRUE_VELOCITY_SHADER,sharpTelemetryBlurFragment} from '../../rendering/true-velocity-motion-blur.mjs';
 test('every mode is zero at and below launch speed, even with boost',()=>{
  for(const mode of ['off','low','medium','high','ultra','extreme'])for(const speedMultiplier of [0,.5,1])
   assert.equal(trueVelocityResponse({mode,playing:true,speedMultiplier,boostMultiplier:1.4}).gain,0);
@@ -34,4 +34,12 @@ test('shader uses real depth and previous clip, rejects cross-depth samples and 
  assert.match(s,/texture2D\(tDepth,vUv\)/);assert.match(s,/uPreviousClipFromView\*view/);
  assert.match(s,/linearDepth\(d\)/);assert.match(s,/1\.0-protect\(uv\)/);
  assert.ok(!s.includes('vec2(0.5,0.55)'));
+});
+
+test("sharp telemetry bypasses center and rejects marked shutter taps, original shader retained",()=>{
+ const original=TRUE_VELOCITY_SHADER.fragmentShader,sharp=sharpTelemetryBlurFragment(original);
+ assert.ok(sharp.indexOf("if(clean.a<0.999)")<sharp.indexOf("texture2D(tDepth,vUv)"));
+ assert.match(sharp,/if\(tap\.a>=0\.999\)/);
+ assert.doesNotMatch(original,/clean\.a<0\.999/);
+ assert.match(sharp,/uPreviousClipFromView\*view/);
 });

@@ -83,7 +83,15 @@ export const TRUE_VELOCITY_SHADER={
   gl_FragColor=vec4(sum/weights,clean.a);
  }`
 };
-export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"}={}){
+// Existing HDR beauty alpha carries the road mask; no additional texture,
+// framebuffer, geometry or scene pass. All other opaque pixels retain alpha 1.
+export function sharpTelemetryBlurFragment(fragment){
+ return fragment.replace("vec4 clean=texture2D(tDiffuse,vUv);",
+  "vec4 clean=texture2D(tDiffuse,vUv);\n  if(clean.a<0.999){gl_FragColor=vec4(clean.rgb,1.0);return;}")
+  .replace("if(w>0.0001){sum+=texture2D(tDiffuse,uv).rgb*w;weights+=w;}",
+   "if(w>0.0001){vec4 tap=texture2D(tDiffuse,uv);if(tap.a>=0.999){sum+=tap.rgb*w;weights+=w;}}");
+}
+export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high",protectTelemetry=false}={}){
  const composer=pipeline?.composer;
  if(!composer||composer.passes.indexOf(pipeline.bloom)!==1||!composer.renderTarget1||!composer.renderTarget2)
   throw Error("True velocity requires beauty then bloom composer");
@@ -102,13 +110,14 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
   uInvProjection:{value:new THREE.Matrix4()},uPreviousClipFromView:{value:new THREE.Matrix4()},
   uExposure:{value:0},uMaxSpan:{value:0},uAspect:{value:camera.aspect},uNear:{value:camera.near},uFar:{value:camera.far},
   uCraft:{value:new THREE.Vector2(.5,.27)},uCraftRadius:{value:.20},uSamples:{value:7}};
- const pass=pipeline.makeShaderPass({...TRUE_VELOCITY_SHADER,uniforms});
+ const pass=pipeline.makeShaderPass({...TRUE_VELOCITY_SHADER,uniforms,
+  fragmentShader:protectTelemetry?sharpTelemetryBlurFragment(TRUE_VELOCITY_SHADER.fragmentShader):TRUE_VELOCITY_SHADER.fragmentShader});
  // ShaderPass clones uniforms; use its own uniform instances.
  const u=pass.uniforms;
  pass.enabled=false;composer.insertPass(pass,1);
  const originalRender=pass.render;
  let frame={},quality=0,comparison=1,amount=0,peak=0,activeFrames=0,boostFrames=0,historyResets=0,depthFrames=0;
- let hasHistory=false,historyValid=false,actualHistory=false,depthBound=false;
+ let hasHistory=false,historyValid=false,actualHistory=false,depthBound=false,telemetryProof=null;
  const previousWorld=new THREE.Matrix4(),previousView=new THREE.Matrix4(),relative=new THREE.Matrix4();
  let response=trueVelocityResponse();
  function invalidate(){hasHistory=false;historyValid=false;actualHistory=false;amount=0;pass.enabled=false;u.uExposure.value=0;}
@@ -154,9 +163,31 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
   if(!depth||depth===writeBuffer.depthTexture)throw Error("True velocity beauty depth not bound independently");
   u.tDepth.value=depth;depthBound=true;
   originalRender.call(this,renderer,writeBuffer,readBuffer,...rest);
+  if(protectTelemetry&&frame.telemetryProof){
+   // QA only: inspect the actual input and output of the existing blur pass.
+   // Half-float buffers use Uint16Array; compare RGB storage, not screenshots
+   // after bloom/SMAA. No readback in normal play.
+   telemetryProof={available:false,reason:"unsupported target format"};
+   try{
+    if(readBuffer.texture.type===THREE.HalfFloatType&&writeBuffer.texture.type===THREE.HalfFloatType){
+     const w=readBuffer.width,h=readBuffer.height,a=new Uint16Array(w*h*4),b=new Uint16Array(w*h*4);
+     renderer.readRenderTargetPixels(readBuffer,0,0,w,h,a);
+     renderer.readRenderTargetPixels(writeBuffer,0,0,w,h,b);
+     let tagged=0,changed=0,restored=0,worldChanged=0;
+     const half=THREE.DataUtils.toHalfFloat(.125),opaque=THREE.DataUtils.toHalfFloat(1);
+     for(let i=0;i<a.length;i+=4){
+      const different=a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2];
+      if(a[i+3]===half){tagged++;changed+=Number(different);restored+=Number(b[i+3]===opaque);}
+      else if(a[i+3]===opaque&&different)worldChanged++;
+     }
+     telemetryProof={available:tagged>0,tagged,changed,restored,worldChanged};
+    }
+   }catch(error){telemetryProof={available:false,reason:String(error?.message??error)};}
+  }
   depthFrames++;activeFrames++;peak=Math.max(peak,amount);if(frame.boostMultiplier>1.015)boostFrames++;
  };
  return {active:true,available:true,pass,update,
+  telemetryProof(){return telemetryProof;},
   setMode(next){mode=Object.hasOwn(TRUE_VELOCITY.modes,next)?next:"off";apply(true);},
   setComparison(next){comparison=clamp(next);apply(true);},
   setQualityLevel(level){quality=clamp(level,0,4);apply(true);},
@@ -169,7 +200,7 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
    renderPasses:pass.enabled?1:0,samples:response.samples,depthSamples:response.samples,
    passIndex:composer.passes.indexOf(pass),bloomIndex:composer.passes.indexOf(pipeline.bloom),outputIndex:composer.passes.indexOf(pipeline.output),
    historyValid,actualHistory,historyResets,depthBound,depthFrames,depthAttachments:2,
-   protectedCraft:true,physicsUnchanged:true,newSceneRenders:0,objectMotionVectors:false};},
+   protectedCraft:true,...(protectTelemetry?{protectedTelemetry:true,telemetryMask:"beauty-alpha"}:{}),physicsUnchanged:true,newSceneRenders:0,objectMotionVectors:false};},
   dispose(){pass.enabled=false;composer.removePass(pass);pass.dispose?.();u.tDepth.value=null;
    // Composer owns the two depth attachments and disposes with its targets.
    invalidate();}

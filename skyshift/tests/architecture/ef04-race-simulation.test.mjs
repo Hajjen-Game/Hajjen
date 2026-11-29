@@ -99,6 +99,8 @@ test('EF04 flight body retains original formulas plus explicit rail damage and 0
  expected=applyApprovedDelta(expected," const lipS=(lipLap-1)*CIRCUIT.lapLength+SKYLINE_LEAP.start;\n const takeoff=wasGrounded&&beforeS<lipS&&st.s>=lipS&&\n   st.s-beforeS<5&&st.currentSpeed>=SKYLINE_LEAP.minTakeoffSpeed&&\n   Math.abs(st.lateral)<guardrailLateralLimit(st.s);\n if(takeoff){\n  st.grounded=false;st.vy=SKYLINE_LEAP.launchVelocity+\n   clamp((st.currentSpeed-TRIAL.startSpeed)*.013,0,.95);\n  st.autoLaunches++;st.jumps++;st.lastJumpLap=lipLap;"," const takeoffJump=TRIAL.multipleJumps?gapAt(st.s):SKYLINE_LEAP;\n const lipS=(lipLap-1)*CIRCUIT.lapLength+(takeoffJump?.start??Infinity);\n const takeoff=wasGrounded&&beforeS<lipS&&st.s>=lipS&&\n   st.s-beforeS<5&&st.currentSpeed>=takeoffJump.minTakeoffSpeed&&\n   Math.abs(st.lateral)<guardrailLateralLimit(st.s);\n if(takeoff){\n  st.grounded=false;st.vy=takeoffJump.launchVelocity+\n   clamp((st.currentSpeed-TRIAL.startSpeed)*.013,0,.95);\n  st.autoLaunches++;st.jumps++;st.lastJumpLap=lipLap;\n  if(TRIAL.multipleJumps)st.lastJumpId=takeoffJump.id;");
  expected=applyApprovedDelta(expected,"   if(st.lastJumpLap===Math.floor(st.s/CIRCUIT.lapLength)+1)\n    st.cleanLeapLandings++;","   if(st.lastJumpLap===Math.floor(st.s/CIRCUIT.lapLength)+1){\n    if(TRIAL.multipleJumps){\n     const key=st.lastJumpLap+\":\"+st.lastJumpId;\n     if(st.lastJumpId&&!st.clearedGaps.includes(key)){st.clearedGaps.push(key);st.cleanLeapLandings++;}\n    }else st.cleanLeapLandings++;\n   }");
  expected=applyApprovedDelta(expected,"   st.lastJumpLap=0;\n   st.vy=0;","   st.lastJumpLap=0;\n   if(TRIAL.multipleJumps)st.lastJumpId=null;\n   st.vy=0;");
+ expected=applyApprovedDelta(expected," st.yawRate=lerp(st.yawRate,desired,k);"," st.yawRate=lerp(st.yawRate,desired,k);\n // Separate the existing thruster yaw contribution without changing physical yaw.\n const ordinaryDesired=input*TRIAL.maxYawRate*normalFactor*\n  (tricking?AIR_TRICKS.yawAuthorityWhileTricking:1);\n st.gripYawRate=lerp(st.gripYawRate??0,desired-ordinaryDesired,k);");
+ expected=applyApprovedDelta(expected,"   st.heading=headingAt(recover);st.steering=0;st.yawRate=0;","   st.heading=headingAt(recover);st.steering=0;st.yawRate=0;\n   st.gripYawRate=0;");
  assert.ok(engine.includes(expected),'Unapproved change to original physics body');
  const adapter=readFileSync(new URL('../../tracks/trials/trial-v0165.mjs',import.meta.url),'utf8');
  assert.match(adapter,/export const \{newFlightState,stepFlight\}=createFlightPhysics\(/);
@@ -205,7 +207,8 @@ test('EF04 camera and ship presentation preserve original transform formulas and
  const chase=original.slice(cut,end).replace('uiState.mode==="playing"?dt:0','playing?dt:0');
  const ship=readFileSync(new URL('../../ships/ship-presentation.mjs',import.meta.url),'utf8');
  const camera=readFileSync(new URL('../../flight/chase-camera-controller.mjs',import.meta.url),'utf8');
- assert.ok(ship.includes(hull),'Hull, engine and shadow formulas must remain exact');
+ const approvedHull=applyApprovedDelta(hull,"   Math.sign(flight.gripDirection)*flight.gripIntensity*.058+\n   signatureFlight.roll+velocityPresence.hullRoll+\n   racingExperience.hullCarve*","   (lateralThrustGrip?0:Math.sign(flight.gripDirection)*flight.gripIntensity*.058)+\n   signatureFlight.roll+velocityPresence.hullRoll+\n   (lateralThrustGrip?0:racingExperience.hullCarve)*");
+ assert.ok(ship.includes(approvedHull),'Hull, engine and shadow formulas must remain exact except approved GRIP bank removal');
  assert.ok(camera.includes(chase),'Chase, boost and protected track camera formulas must remain exact');
  const live=readFileSync(new URL('../../game-v0210.mjs',import.meta.url),'utf8');
  assert.match(live,/shipPresentation\.frame\(time,view,flight/);
@@ -660,4 +663,31 @@ test('0.30.1 grade fallback: yaw-local pitch corrects a longitudinal collision w
  assert.ok(result.localAxisFallback,JSON.stringify(result));assert.ok(result.afterMeters>=.044999&&!result.unresolved,JSON.stringify(result));
  assert.equal(rot.order,'YXZ');assert.equal(rot.x,pitch);assert.equal(rot.y,yaw);assert.deepEqual(p,before);
  assert.equal(guard.stats().localAxisFrames,1);
+});
+
+import {createSignatureFlightState,stepSignatureFlight} from '../../flight/signature-flight-v091.mjs';
+import {createUnifiedFlightRig,createUnifiedFlightAdvance} from '../../flight/unified-flight.mjs';
+import {createFlightMotionState,MOTION_DEFAULTS} from '../../flight/flight-motion-v0112.mjs';
+test('0.30.2 physical GRIP turns harder, classic attitude stays equal, jets gain energy',()=>{
+ for(const direction of [-1,1]){
+  const engine=syntheticTrack(),normal=engine.newFlightState(),grip=engine.newFlightState();
+  for(let i=0;i<30;i++){engine.stepFlight(normal,1/120,{steer:direction*.35,grip:false});engine.stepFlight(grip,1/120,{steer:direction*.35,grip:true});}
+  assert.ok(Math.abs(grip.yawRate)>Math.abs(normal.yawRate));assert.ok(Math.abs(grip.gripYawRate)>0);assert.equal(normal.gripYawRate,0);
+  const a=createSignatureFlightState(),b=createSignatureFlightState();
+  const input={steering:direction*.8,yawRate:direction*.4,speed:105,grounded:true,boostMultiplier:1,lateralThrustGrip:true};
+  for(let i=0;i<60;i++){stepSignatureFlight(a,1/60,{...input,gripIntensity:0});stepSignatureFlight(b,1/60,{...input,gripIntensity:1});}
+  for(const key of ['roll','pitch','lift'])assert.equal(a[key],b[key],key);
+  assert.ok(b.engineEnergy>a.engineEnergy);assert.ok(Math.abs(b.engineSplit)>Math.abs(a.engineSplit));
+  for(let i=0;i<30;i++)engine.stepFlight(grip,1/120,{steer:0,grip:false});
+  assert.ok(Math.abs(grip.gripYawRate)<1e-4);
+ }
+});
+test('0.30.2 shared rig separates normal pose from actual yaw and GRIP engine drive',()=>{
+ const make=()=>createUnifiedFlightRig({flightTuning:MOTION_DEFAULTS,cinematicTuning:{previewMeters:40},headingAt:()=>0,surfaceHeightAt:()=>0,hoverHeight:1,cameraGain:0,lapLength:100,magneticWall:{start:200,end:201},corkscrew:{start:200,end:201},lateralThrustGrip:true});
+ const advance=createUnifiedFlightAdvance({turnPreview:()=>0,stepCinematic:()=>{}});
+ const a=make(),b=make(),ma=createFlightMotionState(),mb=createFlightMotionState(),sa=createSignatureFlightState(),sb=createSignatureFlightState();
+ const v={s:5,lateral:0,y:1,steering:.7,sideVelocity:0,yawRate:.25,gripYawRate:0,heading:0,vy:0,grounded:true};
+ const flight={gripIntensity:0,currentSpeed:105,boostMultiplier:1,landingBoostMultiplier:1,trickActive:false};
+ for(let i=0;i<60;i++){advance(a,v,flight,1/60,i/60,true,ma,sa,{}, {previewMeters:40});advance(b,{...v,yawRate:.75,gripYawRate:.5},{...flight,gripIntensity:1},1/60,i/60,true,mb,sb,{}, {previewMeters:40});}
+ for(const k of ['roll','pitch','hover'])assert.equal(ma[k],mb[k]);for(const k of ['roll','pitch','lift'])assert.equal(sa[k],sb[k]);assert.ok(sb.engineEnergy>sa.engineEnergy);
 });

@@ -110,6 +110,10 @@ function stepFlight(st,dt,control={}){
  const response=Math.abs(input)>.001?TRIAL.turnResponse:TRIAL.turnRelease;
  const k=1-Math.exp(-dt*response);
  st.yawRate=lerp(st.yawRate,desired,k);
+ // Separate the existing thruster yaw contribution without changing physical yaw.
+ const ordinaryDesired=input*TRIAL.maxYawRate*normalFactor*
+  (tricking?AIR_TRICKS.yawAuthorityWhileTricking:1);
+ st.gripYawRate=lerp(st.gripYawRate??0,desired-ordinaryDesired,k);
  st.steering=input;st.lastInput=steer;
  st.heading+=st.yawRate*dt;
  st.peakYawRateDeg=Math.max(st.peakYawRateDeg,Math.abs(st.yawRate)*180/Math.PI);
@@ -369,6 +373,7 @@ function stepFlight(st,dt,control={}){
    st.s=recover;st.lateral=0;st.sideVelocity=0;st.lastRailSide=0;
    st.worldX=p.x;st.worldZ=p.z;
    st.heading=headingAt(recover);st.steering=0;st.yawRate=0;
+   st.gripYawRate=0;
    st.gripIntensity=0;st.gripActive=false;st.gripHeldActive=false;
    st.gripDirection=0;
    st.lastInput=0;st.y=surfaceHeightAt(recover)+

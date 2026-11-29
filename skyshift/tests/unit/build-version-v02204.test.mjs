@@ -46,7 +46,7 @@ test("Neon Vault menu resolves the live production catalog while source QA keeps
 test("0.29.2 explicit endurance route retains correct version and rollback",async()=>{
  const {productionRouteUrl,PRODUCTION_TRACK}=await import("../../tracks/shared/production-catalog.mjs");
  const base="https://example.test/skyshift/";
- for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1"]){
+ for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2"]){
   const route=new URL(productionRouteUrl(base+"?track=vault&v="+version));
   assert.equal(route.searchParams.get("v"),version);
   assert.equal(route.searchParams.get("vaultJump"),"1");
@@ -80,11 +80,13 @@ test('Color Wave 1.0: nine distinct aligned roles and explicit rollback',()=>{
 test("Rift alias selects a separate course, Vault switch clears only the course, rollback remains available",async()=>{
  const {productionRouteUrl,selectProductionCourse,hyperRecordConfig,isRiftCourse}=await import("../../tracks/shared/production-catalog.mjs");
  const r=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&groundClearance=classic"));
- assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.1");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
+ assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.2");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
  const v=new URL(productionRouteUrl(selectProductionCourse(r.href,"vault")));
- assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.1");assert.equal(v.searchParams.get("groundClearance"),"classic");
+ assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.2");assert.equal(v.searchParams.get("groundClearance"),"classic");
  const historic=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.0"));
  assert.equal(historic.searchParams.get("v"),"0.30.0");assert.ok(isRiftCourse(historic.search));
  assert.equal(colorWaveEnabled("?track=vault&v=0.30.1"),true);
+ assert.equal(colorWaveEnabled("?track=vault&v=0.30.2"),true);
+ assert.equal(new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.1")).searchParams.get("v"),"0.30.1");
  assert.notEqual(hyperRecordConfig({trackRevision:"x"},true).storageKey,hyperRecordConfig({trackRevision:"x"},false).storageKey);
 });

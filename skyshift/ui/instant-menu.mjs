@@ -19,7 +19,7 @@ export function mountInstantMenu({document,window}){
  let fleet=readFleet(storage),preview=fleet.selected;
  const q=new URLSearchParams(window.location.search),release=q.get("v");
  const rift=isRiftCourse(window.location.search);
- const refinedHaptics=rift||["0.29.8.2","0.30.1"].includes(release);
+ const refinedHaptics=rift||["0.29.8.2","0.30.1","0.30.2"].includes(release);
  const hapticEnabled=refinedHaptics||release==="0.29.8.1",hapticSupported=typeof window.navigator.vibrate==="function";
  let hapticMode=readHapticMode(storage);
  const performance=readPerformance(storage,window.matchMedia("(pointer:coarse)").matches,{enabled:q.get("perf")==="1"});
@@ -33,7 +33,7 @@ export function mountInstantMenu({document,window}){
  $("topbar-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+release;
  $("track-tagline").textContent=rift?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
  $("track-features").textContent=rift?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
- document.title="SKYSHIFT · "+(release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+release;
+ document.title="SKYSHIFT · "+(release==="0.30.2"?"Classic Flight & Lateral Thrust GRIP":release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+release;
  visible("challenges-btn",false);$("hangar-btn").disabled=false;
  function show(id){for(const screen of ["menu","settings-screen","hangar-screen"])visible(screen,screen===id);visible("menu-settings-btn",id==="menu");}
  function syncFidelity(){ $("fidelity-btn").textContent="FIDELITY "+(fidelity?"ON":"OFF");$("fidelity-btn").setAttribute("aria-pressed",String(fidelity));}

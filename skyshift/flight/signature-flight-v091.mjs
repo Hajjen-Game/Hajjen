@@ -51,6 +51,7 @@ export function stepSignatureFlight(st,dt,view={},config=SIGNATURE_FLIGHT){
  const steer=clamp(finite(view.steering),-1,1);
  const yaw=clamp(finite(view.yawRate)/1.24,-1,1);
  const grip=clamp(finite(view.gripIntensity),0,1);
+ const poseGrip=view.lateralThrustGrip?0:grip;
  const speed=clamp((finite(view.speed,config.referenceSpeed)-
   config.referenceSpeed)/(config.highSpeed-config.referenceSpeed),0,1);
  const boost=clamp((finite(view.boostMultiplier,1)-1)/.40,0,1);
@@ -61,7 +62,7 @@ export function stepSignatureFlight(st,dt,view={},config=SIGNATURE_FLIGHT){
  // GRIP produces an unmistakable extra power-carve beyond ordinary steering.
  // Entire extra roll fades out during complete air tricks and 360° corkscrew.
  const bankDegrees=(config.normalExtraBankDegrees+
-  config.gripExtraBankDegrees*grip)*(.80+.20*speed);
+  config.gripExtraBankDegrees*poseGrip)*(.80+.20*speed);
  const rollTarget=-rollDrive*bankDegrees*RAD*protectedWeight*
   (airborne&&view.trickActive?0:1);
  spring(st,"roll","rollVelocity",rollTarget,
@@ -69,12 +70,12 @@ export function stepSignatureFlight(st,dt,view={},config=SIGNATURE_FLIGHT){
  st.roll=clamp(st.roll,-config.maxExtraRollRadians,config.maxExtraRollRadians);
  const pitchTarget=clamp(
   (airborne?clamp(finite(view.verticalSpeed)/29,-1,1)*.030:0)-
-  grip*Math.abs(steer)*.017-boost*.018,
+  poseGrip*Math.abs(steer)*.017-boost*.018,
   -config.maxExtraPitchRadians,config.maxExtraPitchRadians);
  spring(st,"pitch","pitchVelocity",pitchTarget,12,h);
  st.pitch=clamp(st.pitch,-config.maxExtraPitchRadians,config.maxExtraPitchRadians);
  const liftTarget=clamp((airborne?.012:0)-
-  grip*Math.abs(steer)*.038-boost*.012,
+  poseGrip*Math.abs(steer)*.038-boost*.012,
   -config.maxExtraLiftMeters,config.maxExtraLiftMeters);
  spring(st,"lift","liftVelocity",liftTarget,16,h);
  st.lift=clamp(st.lift,-config.maxExtraLiftMeters,config.maxExtraLiftMeters);

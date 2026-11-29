@@ -8,6 +8,15 @@ export function skyshieldCellRank(column,row){
  const mod8=n=>((n%8)+8)%8;
  return (mod8(row*5+column*3)+(mod8(column*3+row*2)+.5)/8)/8;
 }
+// Match the existing clean race HUD's physical m/s -> rounded km/h.
+export function surfaceSpeedKmh(metersPerSecond){
+ return Number.isFinite(metersPerSecond)?Math.min(9999,Math.max(0,Math.round(metersPerSecond*3.6))):0;
+}
+export const SURFACE_SPEED_SCALE_KMH=540;
+export function surfaceSpeedLabelCoordinates(u,ds){
+ // Text up points outward (positive u); the baseline faces inward.
+ return [-(ds+1.5)/2.65,(u-.5)*1.85];
+}
 const declarations=`
 #ifdef SKYSHIELD_REFINED
 uniform vec3 uSkyshieldAccent;
@@ -35,6 +44,84 @@ float skyshieldDigit(vec2 p,float digit,float aa){
  v=max(v,mod(floor(m/32.0),2.0)*skyshieldBox(p-vec2(-.25,.20),vec2(.045,.15),aa));
  return max(v,mod(floor(m/64.0),2.0)*skyshieldBox(p,vec2(.24,.045),aa));
 }
+#ifdef SKYSHIELD_DUAL
+uniform float uSurfaceSpeedKmh;
+// Glyph strokes for the small km/h suffix, in the same track-space plane.
+float surfaceStroke(vec2 p,vec2 a,vec2 b,float w,float aa){
+ vec2 d=b-a;
+ float t=clamp(dot(p-a,d)/dot(d,d),0.0,1.0);
+ return 1.0-smoothstep(w-aa,w+aa,length(p-a-t*d));
+}
+float surfaceSpeedUnit(vec2 p,float aa){
+ float v=0.0;
+ // k
+ v=max(v,surfaceStroke(p,vec2(-.86,-.18),vec2(-.86,.24),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.86,-.04),vec2(-.64,.15),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.76,.04),vec2(-.62,-.18),.029,aa));
+ // m
+ v=max(v,surfaceStroke(p,vec2(-.48,-.18),vec2(-.48,.13),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.48,.13),vec2(-.30,.13),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.30,.13),vec2(-.30,-.18),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.30,.13),vec2(-.12,.13),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(-.12,.13),vec2(-.12,-.18),.029,aa));
+ // /
+ v=max(v,surfaceStroke(p,vec2(.02,-.20),vec2(.24,.22),.029,aa));
+ // h
+ v=max(v,surfaceStroke(p,vec2(.39,-.18),vec2(.39,.24),.029,aa));
+ v=max(v,surfaceStroke(p,vec2(.39,.13),vec2(.62,.13),.029,aa));
+ return max(v,surfaceStroke(p,vec2(.62,.13),vec2(.62,-.18),.029,aa));
+}
+vec3 surfaceSpeedBand(float u,float ds,vec3 original,float window,float edge){
+ vec3 accent=max(uSkyshieldAccent,vec3(0.0));
+ accent/=max(.001,max(accent.r,max(accent.g,accent.b)));
+ vec3 front=mix(vec3(.045,.65,.79),accent,.50);
+ vec3 rear=mix(accent,vec3(.50,.07,.29),.25);
+ float speed=uSurfaceSpeedKmh;
+ float ratio=clamp(speed/${SURFACE_SPEED_SCALE_KMH.toFixed(1)},0.0,1.0);
+ // Long, flat cross-track segments on both sides of the number. The
+ // nearest segment lights first; no boost chevrons or collision targets.
+ float ahead=step(4.5,ds);
+ float behind=step(ds,-7.5);
+ float distanceFromLabel=ahead>0.5?ds-4.5:-7.5-ds;
+ float segment=distanceFromLabel/1.65;
+ float idx=floor(max(0.0,segment));
+ float count=ahead>0.5?10.0:3.0;
+ float rank=(idx+.5)/count;
+ float enabled=step(rank,ratio);
+ float halfLength=.27;
+ float segmentAA=clamp(fwidth(segment)*.65,.018,.22);
+ float bar=1.0-smoothstep(halfLength-segmentAA,halfLength+segmentAA,abs(fract(segment)-.5));
+ float sideAA=clamp(fwidth(u)*.6,.012,.12);
+ float taper=.32-.06*clamp(idx/count,0.0,1.0);
+ bar*=1.0-smoothstep(taper-sideAA,taper+sideAA,abs(u-.5));
+ bar*=max(ahead,behind)*(1.0-step(count,idx));
+ vec3 bandColor=ahead>0.5?front:rear;
+ vec3 inactive=vec3(.009,.015,.022);
+ vec3 band=mix(inactive,bandColor*(.18+.10*ratio),enabled);
+ vec3 result=mix(original,original*.82+band,bar*.92);
+ // 90-degree orientation: baseline and km/h are nearest the craft,
+ // rather than the camera. Digits run longitudinally along the road.
+ vec2 q=vec2(-(ds+1.5)/2.65,(u-.5)*1.85);
+ float aa=clamp(max(fwidth(q.x),fwidth(q.y))*.5,.014,.11);
+ float plate=skyshieldBox(q,vec2(1.63,.78),aa);
+ float frame=max(0.0,plate-skyshieldBox(q,vec2(1.57,.73),aa));
+ float digits=0.0;
+ float places=speed>=1000.0?4.0:speed>=100.0?3.0:speed>=10.0?2.0:1.0;
+ for(int i=0;i<4;i++){
+  float n=float(i);
+  if(n<places){
+   float power=n<.5?1.0:n<1.5?10.0:n<2.5?100.0:1000.0;
+   float x=(places*.5-.5-n)*.68;
+   digits=max(digits,skyshieldDigit(vec2(q.x-x,q.y-.19),mod(floor(speed/power),10.0),aa));
+  }
+ }
+ float unit=surfaceSpeedUnit(vec2(q.x,(q.y+.49)*1.35),aa);
+ vec3 ink=mix(vec3(.74,.87,.96),front,.23);
+ vec3 display=original*.58+vec3(.009,.013,.020)+ink*(digits*.95+unit*.55)+rear*frame*.12;
+ result=mix(result,display,plate);
+ return mix(original,result,window*edge);
+}
+#endif
 vec2 skyshieldHex(vec2 p){
  // Two staggered sublattices make a continuous hex grid.
  vec2 period=vec2(1.0,1.7320508);
@@ -54,6 +141,9 @@ vec3 skyshieldSurface(vec2 track,vec3 original){
  float window= smoothstep(-24.0,-17.0,ds)*(1.0-smoothstep(42.0,65.0,ds))*uSkyshieldVisible;
  #endif
  float edge=smoothstep(0.0,.025,u)*(1.0-smoothstep(.975,1.0,u));
+ #ifdef SKYSHIELD_DUAL
+ if(track.y>0.0)return surfaceSpeedBand(u,ds,original,window,edge);
+ #endif
  vec2 p=vec2(u*5.0+.5,ds/1.05);
  vec2 h=skyshieldHex(p);
  float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
@@ -120,14 +210,16 @@ vec3 skyshieldSurface(vec2 track,vec3 original){
  #endif
 }
 `;
-export function patchSkyshieldSurface(fragment,{refined=false}={}){
+export function patchSkyshieldSurface(fragment,{refined=false,dual=false}={}){
+ if(dual&&!refined)throw Error("Dual telemetry requires refined surface");
  const common="#include <common>",opaque="#include <opaque_fragment>";
  if(!fragment.includes(common)||!fragment.includes(opaque)||!fragment.includes("vTrackCoord"))
   throw Error("Skyshield requires the shared premium road shader");
- return fragment.replace(common,common+"\n"+(refined?"#define SKYSHIELD_REFINED\n":"")+declarations)
+ return fragment.replace(common,common+"\n"+(refined?"#define SKYSHIELD_REFINED\n":"")+(dual?"#define SKYSHIELD_DUAL\n":"")+declarations)
   .replace(opaque,"outgoingLight = skyshieldSurface(vTrackCoord, outgoingLight);\n"+opaque);
 }
-export function installSkyshieldSurface(material,lap,{refined=false}={}){
+export function installSkyshieldSurface(material,lap,{refined=false,dual=false}={}){
+ if(dual&&!refined)throw Error("Dual telemetry requires refined surface");
  if(!material||!Number.isFinite(lap)||lap<=0)throw Error("Invalid shared Skyshield road");
  const uniforms={uSkyshieldArc:{value:0},uSkyshieldLap:{value:lap},uSkyshieldVisible:{value:0},
   uSkyshieldLeft:{value:100},uSkyshieldRight:{value:100}};
@@ -135,18 +227,20 @@ export function installSkyshieldSurface(material,lap,{refined=false}={}){
   uniforms.uSkyshieldAccent={value:[.045,.65,.79]};
   uniforms.uSkyshieldImpact={value:0};
  }
+ if(dual)uniforms.uSurfaceSpeedKmh={value:0};
  const previous=material.onBeforeCompile,key=material.customProgramCacheKey;
- let compiled=0,preview=null,previousLevel=null;
+ let compiled=0,preview=null,previousLevel=null,speedPreview=null;
  material.onBeforeCompile=function(shader,renderer){
   previous.call(this,shader,renderer);
   Object.assign(shader.uniforms,uniforms);
-  shader.fragmentShader=patchSkyshieldSurface(shader.fragmentShader,{refined});
+  shader.fragmentShader=patchSkyshieldSurface(shader.fragmentShader,{refined,dual});
   compiled++;
  };
- material.customProgramCacheKey=function(){return key.call(this)+(refined?"|integrated-skyshield-03051":"|integrated-skyshield-0305");};
+ material.customProgramCacheKey=function(){return key.call(this)+(dual?"|dual-surface-0306":refined?"|integrated-skyshield-03051":"|integrated-skyshield-0305");};
  material.needsUpdate=true;
  return {
-  update(s,left,right,visible,accent=null,dt=0){
+  update(s,left,right,visible,accent=null,dt=0,speed=0){
+   if(dual)uniforms.uSurfaceSpeedKmh.value=surfaceSpeedKmh(speedPreview??speed);
    uniforms.uSkyshieldArc.value=Number.isFinite(s)?((s%lap)+lap)%lap:0;
    uniforms.uSkyshieldLeft.value=skyshieldLevel(preview??left);
    uniforms.uSkyshieldRight.value=skyshieldLevel(preview??right);
@@ -167,8 +261,10 @@ export function installSkyshieldSurface(material,lap,{refined=false}={}){
    }
   },
   setPreview(value){preview=value==null?null:skyshieldLevel(value);},
+  setSpeedPreview(value){speedPreview=value==null?null:value;},
   stats(){return {compiled,visible:!!uniforms.uSkyshieldVisible.value,arc:uniforms.uSkyshieldArc.value,lap,
    left:uniforms.uSkyshieldLeft.value,right:uniforms.uSkyshieldRight.value,
-   ...(refined?{refined:true,windowMeters:34,accent:uniforms.uSkyshieldAccent.value.slice(),impact:uniforms.uSkyshieldImpact.value}:{})};}
+   ...(refined?{refined:true,windowMeters:34,accent:uniforms.uSkyshieldAccent.value.slice(),impact:uniforms.uSkyshieldImpact.value}:{}),
+   ...(dual?{dual:true,rightMetric:"speed",speedKmh:uniforms.uSurfaceSpeedKmh.value,speedScaleKmh:SURFACE_SPEED_SCALE_KMH,labelBaseline:"inward"}:{})};}
  };
 }

@@ -4,11 +4,11 @@ A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neo
 
 ## Play
 
-[Vault — 0.30.5.1](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.5.1&vaultJump=1) · [Rift — 0.30.5.1](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.5.1)
+[Vault — 0.30.6](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.6&vaultJump=1) · [Rift — 0.30.6](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.6)
 
 The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. **Current owner-approved stable baseline:** [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md), merged in [PR #276](https://github.com/Hajjen-Game/Hajjen/pull/276) at `b97de09f2e75f47234bf29dd255284189d36a5f2`. Exact-head CI passed all four workflows; owner confirmed the Rift nose behavior is now good on 2026-11-29. No independent post-merge Pages or new physical-device performance measurement is asserted here. Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
 
-Release candidate: [0.30.5.1 — Skyshield Surface Refinement](docs/releases/03051-skyshield-refinement.md). Owner-directed visual refinement of 0.30.5; explicit 0.30.5 and 0.30.4.1 remain available as comparisons; 0.30.3 is the accepted flight baseline. See [potential ideas](docs/POTENTIAL-IDEAS.md) for parked experiments (not an implementation backlog).
+Release candidate: [0.30.6 — Dual Surface Telemetry Experiment](docs/releases/0306-dual-surface-telemetry.md). Owner accepted the 0.30.5.1 shield look; retain it as the immediate visual rollback. Explicit 0.30.5 and 0.30.4.1 remain available; 0.30.3 is the accepted flight baseline. See [potential ideas](docs/POTENTIAL-IDEAS.md) for parked experiments (not an implementation backlog).
 
 ## Accepted baseline — 2026-11-29
 

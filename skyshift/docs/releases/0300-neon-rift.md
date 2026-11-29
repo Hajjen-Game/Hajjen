@@ -9,3 +9,6 @@ Initial head 3941970: fast PR check (141096877435) expected three registry entri
 
 ## CI correction: EF08 historic source and dependency identity
 Head 4f51da7 architecture run 46183329550/job 141097608031 failed both exact archive and race/boost dependency checks on the intentionally extended risk-reward-v0160 owner. Reverse precisely the six reviewed Rift boost hunks before checking the original destination/source hashes and the original 17 dependency edges; independently require the single new tracked Rift data owner edge. No changed archive hashes, disabled tests or production behavior changes. Road deck and visual fidelity checks were already green; fast and built workflows remained queued at inspection.
+
+## Supersession — 2026-11-29
+Owner accepted the new course and shared renderer. The original ground-clearance lift and flight presentation were subsequently rejected; 0.30.2 restored the preferred flight and GRIP, and 0.30.3 corrected Rift terrain pitch. Use 0.30.3 for current gameplay; this release remains historical comparison.

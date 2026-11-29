@@ -92,3 +92,33 @@ test("Rift alias selects a separate course, Vault switch clears only the course,
  assert.equal(new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.1")).searchParams.get("v"),"0.30.1");
  assert.notEqual(hyperRecordConfig({trackRevision:"x"},true).storageKey,hyperRecordConfig({trackRevision:"x"},false).storageKey);
 });
+
+// Pinned independent pre-maintenance version matrix, not derived from new catalog.
+test("0.30.3 maintenance: exact shipped feature profiles and route gates",async()=>{
+ const {JUMP_RELEASES,SHARED_FLIGHT_RELEASE,jumpReleaseAtLeast,productionRouteUrl}=await import("../../tracks/shared/production-catalog.mjs");
+ const {vaultMegaJumpEnabled,vaultJumpPolishEnabled,vaultHyperVelocityEnabled}=await import("../../tracks/vault/vault-mega-jump.mjs");
+ const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"];
+ assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.3");
+ for(const first of expected)for(const version of [...expected,null,"0.29.9","0.30.4","1.0.0","0.29.04","0.30.3.1"]){
+  assert.equal(jumpReleaseAtLeast(version,first),expected.includes(version)&&expected.indexOf(version)>=expected.indexOf(first),first+"/"+version);
+ }
+ assert.equal(jumpReleaseAtLeast("0.30.3","unknown"),false);
+ for(const v of expected){
+  const vault="?track=vault&v="+v,rift=vault+"&course=rift";
+  const vaultExpected=v!=="0.30.0";
+  assert.equal(vaultMegaJumpEnabled(vault),vaultExpected,vault);
+  assert.equal(vaultJumpPolishEnabled(vault),vaultExpected&&v!=="0.29.0");
+  assert.equal(vaultHyperVelocityEnabled(vault),vaultExpected&&expected.indexOf(v)>=expected.indexOf("0.29.7"));
+  assert.equal(vaultMegaJumpEnabled(rift),true);
+  assert.equal(vaultMegaJumpEnabled(vault+"&vaultJump=0"),false);
+  assert.equal(vaultMegaJumpEnabled(vault+"&sharedTunnel=classic"),false);
+  assert.equal(colorWaveEnabled(vault),expected.indexOf(v)>=expected.indexOf("0.29.6"));
+  if(expected.indexOf(v)>=expected.indexOf("0.30.0"))assert.equal(new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v="+v)).searchParams.get("v"),v);
+ }
+ assert.equal(vaultMegaJumpEnabled("?track=vault&v=0.28.9.11&vaultJump=1"),true);
+ assert.equal(vaultMegaJumpEnabled("?track=vault&v=0.30.4&vaultJump=1"),false);
+ // Classic synchronous boot retains a literal allowlist without a startup import.
+ const boot=read("./boot-v0210.js");
+ const literal=boot.match(/const deferred=[^\n]*?(\["0\.29\.8"[^\n]*?\])\.includes\(q\.get\("v"\)\)/);
+ assert.ok(literal);assert.deepEqual(JSON.parse(literal[1]),expected.slice(expected.indexOf("0.29.8")));
+});

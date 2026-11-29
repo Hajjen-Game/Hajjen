@@ -148,7 +148,7 @@ import {createSharedTunnelRuntime0280}
 import {omitLegacyRoadResponseEF05,startupSamplerEnabled02897} from "./tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
-import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig} from "./tracks/shared/production-catalog.mjs";
+import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {VAULT_LIGHT_SEAL_0270,vaultLightLevels0270}
@@ -830,7 +830,7 @@ if(CAMERA_GAIN===0){
  cinematicTuning.previewMaximum=.12;
 }
 // One shared source of cosmetic input signals for hull, camera and engines.
-const lateralThrustGrip=VAULT_MEGA_JUMP_ACTIVE&&["0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
+const lateralThrustGrip=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.2");
  const terrainPitchEnabled=isRift()&&VAULT_JUMP_VERSION==="0.30.3"&&new URLSearchParams(location.search).get("terrainPitch")!=="classic";
 const motionRig=createUnifiedFlightRig({
  lateralThrustGrip,
@@ -844,7 +844,7 @@ const chaseCameraController=createChaseCameraController({
  CLASSIC_BOOST_FOV,BOOST_SPRING,clamp,lerp,
  adjustFov:velocityExperience?(base,aspect,speed)=>adaptiveVelocityFov(base,aspect,speed,velocityExperience.adaptiveCamera):null
 });
-const refinedImpactHaptics=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
+const refinedImpactHaptics=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.8.2");
 const clearanceChoice=new URLSearchParams(location.search).get("groundClearance");
 const adaptiveGripEnabled=VAULT_MEGA_JUMP_ACTIVE&&VAULT_JUMP_VERSION==="0.30.1"&&clearanceChoice!=="classic"&&clearanceChoice!=="lift";
 const dynamicGroundClearance=!lateralThrustGrip&&refinedImpactHaptics&&clearanceChoice!=="classic"&&(VAULT_JUMP_VERSION!=="0.30.1"||clearanceChoice==="lift");
@@ -865,7 +865,7 @@ const visualWaveView02899=createSinglePassWaveView02899();
 let tunnelInside=false,tunnelEntries=0,tunnelExits=0,tunnelSeconds=0,tunnelMaxIntensity=0;
 let waveSmokeHold=false;
 
-const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&["0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
+const countdownEnabled=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.8.1");
 const haptics=countdownEnabled?createRaceHaptics({refined:refinedImpactHaptics,mode:window.__skyshiftBoot?.menuSnapshot?.haptics??readHapticMode(fleetStorage()),vibrate:typeof navigator.vibrate==="function"?pattern=>navigator.vibrate(pattern):null,now:()=>performance.now()}):null;
 const raceCountdown=createRaceCountdown();
 const countdownProofFrames=[];
@@ -1117,7 +1117,7 @@ function makeShip(id=fleetProgress.selected){
  releaseShip();
  shipGlow=neonKit.ship;
  const craft=id==="stingray"?
-   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(mantaQaOverride??VAULT_JUMP_VERSION)}):buildPremiumMantaBlade(THREE,shipGlow);
+   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:jumpReleaseAtLeast(mantaQaOverride??VAULT_JUMP_VERSION,"0.29.5.1")}):buildPremiumMantaBlade(THREE,shipGlow);
  activeCraft=craft;activeShipId=id;ship=craft.ship;
  // A stable SINGLE transform for the full craft (including animated tail
  // and attached engine FX), never evaluated from wing-road intersections.
@@ -1141,7 +1141,7 @@ function makeShip(id=fleetProgress.selected){
  shipWhiteSpill?.attachShip(ship);
  sharedShipLight?.attachShip(ship);
  pmremPipeline?.attachShip(ship);
- premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(mantaQaOverride??VAULT_JUMP_VERSION)});
+ premiumFX=createTwinEngineFX(THREE,scene,ship,craft.materials.cyan,{energyPlumes:id==="manta"&&jumpReleaseAtLeast(mantaQaOverride??VAULT_JUMP_VERSION,"0.29.5.2")});
  reactiveWingFlaps=installReactiveWingFlaps(THREE,ship,{variant:id});
  livingWake=createLivingWakeFX(THREE,scene,ship,{variant:id,
   lowMemory:claritySettings?.lowMemory??false});
@@ -1184,7 +1184,7 @@ function refreshHangar(){
   art.heroApplied?"HERO 4.0 · PANSARSVANS · STABIL SVÄNG":
   art.status==="loading"?"HERO-MODELL · LADDAR 3D-GEOMETRI":
   "Segmenterad mekanisk svans · reagerar på styrning, GRIP och boost":
-  VAULT_MANTA_REBIRTH_ACTIVE?(["0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION)?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
+  VAULT_MANTA_REBIRTH_ACTIVE?(jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.5.1")?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
  for(const item of FLEET){
   const card=document.querySelector('[data-fleet-card="'+item.id+'"]');
   const status=document.querySelector('[data-fleet-status="'+item.id+'"]');
@@ -5098,7 +5098,7 @@ try{
  // Wire the buttons before costly WebGL scene construction.
  installFullscreen();
  installControls();
- if(isVault()&&["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(new URLSearchParams(location.search).get("v"))&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
+ if(isVault()&&jumpReleaseAtLeast(new URLSearchParams(location.search).get("v"),"0.29.0")&&new URLSearchParams(location.search).get("vaultJump")!=="0"&&
   (!VAULT_MEGA_JUMP_ACTIVE||!trueSharedVaultEnabled||!authoritativeDeck028911||GAPS.length!==(isRift()?2:1)))
   throw Error("0.29.0 requested but physical Mega Jump unavailable");
  runtimeLifetime.bind(window,UI.canvas);
@@ -5350,7 +5350,7 @@ try{
    };
    try{
     velocityCinematography.setMode("off");
-    const plumeRelease=["0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"].includes(VAULT_JUMP_VERSION);
+    const plumeRelease=jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.5.2");
     const corrected=plumeRelease||VAULT_JUMP_VERSION==="0.29.5.1";
     const before=capture(corrected?"0.29.5":false);
     const exhaustBefore=plumeRelease&&playing?capture("0.29.5.1"):null;

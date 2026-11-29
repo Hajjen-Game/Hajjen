@@ -8,3 +8,6 @@ Acceptance: exact historic body checks with narrow approved deltas; deterministi
 
 ## CI compatibility correction
 Initial CI exposed two exact historical shape regressions (rig config/signature input and interpolated pose). Keep the opt-in rig fields absent in legacy mode and interpolate the optional yaw signal only when present, clearing reused outputs on return to legacy. Preserve all original parity assertions; add activation/release/reuse test. No gameplay or visual tuning change in this correction.
+
+## Owner acceptance
+Owner confirmed the classic flight and new GRIP felt good after the green PR #275 merge (`331a6a6e5c0dedf8189a5a6b9d90a14a83de9dd2`). Reported frequent Rift nose-up on elevation changes; addressed separately by 0.30.3 without altering this flight/GRIP baseline.

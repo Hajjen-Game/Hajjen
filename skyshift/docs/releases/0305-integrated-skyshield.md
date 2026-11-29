@@ -1,0 +1,7 @@
+# 0.30.5 — Integrated Skyshield Surface 1.0
+
+Owner-approved experiment, 2026-11-29. Baseline debf50c3f98c310f694a248e890168afac687f23 (0.30.4.1). On both Vault and Rift, replace HUD shield arcs with a track-space inlay between the existing ±4.0 and ±8.8 m guides. Two independently driven lateral bands currently display the same authoritative shield; hex cells drain outside-in, and a numeric percent display follows the player near the rear of the visible window. Interpolated arc position, wrapped across lap seam; no lateral attachment to craft, no geometry across jump gaps. Cyan normal, amber low, red critical; existing speed HUD and all flight/GRIP/track/blur remain unchanged. No new lights, draw calls, textures or render passes. Existing edge lighting retained for this first comparison. No performance gain asserted. Numeric style, cell scale, colors and window are initial tuning choices; actual device visibility and heat require player tests.
+
+Rollback: use explicit 0.30.4.1 versioned URL or `shieldSurface=classic` on 0.30.5 for fixed arcs. `shieldArcs=classic` retains legacy shield HUD. Separate left/right data inputs intentionally allow a later speed experiment, not implemented here.
+
+Verification: unit shader chaining and independent levels/lap seam/preview tests; actual built-browser capture at 100/52/25/0 on Vault 8GB/4GB and Rift desktop using visual-only QA override, shader compile verification, existing flight/geometry/Pages gates. No physical-device or owner visual acceptance yet.

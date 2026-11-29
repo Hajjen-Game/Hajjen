@@ -120,7 +120,8 @@
 #app:has(#hud.hud-focus-0304:not(.hidden))>.topbar .brand{visibility:hidden}
 .hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-center{position:relative;top:-18px}
 .hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-distance-line{display:none}
-.hud.hud-v21.hud-compact-0292.hud-focus-0304.shield-arcs-live .hud-left{visibility:hidden}
+.hud.hud-v21.hud-compact-0292.hud-focus-0304.shield-arcs-live .hud-left,
+.hud.hud-v21.hud-compact-0292.hud-focus-0304.shield-surface-live .hud-left{visibility:hidden}
 .hud-focus-0304 .shield-arcs{position:fixed;left:0;top:0;overflow:visible;pointer-events:none;z-index:1;contain:layout style;will-change:transform}
 .shield-arcs path{fill:none;stroke-width:2.6;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .shield-arcs .shield-arc-track{stroke:rgba(132,193,210,.17);stroke-width:2}

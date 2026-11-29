@@ -17,7 +17,7 @@ import {createRuntimeLifetime} from "./core/runtime-lifetime.mjs";
 import {collectObjectResources,releaseResourceDifference} from "./core/resource-ownership.mjs";
 import {installFlightTuningPanel,installRaceQa} from "./qa/race-probes.mjs";
 import {clearRaceInput,installRaceInput} from "./ui/race-input.mjs";
-import {createRaceHud} from "./ui/race-hud.mjs";
+import {createRaceHud,createShieldArcs} from "./ui/race-hud.mjs";
 import {createRunAudit,createRaceTelemetry,downloadRaceAudit} from "./core/race-diagnostics.mjs";
 import {createChaseCameraController} from "./flight/chase-camera-controller.mjs";
 import {createShipPresentation} from "./ships/ship-presentation.mjs";
@@ -764,7 +764,7 @@ const runtimeLifetime=createRuntimeLifetime({
    ()=>fullscreenController?.destroy(),()=>clearInput(),
    ()=>{if(!contextLost)gpuClock?.reset();},()=>pmremPipeline?.dispose?.(),
    ()=>releaseShip(),()=>ghostVisual?.dispose?.(),()=>sharedTunnelRuntime?.dispose?.(),
-   ()=>releaseRemainingScene(),()=>{if(velocityExperience)velocityCinematography?.dispose?.();},()=>neonPipeline?.dispose?.(),()=>renderer?.dispose?.(),()=>perfPanel?.remove()];
+   ()=>releaseRemainingScene(),()=>{if(velocityExperience)velocityCinematography?.dispose?.();},()=>neonPipeline?.dispose?.(),()=>renderer?.dispose?.(),()=>perfPanel?.remove(),()=>shieldArcs?.dispose()];
   for(const release of cleanup)try{release();}catch(error){teardownReport.errors.push(String(error?.message??error));console.warn("SKYSHIFT cleanup",error);}
  }
 });
@@ -822,6 +822,9 @@ let motionState=createFlightMotionState(),cinematicState=createCinematicState(),
 let kineticCamera=createKineticCameraState();
 let signatureFlight=createSignatureFlightState();
 const reactiveHud=createReactiveHud(UI.hud);
+ const hudFocus=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.4");
+ const shieldArcs=hudFocus&&new URLSearchParams(location.search).get("shieldArcs")!=="classic"?createShieldArcs({document,hud:UI.hud}):null;
+ if(hudFocus)UI.hud.classList.add("hud-focus-0304");
 let previousHudShield=100;
 const flightTuning={...MOTION_DEFAULTS};
 const cinematicTuning={...CINEMATIC_DEFAULTS};
@@ -831,7 +834,7 @@ if(CAMERA_GAIN===0){
 }
 // One shared source of cosmetic input signals for hull, camera and engines.
 const lateralThrustGrip=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.2");
- const terrainPitchEnabled=isRift()&&VAULT_JUMP_VERSION==="0.30.3"&&new URLSearchParams(location.search).get("terrainPitch")!=="classic";
+ const terrainPitchEnabled=isRift()&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.3")&&new URLSearchParams(location.search).get("terrainPitch")!=="classic";
 const motionRig=createUnifiedFlightRig({
  lateralThrustGrip,
  flightTuning,cinematicTuning,headingAt,surfaceHeightAt,
@@ -1395,6 +1398,7 @@ async function initScene(){
  }
  renderer.setPixelRatio(claritySettings.renderDpr);
  renderer.setSize(innerWidth,innerHeight,false);
+ shieldArcs?.resize(innerWidth,innerHeight);
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  // Sum renderer workload across all composer passes (last pass alone=1 call).
  renderer.info.autoReset=false;
@@ -3812,6 +3816,7 @@ function resize(){
  const width=Math.max(1,Math.round(rect.width||innerWidth));
  const height=Math.max(1,Math.round(rect.height||innerHeight));
  camera.aspect=width/height;camera.updateProjectionMatrix();
+ shieldArcs?.resize(width,height);
  renderer.setSize(width,height,false);
  neonPipeline?.resize(width,height);
  velocityCinematography?.resize?.(width,height,neonPipeline?.internalPixelRatio??1);
@@ -3972,8 +3977,8 @@ function tickRaceCountdown(dt){
   presentationGate.reset();
  }
 }
-function returnToMainMenu(){haptics?.stop();raceLifecycle.returnToMainMenu();}
-function pause(){haptics?.stop();raceLifecycle.pause();if(countdownEnabled&&uiState.mode==="paused"){raceCountdown.cancel();showRaceCountdown("");}}
+function returnToMainMenu(){haptics?.stop();shieldArcs?.hide();raceLifecycle.returnToMainMenu();}
+function pause(){haptics?.stop();shieldArcs?.hide();raceLifecycle.pause();if(countdownEnabled&&uiState.mode==="paused"){raceCountdown.cancel();showRaceCountdown("");}}
 function resume(){raceLifecycle.resume();}
 function endRun(won){
  if(currentChallenge){endChallengeRun(won);return;}
@@ -4494,7 +4499,8 @@ function loop(now){
    });
  }
  // 0.29.4: follow the actual projected craft; legacy releases retain P3.
- if(velocityExperience&&ship&&camera){camera.updateMatrixWorld(true);ship.getWorldPosition(blurCraftProjection).project(camera);}
+ if((velocityExperience||shieldArcs)&&ship&&camera){camera.updateMatrixWorld(true);ship.getWorldPosition(blurCraftProjection).project(camera);}
+ shieldArcs?.frame(ship&&camera?blurCraftProjection:null,flight?.shield??100,uiState.mode==="playing"||uiState.mode==="countdown");
  velocityCinematography?.update?.({
   dt,craftX:blurCraftProjection.x*.5+.5,craftY:blurCraftProjection.y*.5+.5,craftZ:blurCraftProjection.z,
   playing:uiState.mode==="playing",
@@ -5166,6 +5172,11 @@ try{
   UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,STINGRAY_PRESENTATION_01347,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites});
  // Verify the exact mounted deck and fly its real physics only on explicit QA URLs.
  if(new URLSearchParams(location.search).get("vaultJumpSmoke")==="1"){
+  if(shieldArcs)window.__skyshiftShieldArcProof=(value=null)=>{
+   if(uiState.mode!=="playing")throw Error("Shield arc QA requires live race");
+   shieldArcs.setPreview(value);shieldArcs.frame(blurCraftProjection,flight.shield,true);
+   return {...shieldArcs.stats(),authoritativeShield:flight.shield};
+  };
   if(dynamicGroundClearance)window.__skyshiftGroundClearanceProof=()=>{
    if(uiState.mode!=="playing"||activeShipId!=="manta")throw Error("Clearance QA requires the live Manta");
    // Use actual installed hull, flaps, nozzles, side jets and shader uniforms

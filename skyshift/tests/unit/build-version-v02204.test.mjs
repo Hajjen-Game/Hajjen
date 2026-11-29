@@ -46,7 +46,7 @@ test("Neon Vault menu resolves the live production catalog while source QA keeps
 test("0.29.2 explicit endurance route retains correct version and rollback",async()=>{
  const {productionRouteUrl,PRODUCTION_TRACK}=await import("../../tracks/shared/production-catalog.mjs");
  const base="https://example.test/skyshift/";
- for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3"]){
+ for(const version of ["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4"]){
   const route=new URL(productionRouteUrl(base+"?track=vault&v="+version));
   assert.equal(route.searchParams.get("v"),version);
   assert.equal(route.searchParams.get("vaultJump"),"1");
@@ -80,9 +80,9 @@ test('Color Wave 1.0: nine distinct aligned roles and explicit rollback',()=>{
 test("Rift alias selects a separate course, Vault switch clears only the course, rollback remains available",async()=>{
  const {productionRouteUrl,selectProductionCourse,hyperRecordConfig,isRiftCourse}=await import("../../tracks/shared/production-catalog.mjs");
  const r=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&groundClearance=classic"));
- assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.3");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
+ assert.equal(r.searchParams.get("track"),"vault");assert.equal(r.searchParams.get("course"),"rift");assert.equal(r.searchParams.get("v"),"0.30.4");assert.equal(r.searchParams.get("groundClearance"),"classic");assert.ok(isRiftCourse(r.search));
  const v=new URL(productionRouteUrl(selectProductionCourse(r.href,"vault")));
- assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.3");assert.equal(v.searchParams.get("groundClearance"),"classic");
+ assert.equal(v.searchParams.get("course"),null);assert.equal(v.searchParams.get("v"),"0.30.4");assert.equal(v.searchParams.get("groundClearance"),"classic");
  const historic=new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v=0.30.0"));
  assert.equal(historic.searchParams.get("v"),"0.30.0");assert.ok(isRiftCourse(historic.search));
  assert.equal(colorWaveEnabled("?track=vault&v=0.30.1"),true);
@@ -97,9 +97,9 @@ test("Rift alias selects a separate course, Vault switch clears only the course,
 test("0.30.3 maintenance: exact shipped feature profiles and route gates",async()=>{
  const {JUMP_RELEASES,SHARED_FLIGHT_RELEASE,jumpReleaseAtLeast,productionRouteUrl}=await import("../../tracks/shared/production-catalog.mjs");
  const {vaultMegaJumpEnabled,vaultJumpPolishEnabled,vaultHyperVelocityEnabled}=await import("../../tracks/vault/vault-mega-jump.mjs");
- const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3"];
- assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.3");
- for(const first of expected)for(const version of [...expected,null,"0.29.9","0.30.4","1.0.0","0.29.04","0.30.3.1"]){
+ const expected=["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4"];
+ assert.deepEqual(JUMP_RELEASES,expected);assert.equal(SHARED_FLIGHT_RELEASE,"0.30.4");
+ for(const first of expected)for(const version of [...expected,null,"0.29.9","0.30.5","1.0.0","0.29.04","0.30.3.1"]){
   assert.equal(jumpReleaseAtLeast(version,first),expected.includes(version)&&expected.indexOf(version)>=expected.indexOf(first),first+"/"+version);
  }
  assert.equal(jumpReleaseAtLeast("0.30.3","unknown"),false);
@@ -116,9 +116,22 @@ test("0.30.3 maintenance: exact shipped feature profiles and route gates",async(
   if(expected.indexOf(v)>=expected.indexOf("0.30.0"))assert.equal(new URL(productionRouteUrl("https://example.test/skyshift/?track=rift&v="+v)).searchParams.get("v"),v);
  }
  assert.equal(vaultMegaJumpEnabled("?track=vault&v=0.28.9.11&vaultJump=1"),true);
- assert.equal(vaultMegaJumpEnabled("?track=vault&v=0.30.4&vaultJump=1"),false);
+ assert.equal(vaultMegaJumpEnabled("?track=vault&v=0.30.5&vaultJump=1"),false);
  // Classic synchronous boot retains a literal allowlist without a startup import.
  const boot=read("./boot-v0210.js");
  const literal=boot.match(/const deferred=[^\n]*?(\["0\.29\.8"[^\n]*?\])\.includes\(q\.get\("v"\)\)/);
  assert.ok(literal);assert.deepEqual(JSON.parse(literal[1]),expected.slice(expected.indexOf("0.29.8")));
+});
+
+import {shieldArcValue,createShieldArcs} from "../../ui/race-hud.mjs";
+test("0.30.4 shield arcs are mirrored bottom-anchored meters with projection fallback",()=>{
+ const element=()=>({attributes:{},dataset:{},style:{},children:[],classes:new Set(),setAttribute(k,v){this.attributes[k]=v;},appendChild(c){this.children.push(c);},remove(){this.removed=true;}});
+ const decorate=e=>{e.classList={toggle:(k,on)=>on?e.classes.add(k):e.classes.delete(k),remove:k=>e.classes.delete(k)};return e;};
+ const hud=decorate(element()),arcs=createShieldArcs({document:{createElementNS:()=>decorate(element())},hud});
+ arcs.resize(780,360);const projection={x:0,y:-.3,z:.5};
+ for(const value of [100,65,30,0]){arcs.frame(projection,value,true);assert.equal(arcs.stats().value,value);assert.ok(hud.classes.has("shield-arcs-live"));const svg=hud.children[0];assert.equal(svg.attributes["aria-valuenow"],String(value));for(const path of [svg.children[1],svg.children[3]]){assert.equal(path.attributes["stroke-dasharray"],value+" 100");assert.equal(path.style.visibility,value?"visible":"hidden");assert.match(path.attributes.d,/^M \d+ 90 Q \d+ 50 \d+ 10$/);}}
+ const before=arcs.stats().transform;arcs.frame({...projection,x:.1},50,true);assert.notEqual(arcs.stats().transform,before);
+ arcs.frame({...projection,z:2},50,true);assert.equal(arcs.stats().visible,false);assert.ok(!hud.classes.has("shield-arcs-live"));
+ arcs.frame(projection,50,true);arcs.hide();assert.equal(arcs.stats().visible,false);arcs.dispose();assert.equal(hud.children[0].removed,true);
+ assert.equal(shieldArcValue(-10),0);assert.equal(shieldArcValue(110),100);assert.equal(shieldArcValue(NaN),0);
 });

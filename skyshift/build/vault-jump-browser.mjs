@@ -11,7 +11,7 @@ mkdirSync(out,{recursive:true});
 const chrome=[process.env.CHROME_PATH,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].filter(Boolean).find(existsSync);
 assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
-const release=['0.30.1','0.30.2'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.3';
+const release=['0.30.1','0.30.2','0.30.3'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.4';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
 function verifyAdaptiveGrip(proof,label){
@@ -37,6 +37,34 @@ function verifyAdaptiveGrip(proof,label){
  assert.equal(proof.airRollUnchanged,true);
  return proof;
 }
+
+// Use the actual DOM over the live built WebGL game, with visual-only preview
+// values. No shield damage, collision, or simulation changes from QA.
+async function verifyShieldArcs(page,label){
+ const rows=[];
+ try{
+  for(const level of [100,65,25,0]){
+   const proof=await page.evaluate(v=>window.__skyshiftShieldArcProof(v),level);
+   assert.equal(proof.visible,true);assert.equal(proof.value,level);
+   const layout=await page.evaluate(()=>{
+    const svg=document.querySelector('#shield-arcs'),hud=document.querySelector('#hud');
+    const box=svg.getBoundingClientRect(),center=hud.querySelector('.hud-center');
+    return {value:Number(svg.getAttribute('aria-valuenow')),fills:[...svg.querySelectorAll('.shield-arc-fill')].map(e=>({dash:e.getAttribute('stroke-dasharray'),visibility:getComputedStyle(e).visibility})),level:svg.dataset.level,
+     left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:innerWidth,height:innerHeight,
+     brand:getComputedStyle(document.querySelector('.topbar .brand')).visibility,distance:getComputedStyle(hud.querySelector('.hud-distance-line')).display,
+     legacy:getComputedStyle(hud.querySelector('.hud-left')).visibility,centerTop:getComputedStyle(center).top};
+   });
+   assert.equal(layout.value,level);assert.equal(layout.brand,'hidden');assert.equal(layout.distance,'none');assert.equal(layout.legacy,'hidden');
+   assert.ok(parseFloat(layout.centerTop)<0);assert.equal(layout.fills.length,2);
+   for(const fill of layout.fills){assert.equal(fill.dash,level+' 100');assert.equal(fill.visibility,level===0?'hidden':'visible');}
+   assert.ok(layout.left>=0&&layout.right<=layout.width&&layout.top>=0&&layout.bottom<=layout.height,JSON.stringify(layout));
+   await page.screenshot({path:join(out,'hud-shield-'+label+'-'+level+'.png'),timeout:60000});
+   rows.push({proof,layout});
+  }
+ }finally{await page.evaluate(()=>window.__skyshiftShieldArcProof(null));}
+ return rows;
+}
+
 function verifyLateralGrip(proof,label){
  assert.equal(proof.rows.length,2);assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,false);
  for(const row of proof.rows){
@@ -195,6 +223,7 @@ try{
     // Keep the expensive full-browser proof in the existing job.
     if(phase==='approach'){
      mantaRace=await verifyManta('race');assert.equal(mantaRace.mode,'playing');
+      if(release==='0.30.4')await verifyShieldArcs(page,'vault-'+memory+'GB');
      clearanceProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'vault-'+memory+'GB'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'vault-'+memory+'GB');
      const proof=await page.evaluate(()=>window.__skyshiftColorWaveProof());
      const wave=proof.zones;
@@ -296,14 +325,15 @@ try{
   await page.locator('#start-btn').click();
   await page.waitForFunction(()=>window.__skyshiftPerfProbe?.().state==='playing',null,{timeout:260000});
   const proof=await page.evaluate(()=>window.__skyshiftRiftProof());
+  if(release==='0.30.4')proof.shieldArcProof=await verifyShieldArcs(page,'rift-desktop');
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
-  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,release==='0.30.3');
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4'].includes(release));
   proof.adaptiveGripProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'rift-banked');
   assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
-  if(release==='0.30.3'){
+  if(['0.30.3','0.30.4'].includes(release)){
    const pitch=await page.evaluate(()=>window.__skyshiftTerrainPitchProof());
    assert.equal(pitch.rows.length,4);assert.ok(pitch.rows.some(r=>r.grade>.08));assert.ok(pitch.rows.some(r=>r.grade<-.08));
    assert.ok(pitch.rows.some(r=>Math.abs(r.oldNose-r.grade)>.1),'old world-X pitch must exhibit the defect');

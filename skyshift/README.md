@@ -4,9 +4,11 @@ A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neo
 
 ## Play
 
-[Vault — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.3&vaultJump=1) · [Rift — 0.30.3](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.3)
+[Vault — 0.30.4](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.4&vaultJump=1) · [Rift — 0.30.4](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.4)
 
 The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. **Current owner-approved stable baseline:** [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md), merged in [PR #276](https://github.com/Hajjen-Game/Hajjen/pull/276) at `b97de09f2e75f47234bf29dd255284189d36a5f2`. Exact-head CI passed all four workflows; owner confirmed the Rift nose behavior is now good on 2026-11-29. No independent post-merge Pages or new physical-device performance measurement is asserted here. Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
+
+Release candidate: [0.30.4 — HUD Focus & Shield Arc Experiment](docs/releases/0304-hud-focus-shield-arcs.md). Keep 0.30.3 as the approved rollback while testing the new HUD. See [potential ideas](docs/POTENTIAL-IDEAS.md) for parked experiments (not an implementation backlog).
 
 ## Accepted baseline — 2026-11-29
 

@@ -113,3 +113,21 @@
 
 /* 0.29.8.1: DOM overlay on the real prepared start view; no GPU pass. */
 .race-countdown{position:absolute;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:#edfcff;text-align:center;text-shadow:0 0 22px #45dbff,0 3px 16px #000}.race-countdown.hidden{display:none}.race-countdown-kicker{font-size:clamp(10px,2vw,15px);font-weight:700;letter-spacing:.28em;color:#a8efff}.race-countdown strong{font-size:clamp(64px,18vh,150px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}.race-countdown-go strong{color:#8dffdc}.race-countdown-go .race-countdown-kicker{visibility:hidden}
+
+
+/* 0.30.4 race-only HUD focus. Preserve the old module grid and DOM for
+   accessibility, legacy versions, diagnostics and projection fallback. */
+#app:has(#hud.hud-focus-0304:not(.hidden))>.topbar .brand{visibility:hidden}
+.hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-center{position:relative;top:-18px}
+.hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-distance-line{display:none}
+.hud.hud-v21.hud-compact-0292.hud-focus-0304.shield-arcs-live .hud-left{visibility:hidden}
+.hud-focus-0304 .shield-arcs{position:fixed;left:0;top:0;overflow:visible;pointer-events:none;z-index:1;contain:layout style;will-change:transform}
+.shield-arcs path{fill:none;stroke-width:2.6;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.shield-arcs .shield-arc-track{stroke:rgba(132,193,210,.17);stroke-width:2}
+.shield-arcs .shield-arc-fill{stroke:#a8f4ff;opacity:.87}
+.shield-arcs[data-level="full"] .shield-arc-fill{opacity:.55}
+.shield-arcs[data-level="damaged"] .shield-arc-fill{stroke:#ffd28a}
+.shield-arcs[data-level="critical"] .shield-arc-fill{stroke:#ff876c}
+@media (max-height:520px),(max-width:900px){
+ .hud.hud-v21.hud-compact-0292.hud-focus-0304 .hud-center{top:-16px}
+}

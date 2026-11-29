@@ -40,6 +40,9 @@ test("sharp telemetry bypasses center and rejects marked shutter taps, original 
  const original=TRUE_VELOCITY_SHADER.fragmentShader,sharp=sharpTelemetryBlurFragment(original);
  assert.ok(sharp.indexOf("if(clean.a<0.999)")<sharp.indexOf("texture2D(tDepth,vUv)"));
  assert.match(sharp,/if\(tap\.a>=0\.999\)/);
+ assert.match(sharp,/texelFetch\(tDiffuse,ivec2\(gl_FragCoord\.xy\),0\)/);
+ assert.match(sharp,/uniform highp sampler2D tDiffuse/);
+ assert.doesNotMatch(original,/texelFetch/);
  assert.doesNotMatch(original,/clean\.a<0\.999/);
  assert.match(sharp,/uPreviousClipFromView\*view/);
 });

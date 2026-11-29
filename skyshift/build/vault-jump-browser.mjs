@@ -306,7 +306,7 @@ try{
       assert.equal(velocity.rawExtreme.blur.protectedTelemetry,true);
       assert.equal(velocity.rawExtreme.blur.newSceneRenders,0);
       assert.ok(velocity.telemetryMask?.available,JSON.stringify(velocity.telemetryMask));
-      assert.equal(velocity.telemetryMask.changed,0);assert.equal(velocity.telemetryMask.restored,velocity.telemetryMask.tagged);
+      assert.equal(velocity.telemetryMask.changed,0,JSON.stringify(velocity.telemetryMask));assert.equal(velocity.telemetryMask.restored,velocity.telemetryMask.tagged,JSON.stringify(velocity.telemetryMask));
       assert.ok(velocity.telemetryMask.worldChanged>0);
       if(memory===4){telemetryBenchmark=await page.evaluate(()=>window.__skyshiftTelemetryBenchmark());
        assert.deepEqual(telemetryBenchmark.results.map(x=>x.variant),['off','legacy','sharp']);

@@ -86,8 +86,13 @@ export const TRUE_VELOCITY_SHADER={
 // Existing HDR beauty alpha carries the road mask; no additional texture,
 // framebuffer, geometry or scene pass. All other opaque pixels retain alpha 1.
 export function sharpTelemetryBlurFragment(fragment){
- return fragment.replace("vec4 clean=texture2D(tDiffuse,vUv);",
-  "vec4 clean=texture2D(tDiffuse,vUv);\n  if(clean.a<0.999){gl_FragColor=vec4(clean.rgb,1.0);return;}")
+ // EffectComposer's blur source and destination have matching pixel grids.
+ // Fetch the center texel by integer framebuffer coordinate. UV interpolation
+ // and linear filtering can change half-float RGB at nominal texel centers.
+ return fragment.replace("uniform sampler2D tDiffuse,tDepth;",
+  "uniform highp sampler2D tDiffuse;\n uniform highp sampler2D tDepth;")
+  .replace("vec4 clean=texture2D(tDiffuse,vUv);",
+  "vec4 clean=texelFetch(tDiffuse,ivec2(gl_FragCoord.xy),0);\n  if(clean.a<0.999){gl_FragColor=vec4(clean.rgb,1.0);return;}")
   .replace("if(w>0.0001){sum+=texture2D(tDiffuse,uv).rgb*w;weights+=w;}",
    "if(w>0.0001){vec4 tap=texture2D(tDiffuse,uv);if(tap.a>=0.999){sum+=tap.rgb*w;weights+=w;}}");
 }
@@ -161,6 +166,8 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
   // the other target. Depth is never sampled from the destination FBO.
   const depth=readBuffer.depthTexture;
   if(!depth||depth===writeBuffer.depthTexture)throw Error("True velocity beauty depth not bound independently");
+  if(protectTelemetry&&(readBuffer.width!==writeBuffer.width||readBuffer.height!==writeBuffer.height||this.renderToScreen))
+   throw Error("Sharp telemetry requires matching offscreen beauty pixel grids");
   u.tDepth.value=depth;depthBound=true;
   originalRender.call(this,renderer,writeBuffer,readBuffer,...rest);
   if(protectTelemetry&&frame.telemetryProof){
@@ -173,14 +180,22 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
      const w=readBuffer.width,h=readBuffer.height,a=new Uint16Array(w*h*4),b=new Uint16Array(w*h*4);
      renderer.readRenderTargetPixels(readBuffer,0,0,w,h,a);
      renderer.readRenderTargetPixels(writeBuffer,0,0,w,h,b);
-     let tagged=0,changed=0,restored=0,worldChanged=0;
+     let tagged=0,changed=0,restored=0,worldChanged=0,maxChannelError=0;const changedExamples=[];
      const half=THREE.DataUtils.toHalfFloat(.125),opaque=THREE.DataUtils.toHalfFloat(1);
      for(let i=0;i<a.length;i+=4){
       const different=a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2];
-      if(a[i+3]===half){tagged++;changed+=Number(different);restored+=Number(b[i+3]===opaque);}
+      if(a[i+3]===half){
+       tagged++;changed+=Number(different);restored+=Number(b[i+3]===opaque);
+       if(different){
+        const before=[a[i],a[i+1],a[i+2]].map(v=>THREE.DataUtils.fromHalfFloat(v));
+        const after=[b[i],b[i+1],b[i+2]].map(v=>THREE.DataUtils.fromHalfFloat(v));
+        maxChannelError=Math.max(maxChannelError,...before.map((v,j)=>Math.abs(v-after[j])));
+        if(changedExamples.length<5)changedExamples.push({x:(i/4)%w,y:Math.floor(i/4/w),before,after,outputAlpha:THREE.DataUtils.fromHalfFloat(b[i+3])});
+       }
+      }
       else if(a[i+3]===opaque&&different)worldChanged++;
      }
-     telemetryProof={available:tagged>0,tagged,changed,restored,worldChanged};
+     telemetryProof={available:tagged>0,tagged,changed,restored,worldChanged,maxChannelError,changedExamples};
     }
    }catch(error){telemetryProof={available:false,reason:String(error?.message??error)};}
   }

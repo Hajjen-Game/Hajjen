@@ -166,3 +166,5 @@ See the [current project README](../../README.md) for active constraints, suppor
 - [0.30.6.1 — Sharp Telemetry & GPU Efficiency](03061-sharp-telemetry-gpu.md) — local shader bounds and blur exclusion; CI and physical-device acceptance pending.
 
 - [0.30.7 — Race Start & Telemetry Polish](0307-race-start-polish.md) — start handoff, countdown and collision diagnostics; CI pending.
+
+- [0.30.7.1 — Rail Contact & Jump Edge Validation](03071-rail-jump-validation.md) — targeted rail escape and lip tests, bounded diagnostic fields and exact edge tolerance; CI pending.

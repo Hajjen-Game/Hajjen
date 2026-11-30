@@ -3,7 +3,8 @@ const isFlowTrack=()=>isAurora()||isVault();
 // SKYSHIFT 0.16.4 — SAME physics for all circuits; geometry only changes course.
 import {BOOST_PADS,BOOST_CONFIG,initBoostState,stepBoostState} from "../../flight/boost/boost-v0160.mjs";
 import {createFlightPhysics} from "../../flight/flight-physics.mjs";
-import {VAULT_JUMP_POLISH_ACTIVE,VAULT_RAIL_SHIELD_DAMAGE,VAULT_HYPER_VELOCITY_ACTIVE} from "../vault/vault-mega-jump.mjs";
+import {jumpReleaseAtLeast} from "../shared/production-catalog.mjs";
+import {VAULT_JUMP_VERSION,VAULT_JUMP_POLISH_ACTIVE,VAULT_RAIL_SHIELD_DAMAGE,VAULT_HYPER_VELOCITY_ACTIVE} from "../vault/vault-mega-jump.mjs";
 import {createTrackSampler} from "../shared/track-sampler.mjs";
 import {STEERING_AUTHORITY,normalYawFactorAt,yawAuthorityAt,steeringBalanceAt} from "../../flight/steering-authority-v01348.mjs";
 import {RIFT_APEX_PULSES,RIFT_GRIP_APEXES} from "../rift/rift-layout.mjs";
@@ -44,6 +45,7 @@ export const TRIAL=Object.freeze({
  ...(VAULT_JUMP_POLISH_ACTIVE?{railShieldDamage:VAULT_RAIL_SHIELD_DAMAGE}:{}),
  ...(VAULT_HYPER_VELOCITY_ACTIVE?{surfaceRelativeLandingImpact:true}:{}),
  ...(isRift()?{multipleJumps:true}:{}),
+ ...(VAULT_JUMP_POLISH_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.7.1")?{jumpEdgeValidation:true}:{}),
  startSpeed:SPEED_PROFILE.startSpeed,endSpeed:SPEED_PROFILE.endSpeed,
  zoneSpeedStep:SPEED_PROFILE.zoneSpeedStep,zoneAccelerationSeconds:.85,targetDurationSeconds:SPEED_PROFILE.targetDurationSeconds,
  // 0.8.4: original reference yaw preserved, but ordinary steering turns

@@ -11,8 +11,8 @@ mkdirSync(out,{recursive:true});
 const chrome=[process.env.CHROME_PATH,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].filter(Boolean).find(existsSync);
 assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
-const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.7';
-const surfaceShield=['0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(release),refinedShield=['0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(release),dualShield=['0.30.6','0.30.6.1','0.30.7'].includes(release),sharpShield=['0.30.6.1','0.30.7'].includes(release),polishedStart=release==='0.30.7';
+const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.7.1';
+const surfaceShield=['0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),refinedShield=['0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),dualShield=['0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),sharpShield=['0.30.6.1','0.30.7','0.30.7.1'].includes(release),polishedStart=['0.30.7','0.30.7.1'].includes(release);
 const shieldExperiment=['0.30.4','0.30.4.1'].includes(release),fixedShield=release==='0.30.4.1';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
@@ -394,11 +394,11 @@ try{
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
-  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(release));
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release));
   proof.adaptiveGripProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'rift-banked');
   assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
-  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(release)){
+  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release)){
    const pitch=await page.evaluate(()=>window.__skyshiftTerrainPitchProof());
    assert.equal(pitch.rows.length,4);assert.ok(pitch.rows.some(r=>r.grade>.08));assert.ok(pitch.rows.some(r=>r.grade<-.08));
    assert.ok(pitch.rows.some(r=>Math.abs(r.oldNose-r.grade)>.1),'old world-X pitch must exhibit the defect');

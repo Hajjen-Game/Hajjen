@@ -128,6 +128,7 @@ export function createRunAudit({flight,railFeedback,gripCueDisplays,gripCueSecon
      railContactDiagnostics:flight.railContactDiagnostics.map(row=>({...row})),
      railDiagnosticsDiscarded:flight.railDiagnosticsDiscarded??0,
      railRecoveryDefinition:"99% of contemporaneous rail-free speed, including GRIP and boost",
+     ...(flight.jumpEdgeDiagnostics?{jumpEdgeDiagnostics:flight.jumpEdgeDiagnostics.map(row=>({...row}))}:{}),
      manualSteering:true,
      routeChoice:flight.routeChoice,
      riskRouteStyleBonus:0,

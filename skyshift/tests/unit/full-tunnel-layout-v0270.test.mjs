@@ -123,7 +123,7 @@ test("Vault third bend: live deck shares full 23.2m width and every vertex with 
  assert.match(cmd.stdout,/14m -> 23.2m/);
 });
 
-for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7"])test("Vault jump chamber and real ballistic flight "+release,()=>{
+for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1"])test("Vault jump chamber and real ballistic flight "+release,()=>{
  const code=`
  globalThis.location={search:'?track=vault&v='+${JSON.stringify(release)}+'&vaultJump=1'};
  const assert=(await import('node:assert/strict')).default;
@@ -132,7 +132,7 @@ for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1"
  const {createTunnelProfileSampler}=await import('./skyshift/tunnel/profile-sampler.mjs');
  const {premiumTrackCoordinates}=await import('./skyshift/rendering/road/premium-track-v0160.mjs');
  assert.equal(VAULT_MEGA_JUMP_ACTIVE,true);
- const hyper=${['0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(release)};
+ const hyper=${['0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release)};
  assert.equal(route.TRIAL.startSpeed,hyper?60:44);
  assert.equal(Boolean(route.TRIAL.surfaceRelativeLandingImpact),hyper);
  assert.equal(route.TRIAL.endSpeed,hyper?105:44*1.11**8);
@@ -212,7 +212,7 @@ for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1"
  assert.match(cmd.stdout,/three speed stages/);
 });
 
-for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7"])test("NEON RIFT "+release+": independent closed course, twin leaps and late GRIP",()=>{
+for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1"])test("NEON RIFT "+release+": independent closed course, twin leaps and late GRIP",()=>{
  const code=`
  globalThis.location={search:"?track=vault&course=rift&v=${release}&vaultJump=1"};
  const assert=(await import("node:assert/strict")).default;
@@ -259,3 +259,77 @@ for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0
  const cmd=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});
  assert.equal(cmd.status,0,cmd.stderr?.slice(0,4000));assert.match(cmd.stdout,/RIFT_TWIN_LEAPS_OK/);
 });
+
+ // Current production track, real fixed-step solver, not the retired Aurora rail
+ // simulation. Log-derived starting conditions are reconstructions: no input replay.
+ for(const course of ["vault","rift"])test("0.30.7.1 real "+course+" rail escape and jump lip matrix",()=>{
+ const code=`
+ globalThis.location={search:'?track=vault&v=0.30.7.1&vaultJump=1'+(${JSON.stringify(course)}==='rift'?'&course=rift':'')};
+ const assert=(await import('node:assert/strict')).default;
+ const route=await import('./skyshift/tracks/trials/trial-v0165.mjs');
+ const dt=1/120,rad=d=>d*Math.PI/180,delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+ assert.equal(route.TRIAL.jumpEdgeValidation,true);
+ const spawn=(s,lateral,error,stage,speed=route.speedAt(s,stage))=>{
+  const st=route.newFlightState(),p=route.positionAt(s,lateral),normal=route.surfaceNormalAt(s);
+  Object.assign(st,{s,lateral,worldX:p.x,worldZ:p.z,heading:route.headingAt(s)+rad(error),
+   y:route.surfaceHeightAt(s,lateral)+route.TRIAL.hoverHeight*normal.y,
+   grounded:true,vy:0,zoneSpeedStage:stage,zoneCruiseSpeed:speed,currentSpeed:speed,
+   lap:Math.floor(s/3400)+1,checkpoint:Math.floor(s/340)*340,checkpointsPassed:Math.floor(s/340)});
+  return st;
+ };
+ const rails=${JSON.stringify(course)}==='rift'?[
+  {s:4917.7,side:-1,error:-22.2,speed:82.1,stage:3,grip:true},
+  {s:8345.5,side:1,error:7.3,speed:94.9,stage:5,grip:true},
+  {s:9055.4,side:-1,error:-10,speed:103.4,stage:8,grip:false},
+  {s:937.5,side:-1,error:-7.7,speed:60,stage:0,grip:true}
+ ]:[
+  {s:5412.2,side:-1,error:-14.6,speed:88.4,stage:4,grip:true},
+  {s:7352.7,side:1,error:13.4,speed:100.7,stage:7,grip:true},
+  {s:3267,side:-1,error:-7.2,speed:82,stage:3,grip:true}
+ ];
+ for(const c of rails){
+  const st=spawn(c.s,c.side*route.guardrailLateralLimit(c.s),c.error,c.stage,c.speed);
+  const first=route.stepFlight(st,dt,{steer:0,grip:false});
+  assert.equal(first.railContact,true,JSON.stringify(c));
+  let escape=null,maxYaw=0;
+  for(let i=0;i<144;i++){
+   const h=st.heading;
+   route.stepFlight(st,dt,{steer:-c.side,grip:c.grip});
+   maxYaw=Math.max(maxYaw,Math.abs(delta(st.heading,h)));
+   if(!st.railContacting&&c.side*st.lateral<route.guardrailLateralLimit(st.s)-.1){escape=(i+1)*dt;break;}
+  }
+  const result={...c,escape,advance:st.s-c.s,reverse:st.reverseProjectionTicks,blocked:st.railGripBlockedTicks,maxYawDeg:maxYaw*180/Math.PI,trace:st.railContactDiagnostics};
+  console.log('RAIL VALIDATION',JSON.stringify(result));
+  assert.ok(escape!==null&&escape<=1.2,JSON.stringify(result));
+  assert.ok(st.s>c.s);assert.equal(st.reverseProjectionTicks,0);assert.equal(st.railGripBlockedTicks,0);
+  assert.equal(st.falls,0);assert.ok(maxYaw<rad(1.5));
+  assert.ok(st.railContactDiagnostics.every(x=>x.peakRailPenaltyPercent<=8.5));
+  assert.ok(st.railContactDiagnostics[0].contactAdvanceMeters>0);
+ }
+ // Test the center, near both sides, and exact inclusive physical edge at
+ // each actual authored jump, on lap 1 and 3, at both ends of cruise range.
+ for(const j of route.GAPS)for(const lap of [0,2])for(const stage of [0,8])
+ for(const edge of [0,-.999, .999,-1,1]){
+  const lip=lap*3400+j.start,s=lip-.1;
+  const st=spawn(s,edge*route.guardrailLateralLimit(s),0,stage);
+  const result=route.stepFlight(st,dt,{steer:0,grip:false});
+  const proof=st.jumpEdgeDiagnostics.at(-1);
+  assert.equal(result.jumped,true,JSON.stringify({j:j.id,lap,stage,edge,proof}));
+  assert.equal(proof.result,'launched');assert.equal(st.autoLaunches,1);
+  for(let k=0;k<360&&!st.cleanLeapLandings&&!st.falls;k++)route.stepFlight(st,dt,{steer:0,grip:false});
+  assert.equal(st.falls,0,JSON.stringify({j:j.id,lap,stage,edge,proof}));
+  assert.equal(st.cleanLeapLandings,1,JSON.stringify({j:j.id,lap,stage,edge,proof,s:st.s}));
+ }
+ for(const j of route.GAPS)for(const side of [-1,1]){
+  const s=j.start-.1,st=spawn(s,side*(route.guardrailLateralLimit(s)-.01),side*20,8);
+  const result=route.stepFlight(st,dt,{steer:0,grip:false});
+  const proof=st.jumpEdgeDiagnostics.at(-1);
+  assert.equal(result.jumped,false,JSON.stringify(proof));
+  assert.equal(proof.result,'outside-rail-limit');assert.ok(proof.clearance<-.000001);
+ }
+ console.log('JUMP EDGE VALIDATION',JSON.stringify({course:${JSON.stringify(course)},accepted:route.GAPS.length*20,rejected:route.GAPS.length*2}));
+ `;
+ const cmd=spawnSync(process.execPath,["--input-type=module","-e",code],
+  {cwd:new URL("../../"+"../",import.meta.url).pathname,encoding:"utf8",timeout:25000});
+ console.log(cmd.stdout);assert.equal(cmd.status,0,cmd.stderr?.slice(0,6000));
+ });

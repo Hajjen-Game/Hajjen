@@ -1,5 +1,6 @@
 import {installColorWaveEmitter} from "./color-wave-emitter.mjs";
 import {installEmissiveTunnel0309} from "./emissive-tunnel-experiment-v0309.mjs";
+import {installTrueEmissiveRebuild03091} from "./true-emissive-tunnel-rebuild-v03091.mjs";
 // SKYSHIFT 0.28.1 — True Shared Tunnel Renderer.
 // Reuse the ACTUAL approved Skyline material/geometry/light installer on
 // banked sections of any course. No separately sculpted Vault look-alike.
@@ -427,7 +428,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
     installColorWaveEmitter(THREE,section.children.find(x=>x.name.includes("native straight ONLY cyan edge inlays")),module,"secondary",trackLength),
     installColorWaveEmitter(THREE,section.children.find(x=>x.name==="SKYSHIFT 0.28.1 / original joined amber arch feet"),module,"highlight",trackLength)
    ].filter(Boolean);
-   item.emissive=installEmissiveTunnel0309(section,{mode:emissiveMode,lowMemory});
+   item.emissive=emissiveMode==="rebuild"?installTrueEmissiveRebuild03091(THREE,section,frameSampler,module,{trackLength,lowMemory}):installEmissiveTunnel0309(section,{mode:emissiveMode,lowMemory});
    frameSampler.clear?.();
   }
   world.add(root);
@@ -463,6 +464,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
    item.ceiling?.updateWave?.(wave);
    item.waveCove?.updateWave?.(wave);
    item.colorWave?.forEach(x=>x.updateWave(wave));
+   item.emissive?.updateWave?.(wave);
   }},
   setReflectionComparison(value){
    for(const item of installed)item.stability?.setComparison?.(value);

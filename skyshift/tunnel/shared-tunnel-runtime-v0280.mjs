@@ -127,6 +127,7 @@ export function createSharedTunnelRuntime0280(THREE,world,{
   updateWave(wave){trueShared?.updateWave?.(wave);},
   // Read-only evidence through the existing shared owner; no extra scene traversal.
   colorWaveStats(){return trueShared?.colorWaveStats?.()??[];},
+  emissiveExperimentStats(){return trueShared?.emissiveExperimentStats?.()??null;},
   refs:()=>vault??{foundation:stopped,material:stopped,
    architecture:stopped,lighting:stopped},
   dispose(){

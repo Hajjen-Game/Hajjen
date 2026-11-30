@@ -4,7 +4,7 @@ export function emissiveTunnelMode(search=""){
  const q=new URLSearchParams(search);
  if(q.get("v")!=="0.30.8"||!["vault","rift"].includes(q.get("track")))return "classic";
  const mode=q.get("emissiveTunnel");
- return ["neon","hybrid"].includes(mode)?mode:"classic";
+ return ["neon","hybrid","rebuild"].includes(mode)?mode:"classic";
 }
 const MODEL="SKYSHIFT · Tunnel Megastructure 0.21.1";
 const names=Object.freeze({

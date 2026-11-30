@@ -126,6 +126,7 @@ test("real 3D meshes raise trailing edges and brighten the correct glow",()=>{
 });
 test("historical integration retains the original flap system, not old floating vanes",()=>{
  const game=src("./legacy/game/game-v0108.mjs");
+ const liveGame=src("./game-v0210.mjs");
  const page=src("./index.html");
  const boot=src("./legacy/boot/boot-v0108.js");
  assert.match(game,/installReactiveWingFlaps\(THREE,ship,\{variant:id\}/);
@@ -134,8 +135,13 @@ test("historical integration retains the original flap system, not old floating 
  assert.match(game,/reactiveWingFlaps\?\.frame\(showroom\?dt:presentationDt/);
  assert.match(game,/reactiveWingFlaps:\{\.\.\.REACTIVE_FLAPS/);
  assert.doesNotMatch(game,/installVelocityVanes|velocityVanes\?\./);
- assert.match(game,/from "\.\/trial-v0901\.mjs"/);
+ assert.match(game,/from "\.\.\/\.\.\/trial-v0901\.mjs"/);
  assert.match(game,/living-wake-v01071\.mjs/);
- assert.match(page,/data-game-module="game-v0108\.mjs"/);
+ assert.match(page,/data-game-module="game-v0210\.mjs"/);
+ assert.match(liveGame,/installReactiveWingFlaps\(THREE,ship,\{variant:id\}/);
+ assert.match(liveGame,/reactiveWingFlaps\?\.dispose\(\)/);
+ assert.match(liveGame,/reactiveWingFlaps\?\.reset\(\)/);
+ assert.match(liveGame,/reactiveWingFlaps\?\.frame\(showroom\?dt:presentationDt/);
+ assert.doesNotMatch(liveGame,/installVelocityVanes|velocityVanes\?\./);
  assert.match(boot,/game-v0108\.mjs\?v=0\.10\.8/);
 });

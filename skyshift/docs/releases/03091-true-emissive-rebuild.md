@@ -6,3 +6,5 @@ Owner requested actual new light surfaces using the 0.30.5 shader principle, aft
 - CI captures classic/rebuild at identical QA station, Vault 8GB/4GB and Rift 4GB. Requires actual source compilation, PMREM, visible badge, measurable upper-image pixel difference and zone wave captures. Await exact-head CI and owner acceptance before any promotion.
 
 The visual proof serves the verified Vite production artifact rather than the unbundled source and enables the existing vaultJumpSmoke palette probe; it asserts a real new-source palette change before preserving violet evidence. Existing Classic and historical release checks stay intact.
+
+CI correction: the color-wave QA callback runs outside the scene-construction scope; retrieve experiment stats through the shared runtime owner instead of the local trueSharedVault variable. First Vault High classic/rebuild comparison reached and passed the minimum pixel difference and native compile gates before this callback failed. Preserve the threshold and log the actual delta in future runs.

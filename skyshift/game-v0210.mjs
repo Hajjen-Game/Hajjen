@@ -5298,7 +5298,7 @@ try{
       sharedTunnelRuntime.updateWave(visual);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
-      result.push({stage,palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:trueSharedVault?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
+      result.push({stage,palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
      }
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};

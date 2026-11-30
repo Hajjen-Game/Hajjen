@@ -56,6 +56,7 @@ try{
     total++;sum+=d;if(d>=20)changed++;
    }
    visual={changedFraction:changed/total,meanMaxChannelDelta:sum/total};
+   console.log("03091 matched image delta",track,memory,JSON.stringify(visual));
    if(visual.changedFraction<.015)throw Error("rebuild difference too small "+JSON.stringify(visual));
    // Freeze same camera; verify actual source palette updates from existing QA.
    const wave=await page.evaluate(()=>window.__skyshiftColorWaveProof?.());

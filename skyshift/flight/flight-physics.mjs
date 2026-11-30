@@ -33,6 +33,7 @@ function newFlightState(){
   railMaxInstantCorrection:0,railMaxSingleStepYaw:0,
   railGripBlockedTicks:0,railContactDiagnostics:[],railSpeedTrace:null,railDiagnosticsDiscarded:0,
   gripPreArmTicks:0,gripYawSuppressedTicks:0,
+  ...(TRIAL.jumpEdgeValidation?{jumpEdgeDiagnostics:[]}:{}),
   steerReversals:0,lastSteerSign:0,neutralFrames:0,
   y:surfaceHeightAt(5)+TRIAL.hoverHeight,vy:0,grounded:true,
   airborneSeconds:0,peakAirHeightMeters:0,
@@ -209,7 +210,8 @@ function stepFlight(st,dt,control={}){
  if(contacted)st.railScrubSeconds+=dt;
  st.railScrubPeak=Math.max(st.railScrubPeak,st.railScrubIntensity);
  if(railContactStarted||st.railSpeedTrace)recordRailSpeedTrace(st,{contacted,started:railContactStarted,dt,before:speedBeforeStep,
-  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale});
+  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale,
+  ...(TRIAL.jumpEdgeValidation?{arcDelta:st.s-beforeS,steer,preArming,headingError:Math.atan2(Math.sin(st.heading-headingAt(st.s)),Math.cos(st.heading-headingAt(st.s)))}:{})});
  // Evaluate the physically narrowed GRIP funnel only on the actual track,
  // not just an instructional popup. An exit earns a clean-line result only
  // when the pilot has stayed clear of the rails throughout the apex.
@@ -254,7 +256,23 @@ function stepFlight(st,dt,control={}){
  const lipS=(lipLap-1)*CIRCUIT.lapLength+(takeoffJump?.start??Infinity);
  const takeoff=wasGrounded&&beforeS<lipS&&st.s>=lipS&&
    st.s-beforeS<5&&st.currentSpeed>=takeoffJump.minTakeoffSpeed&&
-   Math.abs(st.lateral)<guardrailLateralLimit(st.s);
+   (TRIAL.jumpEdgeValidation?Math.abs(st.lateral)<=guardrailLateralLimit(st.s)+1e-6:
+    Math.abs(st.lateral)<guardrailLateralLimit(st.s));
+ // The rail clamp accepts equality; the lip used to reject that same
+ // valid position. Tolerance only covers numerical projection roundoff.
+ // Log every actual crossing, including denied launches and pre-arm state.
+ if(TRIAL.jumpEdgeValidation&&wasGrounded&&beforeS<lipS&&st.s>=lipS){
+  const limit=guardrailLateralLimit(st.s);
+  const reason=takeoff?"launched":st.s-beforeS>=5?"invalid-step":
+   st.currentSpeed<takeoffJump.minTakeoffSpeed?"below-minimum-speed":"outside-rail-limit";
+  if(st.jumpEdgeDiagnostics.length>=32)st.jumpEdgeDiagnostics.shift();
+  st.jumpEdgeDiagnostics.push({id:takeoffJump.id,lap:lipLap,t:+st.elapsed.toFixed(3),
+   lipS,s:st.s,beforeS,lateralBefore:beforeLateral,lateralAtLip:st.lateral,limit,
+   clearance:limit-Math.abs(st.lateral),speedKmh:st.currentSpeed*3.6,
+   requiredSpeedKmh:takeoffJump.minTakeoffSpeed*3.6,steer,gripHeld:control.grip===true,
+   preArming,railContact:contacted,headingErrorDegrees:Math.atan2(Math.sin(st.heading-headingAt(st.s)),Math.cos(st.heading-headingAt(st.s)))*180/Math.PI,
+   result:reason});
+ }
  if(takeoff){
   st.grounded=false;st.vy=takeoffJump.launchVelocity+
    clamp((st.currentSpeed-TRIAL.startSpeed)*.013,0,.95);

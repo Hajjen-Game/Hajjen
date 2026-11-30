@@ -1,7 +1,7 @@
 // Extend bounded rail diagnostics. No per-tick allocation outside contact/recovery.
 const kmh=v=>Math.round(v*36)/10;
 const seconds=v=>Math.round(v*1000)/1000;
-export function recordRailSpeedTrace(st,{contacted,started,dt,before,actual,reference}){
+export function recordRailSpeedTrace(st,{contacted,started,dt,before,actual,reference,arcDelta,steer,preArming,headingError}){
  if(started){
   if(st.railSpeedTrace)st.railSpeedTrace.recoveryStatus="next-contact";
   const row=st.railContactDiagnostics.at(-1);
@@ -17,6 +17,13 @@ export function recordRailSpeedTrace(st,{contacted,started,dt,before,actual,refe
  row.minimumUntilRecoveryKmh=Math.min(row.minimumUntilRecoveryKmh,kmh(actual));
  row.peakRailPenaltyPercent=Math.max(row.peakRailPenaltyPercent,reference>0?Math.round((1-actual/reference)*10000)/100:0);
  if(contacted){
+  if(Number.isFinite(arcDelta)){
+   row.contactAdvanceMeters=(row.contactAdvanceMeters??0)+arcDelta;
+   row.minimumArcStepMeters=Math.min(row.minimumArcStepMeters??Infinity,arcDelta);
+   row.countersteerSeconds=(row.countersteerSeconds??0)+(row.side*steer<-.12?dt:0);
+   row.preArmedContactSeconds=(row.preArmedContactSeconds??0)+(preArming?dt:0);
+   row.peakContactHeadingErrorDeg=Math.max(row.peakContactHeadingErrorDeg??0,Math.abs(headingError)*180/Math.PI);
+  }
   row.contactTicks++;row.contactSeconds=seconds(row.contactTicks*dt);
   row.minimumContactKmh=Math.min(row.minimumContactKmh,kmh(actual));
   return;

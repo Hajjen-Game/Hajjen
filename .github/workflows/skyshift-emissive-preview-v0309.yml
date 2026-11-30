@@ -1,0 +1,27 @@
+name: SKYSHIFT 0.30.9 emissive tunnel real WebGL preview
+on:
+  pull_request:
+    paths:
+      - 'skyshift/tunnel/emissive-tunnel-experiment-v0309.mjs'
+      - 'skyshift/tests/browser/browser-emissive-tunnel-v0309.mjs'
+      - '.github/workflows/skyshift-emissive-preview-v0309.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test skyshift/tests/unit/emissive-tunnel-v0309.test.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1
+      - run: node skyshift/tests/browser/browser-emissive-tunnel-v0309.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skyshift-0309-real-game-comparison
+          path: skyshift-0309-proof/
+          if-no-files-found: warn

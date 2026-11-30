@@ -148,6 +148,7 @@ import {createSharedTunnelRuntime0280}
 import {omitLegacyRoadResponseEF05,startupSamplerEnabled02897} from "./tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
+import {emissiveTunnelMode} from "./tunnel/emissive-tunnel-experiment-v0309.mjs";
 import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
@@ -1435,6 +1436,7 @@ async function initScene(){
  if(window.__skyshiftBoot?.deferred)await raceLoadingStage("BUILDING TUNNEL GEOMETRY",3);
  const trueSharedVault=sharedTunnelRuntime.installTrueShared({
   enabled:trueSharedVaultEnabled,
+  emissiveMode:emissiveTunnelMode(location.search),
   policy:{
    spatialWave:sharedWaveParityEnabled,stableStrips:stabilityReleaseEnabled,
    archFeet:archFootAssemblyEnabled,precisionNeon:precisionNeonReleaseEnabled,
@@ -1763,6 +1765,8 @@ async function initScene(){
    pmrem0284:pmremPipeline?.stats?.()??null,
    centralSource:TUNNEL_SHARED_ARCHITECTURE_0280
   });
+ if(new URLSearchParams(location.search).get("emissiveTunnelSmoke")==="1")
+  window.__skyshiftEmissiveTunnelProbe=()=>({requested:emissiveTunnelMode(location.search),active:!!trueSharedVault?.active,experiment:trueSharedVault?.emissiveExperimentStats?.(),pmrem:!!pmremPipeline?.active});
  // 0.28.9.6: actual indexed road A/B without moving camera or wavefront.
  if(new URLSearchParams(location.search).get("curveContinuitySmoke")==="1"){
   window.__skyshiftCurveContinuityAudit=()=>({

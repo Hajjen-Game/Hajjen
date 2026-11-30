@@ -294,7 +294,7 @@ export function installTrueSharedTunnelRenderer0281(THREE,world,{
   policy:legacyTunnelPolicy0281(lowMemory)});
 }
 export function installConfiguredSharedTunnel(THREE,world,{
- track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false,emissiveMode="classic"
+ track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false,emissiveMode="classic",zoneGeometry=false
 }={}){
  const modules=planConfiguredTunnelModules0281(trackLength,sections);
  const style=validateSharedTunnelPolicy(policy,trackLength);
@@ -335,7 +335,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
    installed.push(item);
    const source=installPremiumMetalSurfaceLibrary(THREE,section,{
     track:"skyline",positionAt:frameSampler,
-    lowMemory,omitLegacyRoadResponse,tunnelOnly:true,vaultHeightClassic:false
+    lowMemory,omitLegacyRoadResponse,tunnelOnly:true,vaultHeightClassic:false,zoneGeometry
    });
    item.source=source;
    const result=source.stats?.()??{};
@@ -402,7 +402,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
    // banked 368m Skyline authoring, remapped to Vault global zone-wave arc.
    item.ceiling=installCeilingFixtureCohesion02892(THREE,section,
     frameSampler,module,{
-     enabled:ceilingFixtures02892,lowMemory,trackLength,emissiveMode
+     enabled:ceilingFixtures02892,lowMemory,trackLength,emissiveMode,zoneGeometry
     });
    if(ceilingFixtures02892&&!item.ceiling.active)
     throw Error("0.28.9.2 seam fixtures unavailable in module "+module.index);
@@ -458,6 +458,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
  return Object.freeze({
   active:true,modules,policy:style,root,
   colorWaveStats:()=>installed.flatMap(x=>(x.colorWave??[]).map(y=>y.stats())),
+  zoneGeometryStats:()=>({active:zoneGeometry,modules:installed.map(item=>({plates:item.source.stats().structuralPlates,triangles:item.source.stats().structureTriangles,fixture:item.ceiling?.stats?.()}))}),
   emissiveExperimentStats:()=>({mode:emissiveMode,modules:installed.map(x=>x.emissive?.stats?.())}),
   updateWave(wave){for(const item of installed){
    item.source.updateWave?.(wave);

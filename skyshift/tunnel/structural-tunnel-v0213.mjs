@@ -177,6 +177,24 @@ function makeDepthStudyPlate(target,positionAt,options,s0,s1,j,swatch,colors,{un
 // cadence so it hugs real track curvature rather than bridging a turn.
 function makePlate(target,positionAt,options,s0,s1,j,swatch,lowMemory,
  colors=COLORS,depthStudy=false,unifiedDepth=false,surfaceCraftsmanship=false){
+ if(options.zoneGeometry){
+  // Broad satin face, two gently sloped shoulders; remove machined scores
+  // and small stepped bevels. Same original facet normal and portal cutouts.
+  const a=s0+.16,b=s1-.16;
+  if(b-a<1.1)return;
+  const steps=Math.ceil((b-a)/(options.panelStepMeters??(lowMemory?3.5:2)));
+  for(let i=0;i<steps;i++){
+   const x=mix(a,b,i/steps),y=mix(a,b,(i+1)/steps);
+   quad(target,[[x,j,.025,.045],[x,j,.085,.29],[y,j,.085,.29],[y,j,.025,.045]],swatch,positionAt,options,.002);
+   quad(target,[[x,j,.085,.29],[x,j,.915,.29],[y,j,.915,.29],[y,j,.085,.29]],swatch,positionAt,options,.006);
+   quad(target,[[x,j,.915,.29],[x,j,.975,.045],[y,j,.975,.045],[y,j,.915,.29]],swatch,positionAt,options,.002);
+  }
+  for(const [s,reverse] of [[a,false],[b,true]]){
+   const v=[[s,j,.025,.045],[s,j,.975,.045],[s,j,.915,.29],[s,j,.085,.29]];
+   quad(target,reverse?v.slice().reverse():v,swatch,positionAt,options,0);
+  }
+  return;
+ }
  if(depthStudy&&(unifiedDepth||(!lowMemory&&s0>=98&&s1<=284))){
   makeDepthStudyPlate(target,positionAt,options,s0,s1,j,swatch,colors,
    {unifiedDepth,lowMemory,surfaceCraftsmanship});
@@ -221,20 +239,20 @@ export function buildStructuralTunnelData(positionAt,{lowMemory=false,
  vaultHeightClassic=false,flowCohesion=false,depthStudy=false,
  unifiedDepth=false,surfaceCraftsmanship=false,
  arcStart=0,arcEnd=TUNNEL_MEGA_0211.end,profilePoint=null,portals=null,
- panelStepMeters=null,colorize=null}={}){
+ panelStepMeters=null,colorize=null,zoneGeometry=false}={}){
  if(typeof positionAt!=="function")
   throw Error("0.21.3 requires the original positionAt curve sampler");
  if(!Number.isFinite(arcStart)||!Number.isFinite(arcEnd)||arcStart<0||
   arcEnd>200000||arcEnd<=arcStart)throw Error("bad reusable architecture arc");
- const options={vaultHeightClassic,arcStart,arcEnd,profilePoint,portals,panelStepMeters,colorize};
+ const options={vaultHeightClassic,arcStart,arcEnd,profilePoint,portals,panelStepMeters,colorize,zoneGeometry};
  const colors=flowCohesion?FLOW_COLORS:COLORS;
  const primary=empty(),detail=empty();
  const walls=lowMemory?SHARED_TUNNEL_STYLE_0280.panels.mobileWallFacets:WALL;
  const roof=lowMemory?SHARED_TUNNEL_STYLE_0280.panels.mobileRoofFacets:ROOF;
  let plates=0,arches=0;
- const bayPitch=flowCohesion?
+ const bayPitch=zoneGeometry?36:flowCohesion?
   SHARED_TUNNEL_STYLE_0280.geometry.panelBayMeters:STRUCTURAL_TUNNEL_0213.bayPitch;
- const baySpan=flowCohesion?
+ const baySpan=zoneGeometry?34.8:flowCohesion?
   SHARED_TUNNEL_STYLE_0280.geometry.panelSpanMeters:12.8;
  // Keep the global 22m panel cadence continuous across 170m Vault chunks.
  // The original Skyline starts at exactly bay zero.
@@ -243,9 +261,9 @@ export function buildStructuralTunnelData(positionAt,{lowMemory=false,
   for(const j of [...walls,...roof]){
    // Avoid the "identical square corridor" rhythm. Structural joins stay
    // staggered per facet, while all openings around neon portals stay free.
-   const offset=j%3===0?-.65:j%3===1?.80:.12;
+   const offset=zoneGeometry?0:j%3===0?-.65:j%3===1?.80:.12;
    const isRoof=roof.includes(j);
-   const alternate=(bay+j)%4===0;
+   const alternate=!zoneGeometry&&(bay+j)%4===0;
    const color=isRoof?(alternate?colors.roofAlt:colors.roof):
     (alternate?colors.panelAlt:colors.panel);
    for(const [a,b] of keptSpans(s+offset,s+baySpan+offset,options)){
@@ -270,7 +288,7 @@ export function buildStructuralTunnelData(positionAt,{lowMemory=false,
   // Deliberately NOT luminous yet: integrated neon flow belongs to 0.21.4.
   for(let s=arcStart;s<arcEnd;s+=2){
    const end=Math.min(arcEnd,s+2);
-   for(const j of [6,9,20,23]){
+   for(const j of (zoneGeometry?[9,20]:[6,9,20,23])){
     quad(detail,[[s,j,.35,.42],[s,j,.48,.42],
      [end,j,.48,.42],[end,j,.35,.42]],
      colors.conduit,positionAt,options,.012);
@@ -278,7 +296,7 @@ export function buildStructuralTunnelData(positionAt,{lowMemory=false,
      [end,j,.58,.09],[end,j,.49,.09]],
      colors.groove,positionAt,options,0);
    }
-   for(const j of [14,15]){
+   for(const j of (zoneGeometry?[]:[14,15])){
     quad(detail,[[s,j,.16,.44],[s,j,.84,.44],
      [end,j,.84,.44],[end,j,.16,.44]],
      colors.braceShadow,positionAt,options,.006);
@@ -300,7 +318,7 @@ export function buildSharedTunnelSection0280(positionAt,plan,{
  segmentIndex=0,chunkIndex=0,lowMemory=plan?.quality==="4GB",
  profilePoint=null,colorize=null,
  flowCohesion=true,depthStudy=true,unifiedDepth=true,
- surfaceCraftsmanship=true,panelStepMeters=null
+ surfaceCraftsmanship=true,panelStepMeters=null,zoneGeometry=false
 }={}){
  if(!plan||plan.styleId!==SHARED_TUNNEL_STYLE_0280.id)
   throw Error("0.28.0 shared panel builder needs validated Skyline visual plan");
@@ -315,7 +333,7 @@ export function buildSharedTunnelSection0280(positionAt,plan,{
   arcStart:chunk.start,arcEnd:chunk.end,profilePoint:profile,
   portals:section.portals,lowMemory,flowCohesion,depthStudy,
   unifiedDepth,surfaceCraftsmanship,
-  panelStepMeters,colorize
+  panelStepMeters,colorize,zoneGeometry
  });
 }
 function disposeMesh(mesh){
@@ -349,7 +367,7 @@ export function installStructuralTunnelRebuild(THREE,world,options={}){
     flowCohesion:options.flowCohesion,
     depthStudy:options.depthStudy,
     unifiedDepth:options.unifiedDepth,
-    surfaceCraftsmanship:options.surfaceCraftsmanship,
+    surfaceCraftsmanship:options.surfaceCraftsmanship,zoneGeometry:options.zoneGeometry,
     profilePoint:options.vaultHeightClassic?
      ((j,s)=>tunnelProfilePoint0211(j,s,true)):null
    }):buildStructuralTunnelData(options.positionAt,options);

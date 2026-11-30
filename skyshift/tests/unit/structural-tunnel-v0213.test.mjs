@@ -89,3 +89,20 @@ test("no world-light, physics, spectral wave or road-material overrides",()=>{
  assert.match(read("./boot-v0210.js"),/game-v0210\.mjs\?v=0\.26\.\d+/);
  assert.match(read("./index.html"),/0\.26\.\d+/);
 });
+
+test("Zone architecture uses fewer real plate triangles and broader bays on both profiles",()=>{
+ for(const lowMemory of [false,true]){
+  const opts={lowMemory,flowCohesion:true,depthStudy:true,unifiedDepth:true,surfaceCraftsmanship:true};
+  const normal=buildStructuralTunnelData(pos,opts),zone=buildStructuralTunnelData(pos,{...opts,zoneGeometry:true});
+  assert.equal(zone.architecturalBayPitch,36);
+  assert.ok(zone.totalTriangles<normal.totalTriangles*.85);
+  assert.ok(zone.plateCount<normal.plateCount);
+  assert.equal(zone.geometryBatches,normal.geometryBatches);
+  assert.equal(zone.secondaryArchCount,normal.secondaryArchCount);
+  for(const item of [zone.primary,zone.detail]){
+   assert.ok(item.positions.every(Number.isFinite));
+   assert.equal(item.positions.length/3,item.trackS.length);
+   for(let i=0;i<item.trackS.length;i++)assert.ok(Math.abs(item.positions[i*3])>=12.2||item.positions[i*3+1]>=25.95);
+  }
+ }
+});

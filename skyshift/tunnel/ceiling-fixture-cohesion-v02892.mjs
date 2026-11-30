@@ -49,11 +49,11 @@ export function panelSeamPoint02892(positionAt,s,side,kind,offset=0){
 // endpoints. Separate low-alpha shoulders stay IN the same physical batch;
 // the fixture is an inset source with a halo, never a floating white T cap.
 export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
- lowMemory=false,emissiveMode="classic"}={}){
+ lowMemory=false,emissiveMode="classic",zoneGeometry=false}={}){
  if(!THREE?.BufferGeometry||!THREE?.Float32BufferAttribute)
   throw Error("0.28.9.2 real Three buffer geometry required");
  const positions=[],colors=[],arc=[],alpha=[],warm=[];
- let cyanStrips=0,warmStrips=0,cores=0,haloQuads=0;
+ let cyanStrips=0,warmStrips=0,cores=0,haloQuads=0,coreMeters=0;
  function vertex(p,s,isWarm,a){
   positions.push(p.x,p.y,p.z);
   const tint=isWarm?[1,.55,.20]:[.18,.81,1];
@@ -61,11 +61,14 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
   warm.push(isWarm?1:0);
  }
  function quad(s0,s1,side,kind,isWarm,offset0,offset1,a0,a1,b0,b1){
+  // Shallower integrated mount follows the same banked seam, closer to
+  // the new .29m panel face (instead of the old deep machined bevel).
+  const sample=zoneGeometry?((s,x,y)=>positionAt(s,x+Math.sign(x)*.30,y)):positionAt;
   const v=[
-   panelSeamPoint02892(positionAt,s0,side,kind,offset0),
-   panelSeamPoint02892(positionAt,s0,side,kind,offset1),
-   panelSeamPoint02892(positionAt,s1,side,kind,offset1),
-   panelSeamPoint02892(positionAt,s1,side,kind,offset0)
+   panelSeamPoint02892(sample,s0,side,kind,offset0),
+   panelSeamPoint02892(sample,s0,side,kind,offset1),
+   panelSeamPoint02892(sample,s1,side,kind,offset1),
+   panelSeamPoint02892(sample,s1,side,kind,offset0)
   ];
   for(const i of [0,1,2,0,2,3]){
    const ss=i<2?s0:s1;
@@ -74,9 +77,13 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
  }
  function source(portal,side,isWarm){
   const start=portal+(isWarm?2.4:2.0);
-  const end=Math.min(portal+(isWarm?5.1:16.0),
-   isWarm?367.1:367.2);
+  const next=TUNNEL_PORTALS_0211.find(p=>p>portal)??368;
+  // Long uninterrupted luminous ribbons between arches, not segmented
+  // hex cells or another reflected glow. Leave a deliberate portal gap.
+  const end=zoneGeometry?Math.min(next-1.6,portal+(isWarm?23:33),367.1):
+   Math.min(portal+(isWarm?5.1:16.0),isWarm?367.1:367.2);
   if(end-start<.8)return;
+  coreMeters+=end-start;
   const kind=isWarm?"wall":"upper";
   const steps=Math.max(isWarm?3:4,Math.ceil((end-start)/(lowMemory?4.8:3.0)));
   const fade=(s)=>clamp(Math.min((s-start)/.7,(end-s)/.7),.035,1);
@@ -84,8 +91,8 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
    const s0=start+(end-start)*i/steps,
     s1=start+(end-start)*(i+1)/steps,
     f0=fade(s0),f1=fade(s1);
-   const coreWidth=emissiveMode==="neon"?.115:emissiveMode==="hybrid"?.095:.075;
-   const haloWidth=emissiveMode==="neon"?.30:emissiveMode==="hybrid"?.37:.43;
+   const coreWidth=zoneGeometry?(isWarm?.24:.32):emissiveMode==="neon"?.115:emissiveMode==="hybrid"?.095:.075;
+   const haloWidth=zoneGeometry?(isWarm?.40:.48):emissiveMode==="neon"?.30:emissiveMode==="hybrid"?.37:.43;
    quad(s0,s1,side,kind,isWarm,-coreWidth,coreWidth,
     .98*f0,.98*f0,.98*f1,.98*f1);
    cores++;
@@ -117,7 +124,7 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
  geometry.computeBoundingSphere();
  return {geometry,cyanStrips,warmStrips,
   detachedTAccents:0,coreQuads:cores,haloQuads,
-  triangles:positions.length/9,lowMemory:!!lowMemory};
+  triangles:positions.length/9,lowMemory:!!lowMemory,coreMeters,zoneGeometry};
 }
 const COMMON="#include <common>",BEGIN="#include <begin_vertex>",
  COLOR="#include <color_fragment>";
@@ -168,7 +175,7 @@ export function patchCeilingFixtureShader02892(vertex,fragment){
 const inactive=reason=>({active:false,reason,updateWave(){},
  stats:()=>({active:false,version:"0.28.9.2",reason}),dispose(){}});
 export function installCeilingFixtureCohesion02892(THREE,section,positionAt,module,{
- enabled=false,lowMemory=false,trackLength=3400,emissiveMode="classic"
+ enabled=false,lowMemory=false,trackLength=3400,emissiveMode="classic",zoneGeometry=false
 }={}){
  if(!enabled)return inactive("classic or older release");
  const model=section?.getObjectByName?.(MODEL);
@@ -178,7 +185,7 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
   !Number.isFinite(module?.start)||!Number.isFinite(module?.scale)||
   !Number.isFinite(trackLength)||trackLength<=0)
   throw Error("0.28.9.2 original cove, real sampler or module missing");
- const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory,emissiveMode});
+ const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory,emissiveMode,zoneGeometry});
  if(generated.cyanStrips!==20||generated.warmStrips!==20)
   throw Error("0.28.9.2 original two-sided source cadence lost");
  const oldGeometry=mesh.geometry,material=mesh.material;
@@ -235,6 +242,7 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
    removedTAccents:lowMemory?0:20,
    panelJointUpper:11,panelJointWall:9,coreQuads:generated.coreQuads,
    haloQuads:generated.haloQuads,
+   ...(zoneGeometry?{zoneGeometry:true,coreMeters:generated.coreMeters}:{}),
    triangles:generated.triangles,sourceGeometryReplaced:true,
    sameMeshAndDrawCall:mesh.geometry===generated.geometry,
    waveStageColors:[uniform.uF92Old.value.getHex(),

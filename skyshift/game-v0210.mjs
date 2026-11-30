@@ -76,8 +76,7 @@ import {STRAIGHT_EDGE_PARITY_02891,straightParityEnabled02891,
  from "./tunnel/shared-straight-edge-parity-v02891.mjs";
 import {MANTA_IDENTITY,ENGINE_SOCKETS,buildMantaWings} from "./ships/manta-blade-v0484.mjs";
 import {buildPremiumMantaBlade,MANTA_POLISH} from "./ships/manta-blade-v0103.mjs";
-import {buildStingrayEvo,STINGRAY_EVO} from "./ships/stingray-evo-v01342.mjs";
-import {FLEET,FLEET_VERSION,readFleet,saveFleet,equipFleet,
+import {FLEET,FLEET_VERSION,readFleet,saveFleet,equipFleet,normalizeFleet,
  isFleetUnlocked,recordFleetClear,fleetStatus} from "./ships/fleet-v010.mjs";
 import { makeFullscreenController } from "./ui/fullscreen-v02.mjs";
 import { createTwinEngineFX,ENGINE_TRAIL_SPEC } from "./ships/engine-trails-v01346.mjs";
@@ -261,11 +260,6 @@ import {CHALLENGES_0140,CHALLENGE_RULES_0140,getChallenge,challengeDistance,
  readChallengeProgress,saveChallengeProgress,challengeSummary,challengeUnlocked,
  evaluateChallenge,recordChallenge,captureChallengeMetrics}
  from "./tracks/skyline/skyline-challenges-v0140.mjs";
-import {createShipArtController} from "./ships/ship-hero-loader-v01342.mjs";
-import {HANGAR_HERO_0134,createStingrayHeroShowroom}
- from "./ships/hangar-hero-v0134.mjs";
-import {STINGRAY_PRESENTATION_01347,visualSettingsForShip}
- from "./ships/stingray-presentation-v01347.mjs";
 if(validateLuminance().length)throw new Error("Invalid SKYSHIFT atmosphere balance");
 
 const $=id=>document.getElementById(id);
@@ -589,13 +583,8 @@ const worldEnabled=envEnabled&&!rebirthEnabled&&
  new URLSearchParams(location.search).get("world")!=="classic";
 const architectureEnabled=worldEnabled&&new URLSearchParams(location.search).get("architecture")!=="classic";
 function fleetStorage(){try{return localStorage}catch{return null}}
-let fleetProgress=window.__skyshiftBoot?.menuSnapshot?.fleet??readFleet(fleetStorage());
+let fleetProgress=normalizeFleet(window.__skyshiftBoot?.menuSnapshot?.fleet??readFleet(fleetStorage()));
 let previewShipId=fleetProgress.selected,activeShipId="",activeCraft=null;
-const shipArtController=createShipArtController(THREE,{
- search:location.search,
- currentCraft:()=>activeCraft,
- currentShipId:()=>activeShipId
-});
 if(!fleetProgress.clears&&bestForTrial()>0){
  fleetProgress=saveFleet(fleetStorage(),recordFleetClear(fleetProgress,true).state);
  previewShipId=fleetProgress.selected;
@@ -751,7 +740,7 @@ const runtimeLifetime=createRuntimeLifetime({
  onContextLost:()=>{
   haptics?.stop();
   if(uiState.mode==="playing")pause();
-  sceneReady=false;shipArtController.dispose();
+  sceneReady=false;
   UI.error.classList.remove("hidden");
   UI.error.textContent="Graphics context lost. Waiting for recovery…";
  },
@@ -760,7 +749,7 @@ const runtimeLifetime=createRuntimeLifetime({
  onContextRestored:()=>location.reload(),
  onDispose:({contextLost})=>{
   haptics?.stop();
-  sceneReady=false;shipArtController.dispose();
+  sceneReady=false;
   const cleanup=[()=>clearTimeout(uiState.bannerTimeout),()=>clearTimeout(uiState.toastTimeout),
    ()=>fullscreenController?.destroy(),()=>clearInput(),
    ()=>{if(!contextLost)gpuClock?.reset();},()=>pmremPipeline?.dispose?.(),
@@ -781,7 +770,7 @@ let stationWorld=null,whiteCoreContainment=null,shipWhiteSpill=null,roadSolarSpi
  premiumRoadSurface=null,cinematicRoadReflections=null,cinematicRoadRebuild=null,
  edgeFloorLighting=null;
 let shadowMesh,premiumFX,sideThrusters,reactiveWingFlaps,livingWake,railSparks;
-let sectorLandmarks=null,ghostVisual=null,hangarHeroRig=null;
+let sectorLandmarks=null,ghostVisual=null;
 const racingExperience=createRacingExperience();
 const raceSession=createRaceSession({api:raceTimeTrialAPI,
  sampleIntervalSeconds:timeTrialAPI.TIME_TRIAL_0160.sampleIntervalSeconds,
@@ -1128,16 +1117,9 @@ function makeShip(id=fleetProgress.selected){
  // Ship and engine visuals can change; the real physical state is untouched.
  releaseShip();
  shipGlow=neonKit.ship;
- const craft=id==="stingray"?
-   buildStingrayEvo(THREE,shipGlow):(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:jumpReleaseAtLeast(mantaQaOverride??VAULT_JUMP_VERSION,"0.29.5.1")}):buildPremiumMantaBlade(THREE,shipGlow);
+ id=FLEET.some(model=>model.id===id)?id:FLEET[0].id;
+ const craft=(mantaQaOverride??VAULT_MANTA_REBIRTH_ACTIVE)?buildMantaVisualRebirth(THREE,shipGlow,{corrected:jumpReleaseAtLeast(mantaQaOverride??VAULT_JUMP_VERSION,"0.29.5.1")}):buildPremiumMantaBlade(THREE,shipGlow);
  activeCraft=craft;activeShipId=id;ship=craft.ship;
- // A stable SINGLE transform for the full craft (including animated tail
- // and attached engine FX), never evaluated from wing-road intersections.
- // Manta's default scale remains 1.00.
- if(id==="stingray"){
-  const visual=visualSettingsForShip(id);
-  ship.scale.set(visual.scaleX,visual.scaleY,visual.scaleZ);
- }
  bladeTips=separateBladeTipMaterial(ship,craft.materials.cyan);
  engineCore=craft.engineCore;enginePlumes=craft.enginePlumes;
  engineLights=ENGINE_SOCKETS.map((socket,i)=>{
@@ -1172,31 +1154,13 @@ function makeShip(id=fleetProgress.selected){
  });
  if(!shadowMesh)shadowMesh=createContactShadow(THREE,scene);
  UI.jump.classList.add("hidden");
- // A scene-art preview only; 120Hz flight/camera/GRIP remain unchanged.
- void shipArtController.onCraftBuilt(craft,id).then(()=>{
-  if(runtimeLifetime.disposed||runtimeLifetime.contextLost)return;
-  if(activeCraft===craft){
-   shipPresentation.bindGroundClearance(ship);
-   whiteCoreContainment?.attachShip(ship);
-   shipWhiteSpill?.attachShip(ship);
-   sharedShipLight?.attachShip(ship);
-   pmremPipeline?.attachShip(ship);
-  }
-  if(activeCraft===craft&&id==="stingray"&&uiState.mode==="hangar")
-   refreshHangar();
- });
 }
 function refreshHangar(){
  UI.menuSelectedShip.textContent=FLEET.find(x=>x.id===fleetProgress.selected)?.name||
    FLEET[0].name;
  UI.fleetPreviewTitle.textContent=FLEET.find(x=>x.id===previewShipId)?.name||
    FLEET[0].name;
- const art=shipArtController.audit();
- UI.fleetPreviewDescription.textContent=previewShipId==="stingray"?
-  art.heroApplied?"HERO 4.0 · PANSARSVANS · STABIL SVÄNG":
-  art.status==="loading"?"HERO-MODELL · LADDAR 3D-GEOMETRI":
-  "Segmenterad mekanisk svans · reagerar på styrning, GRIP och boost":
-  VAULT_MANTA_REBIRTH_ACTIVE?(jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.5.1")?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
+ UI.fleetPreviewDescription.textContent=VAULT_MANTA_REBIRTH_ACTIVE?(jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.29.5.1")?"DARK GRAPHITE · CYAN WING INLAYS · DUBBLA MOTORER":"GRAPHITE REBIRTH · SKULPTERAT SKROV · DUBBLA MOTORER"):"Hårdskuren interceptor · dubbla motorer";
  for(const item of FLEET){
   const card=document.querySelector('[data-fleet-card="'+item.id+'"]');
   const status=document.querySelector('[data-fleet-status="'+item.id+'"]');
@@ -1215,9 +1179,7 @@ function refreshHangar(){
     fleetProgress.selected===item.id?"UTRUSTAD":"VÄLJ";
   }
  }
- UI.fleetProgress.textContent=fleetProgress.clears>0?
-  "FULLSTÄNDIGA LOPP: "+fleetProgress.clears+" · STINGRAY EVO UPPLÅST":
-  "KLARA ALLA TRE VARV I ETT LOPP FÖR ATT LÅSA UPP STINGRAY EVO";
+ UI.fleetProgress.textContent="FULLSTÄNDIGA LOPP: "+fleetProgress.clears;
 }
 // Gameplay-only Skyline Challenges: always drive the ORIGINAL stepFlight.
 function refreshChallenges(){
@@ -1370,7 +1332,6 @@ async function initScene(){
  markStartup("sceneBegin");
  if(window.__skyshiftBoot?.deferred)await raceLoadingStage("BUILDING ROAD AND RENDERER",2);
  scene=new THREE.Scene();
- hangarHeroRig=createStingrayHeroShowroom(THREE,scene);
  scene.background=new THREE.Color(COLOR[0].sky);
  scene.fog=new THREE.FogExp2(COLOR[0].fog,LUMINANCE.fogDensity*.57);
  if(CINEMATIC_ENABLED){
@@ -1776,12 +1737,17 @@ async function initScene(){
  markStartup("sceneReady");
  if(resourceSmoke)window.__skyshiftResourceAudit=()=>({
   lifetime:runtimeLifetime.audit(),teardown:{...teardownReport},
-  atlas:premiumMetalTexturePoolStats0262(THREE),ship:shipArtController.audit(),
+  atlas:premiumMetalTexturePoolStats0262(THREE),
   renderer:renderer?{...renderer.info.memory,programs:renderer.info.programs?.length??null}:null,
   objects:scene?.children?.length??0,activeShip:activeShipId,mode:uiState.mode,
   stamps:{...startupMarks},frame:resourceFrame,lastShipRelease,
   bindingCounts:{pmrem:pmremPipeline?.stats?.().shipMaterials??0,local:sharedShipLight?.stats?.().physicalHullMaterials??0}
  });
+ // Exercise the real vehicle ownership path without introducing a second hull.
+ if(resourceSmoke)window.__skyshiftRebuildMantaForResourceTest=()=>{
+  if(uiState.mode!=="hangar"||!sceneReady||runtimeLifetime.disposed||runtimeLifetime.contextLost)throw Error("Resource QA requires active Hangar");
+  makeShip(FLEET[0].id);refreshHangar();
+ };
  // Source-of-truth 0.28.0 plan/installer audit for every current
  // course, including Aurora's deliberately empty tunnel inventory.
  if(new URLSearchParams(location.search).get("sharedTunnelSmoke")==="1")
@@ -3941,7 +3907,6 @@ function resetFlight(){
  spaceBackdrop?.setVelocityFlow(0);
  tunnelBlackout?.reset();
  premiumFX?.reset();
- activeCraft?.resetTail?.();
  activeCraft?.resetPolish?.();
  sideThrusters?.reset();
  perfFrames=0;perfTotal=0;perfMin=200;
@@ -4027,11 +3992,9 @@ function endRun(won){
  const best=updateLegacyRaceBest(fleetStorage(),won,flight.elapsed,raceBestKey);
  const reward=recordFleetClear(fleetProgress,won);
  fleetProgress=saveFleet(fleetStorage(),reward.state);
- UI.unlockToast.classList.toggle("hidden",
-  !reward.newlyUnlocked.includes("stingray"));
+ UI.unlockToast.classList.toggle("hidden",reward.newlyUnlocked.length===0);
  refreshHangar();
- if(reward.newlyUnlocked.includes("stingray"))
-  event("fleet_unlock",{ship:"stingray",condition:"first_three_lap_clear"});
+ for(const id of reward.newlyUnlocked)event("fleet_unlock",{ship:id,condition:"first_three_lap_clear"});
  UI.finalBest.textContent=timeTrialState.mode==="time-trial"?
   (ttResult?.bestSeconds?formatTrialTime(ttResult.bestSeconds):"—"):
   (best?best.toFixed(1)+" S":"—");
@@ -4412,22 +4375,6 @@ function loop(now){
      elapsed:view.elapsed??flight.elapsed});
     raceSession.playbackFrame(visible,flight.elapsed);
    }else ghostVisual?.hide();
-   // Tail articulation is presentation only: camera and 120Hz physics
-   // continue to follow the pilot rather than any segment positions.
-   if(activeCraft?.frameTail){
-    const demo=uiState.mode==="hangar";
-    activeCraft.frameTail(demo?dt:uiState.mode==="playing"?dt:0,
-     demo?{steering:Math.sin(now*.0012)*.93,
-      yawRate:Math.sin(now*.0012-.29)*.86,
-      gripIntensity:.48+.46*(.5+.5*Math.sin(now*.00063)),
-      boostMultiplier:1.10+.13*(.5+.5*Math.cos(now*.00082)),
-      speed:104,grounded:true}:
-      {steering:view.steering,yawRate:view.yawRate,
-       gripIntensity:flight.gripIntensity,
-       boostMultiplier:flight.boostMultiplier,
-       speed:flight.currentSpeed,grounded:view.grounded,
-       verticalSpeed:view.vy??flight.vy});
-   }
    // Four pre-batched premium surfaces only change material glow; neither
    // model influences the pilot physics, real camera or collisions.
    if(activeCraft?.framePolish){
@@ -4451,23 +4398,14 @@ function loop(now){
      steering:view.steering,yawRate:view.yawRate,
      gripIntensity:flight.gripIntensity
     });
-   // True ship-local three-quarter framing for the Stingray Hero.
-   // The full original racing track remains visible behind the Hangar.
-   // Switch off both temporary art lights before any real gameplay frame.
-   if(uiState.mode==="hangar"&&activeShipId==="stingray"){
-    hangarHeroRig?.frame({hangar:true,ship,camera,
-     shipId:activeShipId,time:resourceSmoke?0:now*.001});
-   }else{
-    hangarHeroRig?.disable();
-    // Manta Blade retains its established showroom presentation.
-    if(uiState.mode==="hangar"){
-     const t=resourceSmoke?0:now*.00023;
-     camera.position.set(ship.position.x+5.9+Math.sin(t)*.65,
-      ship.position.y+3.45,
-      ship.position.z+11.8+Math.cos(t)*.55);
-     camera.lookAt(ship.position.x-6.5,
-      ship.position.y+.28,ship.position.z+1.7);
-    }
+   // Preserve the established Manta showroom camera.
+   if(uiState.mode==="hangar"){
+    const t=resourceSmoke?0:now*.00023;
+    camera.position.set(ship.position.x+5.9+Math.sin(t)*.65,
+     ship.position.y+3.45,
+     ship.position.z+11.8+Math.cos(t)*.55);
+    camera.lookAt(ship.position.x-6.5,
+     ship.position.y+.28,ship.position.z+1.7);
    }
    if(premiumFX){
     // Stable context; active engine FX needs only forwardSpeed and boostMultiplier.
@@ -4875,7 +4813,7 @@ function exportAudit(){
       whiteCoreWaveVisible:true,threeLapCircuitUnchanged:true},
      sharedDeckNormals:true,
      fleet:{...fleetStatus(fleetProgress),activeModel:activeShipId,
-        previewModel:previewShipId,tail:activeCraft?.tailStats?.()??null,
+        previewModel:previewShipId,
         surfacePolish:activeCraft?.polishStats?.()??null,
         reactiveWingFlaps:reactiveWingFlaps?.stats?.()??null,
         flightPhysicsUnchanged:true},
@@ -4893,9 +4831,6 @@ function exportAudit(){
         unchangedHandling:!MANTA_IDENTITY.changesFlightPhysics},
       livingWake:{...LIVING_WAKE,...livingWake?.stats()},
       reactiveWingFlaps:{...REACTIVE_FLAPS,...reactiveWingFlaps?.stats()},
-      shipArt:shipArtController.audit(),
-      stingrayPresentation:STINGRAY_PRESENTATION_01347,
-      heroShowroom:hangarHeroRig?.stats(),
       railScrapeSparks:{...RAIL_SPARKS,...(completedSparkStats??railSparks?.stats())},
       velocityPresence:{...velocityPresenceAudit(velocityPresence),
         sharedVisualOnly:true,zoneDrivenFlow:true,airborneFeedback:true},
@@ -5180,8 +5115,6 @@ try{
   get activeShipId(){return activeShipId},
   get previewShipId(){return previewShipId},
   get activeCraft(){return activeCraft},
-  get shipArtController(){return shipArtController},
-  get hangarHeroRig(){return hangarHeroRig},
   get currentChallenge(){return currentChallenge},
   get challengeProgress(){return challengeProgress},
   get lastChallengeGrading(){return lastChallengeGrading},
@@ -5196,7 +5129,7 @@ try{
   get sectorLandmarks(){return sectorLandmarks},
   get neonPipeline(){return neonPipeline},
   get completedSparkStats(){return completedSparkStats}},
-  UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,STINGRAY_PRESENTATION_01347,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites});
+  UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites});
  // Verify the exact mounted deck and fly its real physics only on explicit QA URLs.
  if(new URLSearchParams(location.search).get("vaultJumpSmoke")==="1"){
   if(skyshieldSurface)window.__skyshiftShieldSurfaceProof=(value=null,speed=null)=>{

@@ -1,7 +1,7 @@
 // SKYSHIFT 0.10.3 — Premium Ship Readability. Four batched
 // display-only overlays: bevel-like shoulder facets, recessed channels,
 // slim luminous seam network, and dual engine halos. No textures, no
-// extra lights, no physics. Uses original Manta/Stingray engine sockets.
+// extra lights, no physics. Uses original Manta engine sockets.
 export const SHIP_POLISH=Object.freeze({
  version:"premium-ship-readability-0103",
  visualOnly:true,addedLights:0,addedParticles:0,addedPasses:0,
@@ -45,11 +45,10 @@ function mesh(THREE,verts,mat,name){
  item.renderOrder=2;
  return item;
 }
-export function buildShipPolish(THREE,ship,{variant="stingray",engineSockets=[]}={}){
+export function buildShipPolish(THREE,ship,{variant="manta",engineSockets=[]}={}){
  if(!ship||!Array.isArray(engineSockets)||engineSockets.length!==2)
   throw Error("Ship polish requires a ship and two real engine sockets");
  const shapes={armor:[],recess:[],seam:[],bezel:[]};
- const stingray=variant==="stingray";
  // Faceted wing shoulders give readable lit planes even at gameplay zoom.
  mirrored(shapes.armor,[
   [.72,.324,-1.64],[1.13,.322,-1.59],
@@ -94,20 +93,20 @@ export function buildShipPolish(THREE,ship,{variant="stingray",engineSockets=[]}
  // A shortened light path on the fuselage helps it read as a single hull.
  edgeStrip(shapes.seam,[0,.373,.56],[0,.319,1.16],.045);
  const armorMat=new THREE.MeshPhysicalMaterial({
-  color:stingray?0x9caed0:0xa2d2dd,metalness:.55,roughness:.24,
+  color:0xa2d2dd,metalness:.55,roughness:.24,
   clearcoat:.72,clearcoatRoughness:.18,side:THREE.DoubleSide,
   flatShading:true
  });
  const recessMat=new THREE.MeshStandardMaterial({
-  color:stingray?0x17233c:0x19334a,
+  color:0x19334a,
   metalness:.48,roughness:.52,side:THREE.DoubleSide
  });
  const seamMat=new THREE.MeshBasicMaterial({
-  color:stingray?0xa5d9ff:0xaff7f4,
+  color:0xaff7f4,
   toneMapped:false,side:THREE.DoubleSide,depthWrite:false
  });
  const bezelMat=new THREE.MeshPhysicalMaterial({
-  color:stingray?0x64718c:0x66899c,
+  color:0x66899c,
   metalness:.82,roughness:.28,clearcoat:.62,
   side:THREE.DoubleSide
  });

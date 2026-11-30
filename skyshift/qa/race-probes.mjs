@@ -38,7 +38,7 @@ export function installFlightTuningPanel({document,location,flightTuning,cinemat
  document.body.appendChild(panel);
 }
 
-export function installRaceQa({window,document,location,performance,ctx,UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,STINGRAY_PRESENTATION_01347,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites}){
+export function installRaceQa({window,document,location,performance,ctx,UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites}){
 // Opt-in browser-only integration probe. It advances the actual fixed-flight
 // clock past the first scheduled wave on a software-rendered CI machine that
 // cannot reliably simulate ten seconds within ten wall-clock seconds.
@@ -270,12 +270,8 @@ function installSparkSmokeHook(){
    showroomCamera:{x:ctx.camera?.position.x,y:ctx.camera?.position.y,
     z:ctx.camera?.position.z,fov:ctx.camera?.fov},
    ...fleetStatus(ctx.fleetProgress),activeShipId:ctx.activeShipId,previewShipId:ctx.previewShipId,
-   tail:ctx.activeCraft?.tailStats?.()??null,
    surfacePolish:ctx.activeCraft?.polishStats?.()??null,
    wingFlaps:ctx.reactiveWingFlaps?.stats?.()??null,
-   shipArt:ctx.shipArtController.audit(),
-   stingrayPresentation:STINGRAY_PRESENTATION_01347,
-   heroShowroom:ctx.hangarHeroRig?.stats(),
    hangarVisible:!UI.hangar.classList.contains("hidden")
   });
  // 0.28.3: production boost pad and PBR glow release audit, opt-in.
@@ -356,10 +352,7 @@ function installSparkSmokeHook(){
    return Number.isFinite(left)&&Number.isFinite(right)?
     (right-left)*canvasWidth*.5:null;
   };
-  const wingNames=ctx.activeShipId==="stingray"&&ctx.shipArtController.audit().heroApplied?
-   ["Hero_Wing_L","Hero_Wing_R"]:
-   [ctx.activeShipId==="stingray"?"Stingray EVO · wide manta wings":
-    "Two broad scalloped manta wings"];
+  const wingNames=["Two broad scalloped manta wings"];
   let left=Infinity,right=-Infinity,points=0;
   for(const name of wingNames){
    const mesh=ctx.ship.getObjectByName(name),attr=mesh?.geometry?.attributes?.position;
@@ -374,13 +367,13 @@ function installSparkSmokeHook(){
   const referenceMatrix=new THREE.Matrix4().compose(
    ctx.ship.position,ctx.ship.quaternion,new THREE.Vector3(1,1,1));
   const manta=projectedWidth(buildMantaWings().positions,referenceMatrix);
-  return {shipId:ctx.activeShipId,heroApplied:ctx.shipArtController.audit().heroApplied,
+  return {shipId:ctx.activeShipId,
    actualWingPixels:actual,mantaReferencePixels:manta,
    screenRatio:actual&&manta?actual/manta:null,
    shipScaleX:ctx.ship.scale.x,shipScaleY:ctx.ship.scale.y,shipScaleZ:ctx.ship.scale.z,
    cameraFov:ctx.camera.fov,trackMeters:ctx.flight.s};
  };
- // QA only: compare both ships using the EXACT same live flight roll.
+ // QA only: compare the rendered hull with the exact live flight roll.
  // This is read-only; it never changes steering, physics, camera or ship.
  window.__skyshiftHandlingParityProbe=()=>{
   if(!ctx.ship||uiState.mode!=="playing")return null;
@@ -394,7 +387,7 @@ function installSparkSmokeHook(){
    gripIntensity:ctx.flight.gripIntensity,yawRate:ctx.flight.yawRate,
    renderedRoll:ctx.ship.rotation.z,sharedRoll:expectedRoll,
    difference:ctx.ship.rotation.z-expectedRoll,
-   roadNormalLift:STINGRAY_PRESENTATION_01347.visualRoadNormalLiftMeters,
+   roadNormalLift:0,
    physicalHover:TRIAL.hoverHeight,
    noShipSpecificTurnPose:true};
  };
@@ -411,9 +404,6 @@ function installSparkSmokeHook(){
    adaptiveResolutionEnabled:!perfSettings.fixedQuality}:null,
   racingExperience:racingExperienceAudit(ctx.racingExperience),
   timeTrial:ghostAudit(timeTrialState),ghostVisual:ctx.ghostVisual?.stats()??null,
-  shipArt:ctx.shipArtController.audit(),
-  stingrayPresentation:STINGRAY_PRESENTATION_01347,
-  heroShowroom:ctx.hangarHeroRig?.stats(),
   navigation:{mode:uiState.mode,settingsVisible:!UI.settings.classList.contains("hidden"),
    pauseVisible:!UI.pause.classList.contains("hidden"),
    ghostToggleInPause:!!UI.pauseGhostToggle,

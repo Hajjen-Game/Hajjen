@@ -5,7 +5,6 @@
 // at higher cruise speed. Pure rendering; no particles, lights or physics.
 import {speedPresenceAt} from "./velocity-presence-v0104.mjs";
 import {MANTA_WING_OUTLINE} from "./manta-blade-v0484.mjs";
-import {STINGRAY_WING} from "./stingray-evo-v0104.mjs";
 
 export const WINGTIP_CONTRAILS=Object.freeze({
  version:"wingtip-contrails-0106",
@@ -21,12 +20,10 @@ const smoothstep=(a,b,x)=>{
  return t*t*(3-2*t);
 };
 
-// A single point per tip, obtained from the actual wing outlines:
-// Manta = +/-2.90m; Stingray = +/-3.20m. At Manta's vertical clipped
-// extreme, use the midpoint of its two outline vertices.
+// A single point per tip from the actual Manta wing outline (+/-2.90m).
+// At the vertical clipped extreme use the midpoint of its two vertices.
 export function wingtipAnchor(variant="manta"){
- const stingray=variant==="stingray";
- const outline=stingray?STINGRAY_WING:MANTA_WING_OUTLINE;
+ const outline=MANTA_WING_OUTLINE;
  let outerX=-Infinity,minZ=Infinity,maxZ=-Infinity;
  for(const [x,z] of outline){
   if(x>outerX+1e-7){outerX=x;minZ=z;maxZ=z;}
@@ -37,7 +34,7 @@ export function wingtipAnchor(variant="manta"){
  }
  if(!Number.isFinite(outerX))throw Error("No physical wingtip in outline");
  return Object.freeze({x:outerX,z:(minZ+maxZ)*.5,
-  y:stingray?.252:.194});
+  y:.194});
 }
 export function wingtipEmitters(variant="manta"){
  const p=wingtipAnchor(variant);

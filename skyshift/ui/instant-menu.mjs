@@ -33,7 +33,7 @@ export function mountInstantMenu({document,window}){
  $("topbar-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+release;
  $("track-tagline").textContent=rift?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
  $("track-features").textContent=rift?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
- document.title="SKYSHIFT · "+(release==="0.30.7.1"?"Rail Contact & Jump Edge Validation":release==="0.30.7"?"Race Start & Telemetry Polish":release==="0.30.6.1"?"Sharp Telemetry & GPU Efficiency":release==="0.30.6"?"Dual Surface Telemetry Experiment":release==="0.30.5.1"?"Skyshield Surface Refinement":release==="0.30.5"?"Integrated Skyshield Surface":release==="0.30.4.1"?"Fixed Shield Arc Layout":release==="0.30.4"?"HUD Focus & Shield Arc Experiment":release==="0.30.3"?"Terrain Pitch Stability":release==="0.30.2"?"Classic Flight & Lateral Thrust GRIP":release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+release;
+ document.title="SKYSHIFT · "+(release==="0.30.8"?"Manta Fleet Cleanup":release==="0.30.7.1"?"Rail Contact & Jump Edge Validation":release==="0.30.7"?"Race Start & Telemetry Polish":release==="0.30.6.1"?"Sharp Telemetry & GPU Efficiency":release==="0.30.6"?"Dual Surface Telemetry Experiment":release==="0.30.5.1"?"Skyshield Surface Refinement":release==="0.30.5"?"Integrated Skyshield Surface":release==="0.30.4.1"?"Fixed Shield Arc Layout":release==="0.30.4"?"HUD Focus & Shield Arc Experiment":release==="0.30.3"?"Terrain Pitch Stability":release==="0.30.2"?"Classic Flight & Lateral Thrust GRIP":release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+release;
  visible("challenges-btn",false);$("hangar-btn").disabled=false;
  function show(id){for(const screen of ["menu","settings-screen","hangar-screen"])visible(screen,screen===id);visible("menu-settings-btn",id==="menu");}
  function syncFidelity(){ $("fidelity-btn").textContent="FIDELITY "+(fidelity?"ON":"OFF");$("fidelity-btn").setAttribute("aria-pressed",String(fidelity));}
@@ -59,14 +59,14 @@ export function mountInstantMenu({document,window}){
    el("preview").setAttribute("aria-pressed",String(ship.id===preview));el("equip").disabled=!unlocked;
    el("equip").textContent=!unlocked?"LÅST":selected?"UTRUSTAD":"VÄLJ";el("status").textContent=!unlocked?"LÅST · KLARA 3 VARV":selected?"UTRUSTAD":"UPPLÅST";
   }
-  $("fleet-progress").textContent=fleet.clears?"FULLSTÄNDIGA LOPP: "+fleet.clears+" · STINGRAY EVO UPPLÅST":"KLARA ALLA TRE VARV I ETT LOPP FÖR ATT LÅSA UPP STINGRAY EVO";
+  $("fleet-progress").textContent="FULLSTÄNDIGA LOPP: "+fleet.clears;
  }
  syncFleet();syncSettings();
  on($("menu-settings-btn"),"click",()=>show("settings-screen"));
  on($("settings-back-btn"),"click",()=>show("menu"));
  on($("hangar-btn"),"click",()=>{preview=fleet.selected;syncFleet();show("hangar-screen");});
  on($("hangar-back"),"click",()=>show("menu"));
- for(const el of document.querySelectorAll("[data-fleet-preview]"))on(el,"click",()=>{preview=el.dataset.fleetPreview;syncFleet();});
+ for(const el of document.querySelectorAll("[data-fleet-preview]"))on(el,"click",()=>{if(FLEET.some(ship=>ship.id===el.dataset.fleetPreview)){preview=el.dataset.fleetPreview;syncFleet();}});
  for(const el of document.querySelectorAll("[data-fleet-equip]"))on(el,"click",()=>{fleet=saveFleet(storage,equipFleet(fleet,el.dataset.fleetEquip));preview=fleet.selected;syncFleet();});
  for(const id of ["frame-cap","graphics-quality","extended-diagnostics","section-culling"])on($(id),"change",()=>{
   Object.assign(performance,{fps:Number($("frame-cap").value),quality:$("graphics-quality").value,diagnostics:$("extended-diagnostics").checked,sections:$("section-culling").checked});savePerformance(storage,performance);

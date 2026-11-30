@@ -1,21 +1,8 @@
-name: SKYSHIFT track logic checks
-# CI Optimization 2.0: automatic full historical QA only for runtime and CI changes.
-# Manual release audits remain available through workflow_dispatch.
+name: SKYSHIFT historical full audit
+# CI 3.0: original 79-job historical suite is available on demand.
+# The routine main track job is in skyshift-main-track.yml.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'skyshift/**'
-      - '!skyshift/tests/**'
-      - '!skyshift/docs/**'
-      - '!skyshift/previews/**'
-      - '!skyshift/*.md'
-      - 'skyshift/tests/unit/neon-interior-v0212.test.mjs'
-      - '.github/workflows/skyshift-tests.yml'
-      - '.github/workflows/skyshift-ci-fast.yml'
   workflow_dispatch:
-# Release checks on main must finish. Supersede old manual runs on a
-# development branch when testing a newer commit there.
 concurrency:
   group: skyshift-full-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

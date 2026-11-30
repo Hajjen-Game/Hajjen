@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-const profiles=[8,4],stations=[110,1840],presets=['baseline','no-bloom','no-smaa','low-dpr'];
+const selectedMemory=process.env.SKYSHIFT_EF07_MEMORY||'all';
+assert.ok(['all','8','4'].includes(selectedMemory),'Unknown EF07 memory profile: '+selectedMemory);
+const profiles=selectedMemory==='all'?[8,4]:[Number(selectedMemory)],stations=[110,1840],presets=['baseline','no-bloom','no-smaa','low-dpr'];
 // Completed isolation runs are retained in the EF07 evidence ledger. Re-run
 // broad diagnostic presets on demand; mandatory CI tests the actual change.
 const broadDiagnostics=process.env.SKYSHIFT_EF07_BROAD_DIAGNOSTICS==='1';
@@ -37,7 +39,7 @@ export async function captureEF07Profile({browser,out}){
  const report={renderer:'Chromium/SwiftShader; emulated navigator.deviceMemory, not physical hardware',
   note:'Controlled held poses isolate rendering; unheld race samples include actual physics. Diagnostic presets are not proposed visual changes. Small samples and software GPU are screening only, no mobile FPS or thermal claim.',
   mode:broadDiagnostics?'broad':'candidate-acceptance',rows:[],comparisons:[]};
- const save=()=>writeFileSync(join(out,'ef07-profile-report.json'),JSON.stringify(report,null,2)+'\n');
+ const save=()=>writeFileSync(join(out,selectedMemory==='all'?'ef07-profile-report.json':'ef07-profile-'+selectedMemory+'gb-report.json'),JSON.stringify(report,null,2)+'\n');
  try{
   for(const memory of profiles){
    // Reverse diagnostic order across profiles; baseline measured before and after

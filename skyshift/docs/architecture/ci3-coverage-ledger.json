@@ -1,0 +1,268 @@
+{
+  "baseline": "ecada9553827686958f46c09f17933ee20361b36",
+  "prHistoricalJobs": [
+    {
+      "job": "current-material-webgl",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-true-metal-materials-v0260p2.mjs",
+        "skyshift/tests/browser/browser-dual-tone-lighting-v0260.mjs",
+        "skyshift/tests/browser/browser-unified-tunnel-lighting-v1.mjs",
+        "skyshift/tests/browser/browser-local-reflections-v0261p1.mjs",
+        "skyshift/tests/browser/browser-premium-metal-v0262.mjs"
+      ]
+    },
+    {
+      "job": "road-reflections-webgl-0263",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-cinematic-road-rebuild-v0263.mjs"
+      ]
+    },
+    {
+      "job": "edge-floor-webgl-02631",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-edge-floor-v02631.mjs"
+      ]
+    },
+    {
+      "job": "edge-source-webgl-02632",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-edge-source-floor-bands-v02632.mjs"
+      ]
+    },
+    {
+      "job": "straight-only-edge-webgl-02633",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-straight-only-edge-v02633.mjs"
+      ]
+    },
+    {
+      "job": "final-cohesion-webgl-0264",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-final-cohesion-v0264.mjs"
+      ]
+    },
+    {
+      "job": "unified-metal-webgl-02641",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-unified-metal-v02641.mjs"
+      ]
+    },
+    {
+      "job": "reflection-finish-webgl-02642",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-reflection-cohesion-v02642.mjs"
+      ]
+    },
+    {
+      "job": "fixture-transport-webgl-02643",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-fixture-transport-v02643.mjs"
+      ]
+    },
+    {
+      "job": "true-rail-wall-webgl-0265",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-rail-wall-v0265.mjs"
+      ]
+    },
+    {
+      "job": "full-tunnel-circuit-webgl-0270",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-full-tunnel-v0270.mjs"
+      ]
+    },
+    {
+      "job": "vault-material-webgl-0271",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-material-v0271.mjs"
+      ]
+    },
+    {
+      "job": "vault-architecture-webgl-0272",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-architecture-v0272.mjs"
+      ]
+    },
+    {
+      "job": "vault-lighting-webgl-0273",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-lighting-v0273.mjs"
+      ]
+    },
+    {
+      "job": "vault-premium-finish-webgl-0274",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-premium-finish-v0274.mjs"
+      ]
+    },
+    {
+      "job": "shared-tunnel-webgl-0280",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-shared-tunnel-v0280.mjs"
+      ]
+    },
+    {
+      "job": "true-shared-renderer-webgl-0281",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-true-shared-tunnel-v0281.mjs"
+      ]
+    },
+    {
+      "job": "focused-grip-webgl-0165",
+      "cohort": "grip",
+      "runners": [
+        "skyshift/tests/browser/browser-grip-trick-v0165.mjs"
+      ]
+    },
+    {
+      "job": "shared-road-ship-webgl-0282",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-shared-road-ship-v0282.mjs"
+      ]
+    },
+    {
+      "job": "vault-boost-clarity-webgl-0283",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-boost-clarity-v0283.mjs"
+      ]
+    },
+    {
+      "job": "pmrem-reflection-real-webgl-0284",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-pmrem-reflection-v0284.mjs"
+      ]
+    },
+    {
+      "job": "vault-spatial-wave-webgl-0285",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-vault-spatial-wave-v0285.mjs"
+      ]
+    },
+    {
+      "job": "reflection-stability-real-webgl-0286",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-reflection-stability-v0286.mjs"
+      ]
+    },
+    {
+      "job": "arch-foot-light-assembly-real-webgl-0287",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-arch-foot-light-assembly-v0287.mjs"
+      ]
+    },
+    {
+      "job": "precision-neon-real-webgl-0288",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-precision-neon-v0288.mjs",
+        "skyshift/tests/unit/precision-neon-response-v0288.test.mjs",
+        "skyshift/tests/browser/browser-precision-neon-v0288.mjs"
+      ]
+    },
+    {
+      "job": "cinematic-metal-real-webgl-0289",
+      "cohort": "metal",
+      "runners": [
+        "skyshift/tests/browser/browser-cinematic-metal-v0289.mjs",
+        "skyshift/tests/unit/cinematic-metal-neon-v0289.test.mjs",
+        "skyshift/tests/browser/browser-cinematic-metal-v0289.mjs"
+      ]
+    },
+    {
+      "job": "straight-edge-parity-real-webgl-02891",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-straight-edge-parity-v02891.mjs",
+        "skyshift/tests/unit/shared-straight-edge-parity-v02891.test.mjs",
+        "skyshift/tests/browser/browser-straight-edge-parity-v02891.mjs"
+      ]
+    },
+    {
+      "job": "ceiling-fixture-wave-real-webgl-02892",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-ceiling-fixture-v02892.mjs",
+        "skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs",
+        "skyshift/tests/browser/browser-ceiling-fixture-v02892.mjs"
+      ]
+    },
+    {
+      "job": "premium-arch-optics-real-webgl-02893",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-premium-arch-optics-v02893.mjs",
+        "skyshift/tests/unit/premium-arch-optics-v02893.test.mjs",
+        "skyshift/tests/browser/browser-premium-arch-optics-v02893.mjs"
+      ]
+    },
+    {
+      "job": "unified-tunnel-light-real-webgl-02894",
+      "cohort": "tunnel",
+      "runners": [
+        "skyshift/tests/browser/browser-unified-tunnel-light-v02894.mjs",
+        "skyshift/tests/unit/unified-tunnel-light-sources-v02894.test.mjs",
+        "skyshift/tests/browser/browser-unified-tunnel-light-v02894.mjs"
+      ]
+    },
+    {
+      "job": "road-spill-cove-wave-real-webgl-02895",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-road-spill-wave-cove-v02895.mjs",
+        "skyshift/tests/unit/road-spill-wave-coves-v02895.test.mjs",
+        "skyshift/tests/browser/browser-road-spill-wave-cove-v02895.mjs"
+      ]
+    },
+    {
+      "job": "curve-surface-continuity-real-webgl-02896",
+      "cohort": "edges",
+      "runners": [
+        "skyshift/tests/browser/browser-curve-surface-continuity-v02896.mjs",
+        "skyshift/tests/unit/curve-surface-continuity-v02896.test.mjs",
+        "skyshift/tests/browser/browser-curve-surface-continuity-v02896.mjs"
+      ]
+    },
+    {
+      "job": "startup-memory-budget-real-webgl-02897",
+      "cohort": "startup",
+      "runners": [
+        "skyshift/tests/browser/browser-startup-stability-v02897.mjs",
+        "skyshift/tests/unit/startup-resource-budget-v02897.test.mjs",
+        "skyshift/tests/browser/browser-startup-stability-v02897.mjs"
+      ]
+    }
+  ],
+  "mainHistoricalJobCount": 79,
+  "mainAutomaticJob": "track-tests",
+  "ordinaryPrJobCount": 12,
+  "cohorts": [
+    "metal",
+    "tunnel",
+    "edges",
+    "startup",
+    "grip"
+  ]
+}

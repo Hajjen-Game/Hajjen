@@ -11,11 +11,64 @@ mkdirSync(out,{recursive:true});
 const chrome=[process.env.CHROME_PATH,'/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium'].filter(Boolean).find(existsSync);
 assert.ok(chrome,'actual Chrome required');
 const live=process.argv[2];
+const browserProfile=process.env.SKYSHIFT_CURRENT_BROWSER_PROFILE||'all';
+assert.ok(['all','vault-desktop','vault-mobile','rift'].includes(browserProfile),'Unknown current browser profile: '+browserProfile);
+const vaultMemories=browserProfile==='all'?(live?[8]:[8,4]):browserProfile==='vault-desktop'?[8]:browserProfile==='vault-mobile'?[4]:[];
 const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.7.1';
 const surfaceShield=['0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),refinedShield=['0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),dualShield=['0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),sharpShield=['0.30.6.1','0.30.7','0.30.7.1'].includes(release),polishedStart=['0.30.7','0.30.7.1'].includes(release);
 const shieldExperiment=['0.30.4','0.30.4.1'].includes(release),fixedShield=release==='0.30.4.1';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
+
+// Current-release regression coverage for the shared native material chain.
+// No extra browser boot, shader pass or comparison toggle required.
+function addCurrentTunnelFlags(url){
+ for(const flag of ['straightParitySmoke','ceilingFixtureSmoke','roadSpillWaveSmoke','curveContinuitySmoke','pmremSmoke'])
+  url.searchParams.set(flag,'1');
+}
+async function verifyCurrentTunnel(page,course,memory){
+ const a=await page.evaluate(()=>({
+  startup:window.__skyshiftStartupAudit(),
+  straight:window.__skyshiftStraightParityProbe?.(),
+  ceiling:window.__skyshiftCeilingFixtureAudit?.(),
+  spill:window.__skyshiftRoadSpillWaveAudit?.(),
+  curve:window.__skyshiftCurveContinuityAudit?.(),
+  pmrem:window.__skyshiftPmremAudit?.()
+ }));
+ const scene=a.startup.scene;
+ assert.equal(a.startup.version,release);
+ assert.equal(scene.sharedTunnelModules,10);assert.equal(scene.pmremActive,true);
+ assert.equal(scene.riskGateCount,0);assert.equal(scene.mainBoostOnly,true);
+ assert.equal(scene.legacyCinematicRoadWash,false);
+ assert.equal(scene.curveDeckCleanup,true);
+ assert.equal(scene.deckGeometry?.authoritative,true);
+ assert.ok(scene.deckGeometry.maxWidthError<.0001,JSON.stringify(scene.deckGeometry));
+ assert.ok(scene.deckGeometry.maxPositionError<.002,JSON.stringify(scene.deckGeometry));
+ const s=a.straight;
+ assert.ok(s?.requested&&s.source?.active&&s.road?.active,JSON.stringify(s));
+ assert.ok(s.pmrem&&s.metal?.active&&s.precision?.active&&s.stable?.active&&s.archFoot?.active&&s.wave?.active);
+ assert.ok(s.originalShip&&s.originalGrip&&s.originalRoad?.active);
+ assert.equal(s.source.sourceModules,10);assert.ok(s.source.litSegments>0);
+ assert.ok(s.road.activeVertices>0&&s.road.maskedVertices>0);
+ assert.equal(s.road.curveCyanReflectionsDisabled,true);assert.equal(s.road.amberUnchanged,true);
+ const c=a.ceiling;
+ assert.ok(c?.requested&&c.source?.active&&c.edge?.active&&c.sharedWave?.active,JSON.stringify(c));
+ assert.equal(c.source.sourceModules,10);assert.ok(c.source.cyanStrips>0&&c.source.warmStrips>0);
+ assert.ok(c.source.source?.sameMeshAndDrawCall&&c.source.zoneFrontShared);
+ const w=a.spill;
+ assert.ok(w?.requested&&w.spill?.active&&w.cove?.active&&w.edge?.active&&w.ceiling?.active,JSON.stringify(w));
+ assert.equal(w.cove.modules,10);assert.equal(w.spill.straightOnly,true);assert.equal(w.spill.extraRoadAttributes,0);
+ const d=a.curve;
+ assert.ok(d?.requested&&d.road?.active&&d.originalEdge?.active&&d.originalSpill?.active&&d.originalCeiling?.active,JSON.stringify(d));
+ assert.equal(d.road.allTurnMasksZero,true);assert.equal(d.road.extraRoadAttributes,0);
+ assert.ok(d.road.sourceVertices>12000&&d.road.changedOpticalMaskVertices>10);
+ assert.ok(a.pmrem?.requested&&a.pmrem.originalTunnelActive&&a.pmrem.roadSourceActive&&a.pmrem.shipSourceActive);
+ assert.equal(a.pmrem.addedRenderPasses,0);
+ writeFileSync(join(out,'current-tunnel-'+course+'-'+memory+'GB.json'),JSON.stringify(a,null,2)+'\n');
+ console.log('SKYSHIFT_CI3_CURRENT_TUNNEL '+JSON.stringify({course,memory,version:a.startup.version,scene,edge:s.source,curve:d.road}));
+ return a;
+}
+
 function verifyAdaptiveGrip(proof,label){
  assert.equal(proof.rows.length,2);
  for(const row of proof.rows){
@@ -119,7 +172,7 @@ try{
  if(server)await sleep(600);
  browser=await chromium.launch({headless:true,executablePath:chrome,args:['--no-sandbox','--disable-dev-shm-usage','--enable-webgl','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const reports=[];
- for(const memory of live?[8]:[8,4]){
+ for(const memory of vaultMemories){
   const context=await browser.newContext(memory===4?{viewport:{width:780,height:360},hasTouch:true,isMobile:true,deviceScaleFactor:2}:{viewport:{width:1280,height:720}});
   try{
    await context.addInitScript(m=>{
@@ -133,6 +186,7 @@ try{
    const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
    url.search=memory===8?'track=vault&v='+release+'&vaultJump=1':'track=vault&v='+release;
    url.searchParams.set('vaultJumpSmoke','1');url.searchParams.set('release','0290-public-proof-'+Date.now());
+   addCurrentTunnelFlags(url);
    await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),'menu');
@@ -190,6 +244,7 @@ try{
    await page.locator('#pause-menu-btn').click();
    if(await page.evaluate(()=>!!document.fullscreenElement))await page.evaluate(()=>document.exitFullscreen());
    const probe=await page.evaluate(()=>window.__skyshiftVaultJumpProbe());
+   await verifyCurrentTunnel(page,'vault',memory);
    assert.equal(probe.active,true,JSON.stringify(probe));assert.equal(probe.version,release);assert.equal(new URLSearchParams(probe.query).get('v'),release);
    assert.equal(probe.polish,true);assert.equal(probe.rampRise,7.5);
    assert.equal(probe.speedProfile.id,'hyper-0297');assert.equal(probe.speedProfile.startSpeed,60);assert.equal(probe.speedProfile.endSpeed,105);
@@ -376,18 +431,21 @@ try{
   }finally{await context.close();}
  }
  // Separate course: same published entry, same real WebGL renderer and real jump solver.
+ if(browserProfile==='all'||browserProfile==='rift'){
  const riftContext=await browser.newContext({viewport:{width:1280,height:720}});
  try{
   const page=await riftContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|shader error|INVALID_OPERATION|context lost|startup failed/i.test(m.text()))errors.push(m.text());});
   const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
   url.search='track=rift&v='+release+'&vaultJumpSmoke=1';
+  addCurrentTunnelFlags(url);
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
   assert.equal(await page.locator('#track-picker').inputValue(),'rift');
   await page.locator('#start-btn').click();
   await page.waitForFunction(()=>window.__skyshiftPerfProbe?.().state==='playing',null,{timeout:260000});
   const proof=await page.evaluate(()=>window.__skyshiftRiftProof());
+  await verifyCurrentTunnel(page,'rift',8);
   if(polishedStart)assert.equal(await page.locator('#hud .hud-right').evaluate(e=>getComputedStyle(e).visibility),'hidden');
   if(shieldExperiment)proof.shieldArcProof=await verifyShieldArcs(page,'rift-desktop');
   if(surfaceShield)proof.shieldSurfaceProof=await verifyShieldSurface(page,'rift-desktop');
@@ -421,6 +479,7 @@ try{
   assert.deepEqual(errors,[]);
   writeFileSync(join(out,'rift-proof.json'),JSON.stringify(proof,null,2));
  }finally{await riftContext.close();}
- writeFileSync(join(out,'vault-jump-report.json'),JSON.stringify(reports,null,2));
+ }
+ if(vaultMemories.length)writeFileSync(join(out,browserProfile==='all'?'vault-jump-report.json':'vault-jump-'+browserProfile+'-report.json'),JSON.stringify(reports,null,2));
  console.log('SKYSHIFT_VAULT_JUMP_PUBLIC_PROOF '+JSON.stringify(reports));
 }finally{await browser?.close();server?.kill('SIGTERM');}

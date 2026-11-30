@@ -7,6 +7,9 @@ on:
       - '.github/workflows/skyshift-architecture-guard.yml'
       - '.github/workflows/skyshift-ci-fast.yml'
       - '.github/workflows/skyshift-tests.yml'
+      - '.github/workflows/skyshift-historical-visual.yml'
+      - '.github/workflows/skyshift-main-track.yml'
+      - '.github/workflows/skyshift-ef03-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -49,7 +52,7 @@ jobs:
       - name: Run exact neon interior post-merge unit regression before merge
         run: node --test skyshift/tests/unit/neon-interior-v0212.test.mjs
       - name: Validate CI 2.0 change classifier and fail-safe cases
-        run: node --test skyshift/tests/architecture/ci-change-scope-v2.test.mjs
+        run: node --test skyshift/tests/architecture/ci-change-scope-v2.test.mjs skyshift/tests/architecture/ci-change-scope-v3.test.mjs
       - name: Stage M audit 16 immutable world modules, glTF URL parity and historical references
         run: node --test skyshift/tests/architecture/station-world-migration-stageM.test.mjs
       - name: Inventory next large root subsystem relocation cohort (read-only)

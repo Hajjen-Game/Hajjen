@@ -149,6 +149,7 @@ import {omitLegacyRoadResponseEF05,startupSamplerEnabled02897} from "./tunnel/tr
 import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
 import {emissiveTunnelMode} from "./tunnel/emissive-tunnel-experiment-v0309.mjs";
+import {satinComfortEnabled0310,installSatinComfort0310} from "./rendering/cinematic-satin-comfort-v0310.mjs";
 import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
@@ -753,7 +754,7 @@ const runtimeLifetime=createRuntimeLifetime({
   sceneReady=false;
   const cleanup=[()=>clearTimeout(uiState.bannerTimeout),()=>clearTimeout(uiState.toastTimeout),
    ()=>fullscreenController?.destroy(),()=>clearInput(),
-   ()=>{if(!contextLost)gpuClock?.reset();},()=>pmremPipeline?.dispose?.(),
+   ()=>{if(!contextLost)gpuClock?.reset();},()=>satinComfort0310?.dispose?.(),()=>pmremPipeline?.dispose?.(),
    ()=>releaseShip(),()=>ghostVisual?.dispose?.(),()=>sharedTunnelRuntime?.dispose?.(),
    ()=>releaseRemainingScene(),()=>{if(velocityExperience)velocityCinematography?.dispose?.();},()=>neonPipeline?.dispose?.(),()=>renderer?.dispose?.(),()=>perfPanel?.remove(),()=>shieldArcs?.dispose()];
   for(const release of cleanup)try{release();}catch(error){teardownReport.errors.push(String(error?.message??error));console.warn("SKYSHIFT cleanup",error);}
@@ -764,6 +765,7 @@ let claritySettings=null,fidelityProfile=null,fidelityDirector=null;
 let neonKit,neonPipeline,velocityCinematography=null,unifiedCinematicGrade=null,finalCohesion=null,unifiedMetalLight=null,premiumReflectionFinish=null,fixtureTransport=null,trueRailWall=null,engineLights=[],engineCore,enginePlumes=[],identitySurface,premiumSurface,spaceBackdrop,shadowTunnel,tunnelBlackout,worldLights,bladeTips;
 let cinematicLighting=null,signatureEnvironment=null,cinematicWorld=null,orbitalHero=null;
 let fullTunnelCircuit=null,vaultMaterialParity=null,vaultArchitecture=null,vaultFullLighting=null,sharedTunnelRuntime=null;
+let satinComfort0310=null;
 let sharedRoadLight=null,sharedShipLight=null,pmremPipeline=null,cinematicRoadFinish=null,
  sharedStraightEdgeRoad=null,archRoadReflections=null,archLegacyOverlay=null,
  unifiedCeilingRoad=null,unifiedLegacyRoad=null,roadSpill02895=null,curveContinuity02896=null;
@@ -1717,6 +1719,13 @@ async function initScene(){
    road:cinematicComponentEnabled0289("cinematicRoad",location.search)?1:0
   }:null
  });
+ satinComfort0310=installSatinComfort0310({enabled:satinComfortEnabled0310(location.search),tunnel:trueSharedVault,road:premiumSurface.material,pmrem:pmremPipeline,pipeline:neonPipeline});
+ if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.()});
+ if(satinComfort0310.active){
+  const badge=document.createElement("div");badge.id="satin-comfort-badge";badge.textContent="0.30.10 · SATIN";
+  Object.assign(badge.style,{position:"fixed",left:"12px",top:"12px",zIndex:"100",color:"#91f5ff",background:"#07131d",padding:"4px 8px",font:"bold 10px sans-serif",pointerEvents:"none"});
+  document.getElementById(badge.id)?.remove();document.body.appendChild(badge);
+ }
  if(perfSettings.enabled){
   if(perfSettings.preset==="no-bloom")neonPipeline.bloom.enabled=false;
   if(perfSettings.preset==="no-smaa")neonPipeline.smaa.enabled=false;

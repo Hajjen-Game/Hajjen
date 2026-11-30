@@ -1,0 +1,33 @@
+name: SKYSHIFT 0.30.10 emissive tunnel real WebGL preview
+on:
+  pull_request:
+    paths:
+      - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
+      - 'skyshift/tests/browser/browser-satin-comfort-v0310.mjs'
+      - '.github/workflows/skyshift-satin-comfort-v0310.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs
+      - name: Fetch immutable station and entry comparison archives
+        run: |
+          git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
+          git fetch --no-tags --depth=1 origin 89b1ca990b72a3321303585fa48b924b3e04ed5e
+      - run: npm ci --no-audit --no-fund && npm run build && npm run verify
+        working-directory: skyshift/build
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
+      - run: node skyshift/tests/browser/browser-satin-comfort-v0310.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skyshift-0310-real-game-comparison
+          path: skyshift-0310-proof/
+          if-no-files-found: warn

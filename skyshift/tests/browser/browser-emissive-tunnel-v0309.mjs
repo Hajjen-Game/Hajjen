@@ -13,10 +13,22 @@ try{
   const page=await browser.newPage({viewport:{width:1536,height:870}});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
   await page.addInitScript(memory=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>memory}),memory);
-  await page.goto("http://127.0.0.1:8879/skyshift/?track="+track+"&v=0.30.8&vaultJump=1&emissiveTunnelSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1"+(mode==="classic"?"":"&emissiveTunnel="+mode),{waitUntil:"domcontentloaded",timeout:90000});
-  await page.waitForFunction(()=>window.__skyshiftBoot?.phase==="ready",null,{timeout:120000});
-  await page.locator("#start-btn").click();
-  await page.waitForFunction(()=>window.__skyshiftEmissiveTunnelProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:120000});
+  await page.goto("http://127.0.0.1:8879/skyshift/?track=vault"+(track==="rift"?"&course=rift":"")+"&v=0.30.8&vaultJump=1&emissiveTunnelSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1"+(mode==="classic"?"":"&emissiveTunnel="+mode),{waitUntil:"domcontentloaded",timeout:90000});
+  console.log("0309 start",track,memory,mode);
+  try{
+   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:30000});
+   if(await page.evaluate(()=>window.__skyshiftBoot?.phase==="failed"))throw Error("menu boot failed");
+   await page.locator("#start-btn").click();
+   await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:220000});
+   const boot=await page.evaluate(()=>window.__skyshiftBoot);
+   if(boot.phase!=="ready")throw Error("race boot failed "+JSON.stringify(boot));
+   await page.waitForFunction(()=>window.__skyshiftEmissiveTunnelProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:40000});
+  }catch(e){
+   const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,probe:window.__skyshiftEmissiveTunnelProbe?.(),perf:window.__skyshiftPerfProbe?.()?.state,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);
+   writeFileSync("skyshift-0309-proof/failure.json",JSON.stringify({track,memory,mode,state,errors,message:String(e)},null,2));
+   await page.screenshot({path:"skyshift-0309-proof/failure.png",timeout:10000}).catch(()=>{});
+   throw Error(JSON.stringify({track,memory,mode,state,errors,message:String(e)}));
+  }
   await page.evaluate(()=>window.__skyshiftTrackRepairTeleport?.(165));
   await page.waitForTimeout(800);
   const proof=await page.evaluate(()=>window.__skyshiftEmissiveTunnelProbe());

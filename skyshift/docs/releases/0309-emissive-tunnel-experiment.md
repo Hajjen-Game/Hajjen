@@ -11,3 +11,5 @@ Intended Pages URLs **only after successful publication**:
 - Ordinary 0.30.8 links without the flag keep classic. The experiment name is 0.30.9, but the release parameter deliberately remains 0.30.8 to avoid changing production routing.
 
 CI: unit guard for opt-in gating, shader anchors and lifecycle; genuine Chromium/WebGL captures on Vault High and Rift 4GB, three variants. Other mandatory CI gates remain. Preview publication pending; screenshots must come from actual game, not generated concepts.
+
+CI correction: preserve the exact production specialization anchor and propagate emissiveMode through both source and specialized installers. WebGL preview now starts from the deferred menu before waiting for race readiness, uses the canonical Rift course query and records boot failures. The optional native low-memory halo is not required where the existing renderer omits it. No change to classic defaults.

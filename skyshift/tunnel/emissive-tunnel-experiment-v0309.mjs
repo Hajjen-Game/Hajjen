@@ -45,6 +45,8 @@ export function installEmissiveTunnel0309(section,{mode="classic",lowMemory=fals
  const group=section.getObjectByName(MODEL);
  const entries=Object.entries(names).map(([role,name])=>({role,material:(role==="foot"?section:group)?.children.find(x=>x.name===name)?.material}));
  entries.push(...["panel",...(!lowMemory?["rib"]:[])].map(role=>({role:"metal",material:group?.children.find(x=>x.name==="SKYSHIFT 0.26.0 P2 / true physical "+role)?.material})));
+ // The native 4GB renderer may omit the separate halo batch.
+ if(lowMemory){const i=entries.findIndex(x=>x.role==="halo"&&!x.material);if(i>=0)entries.splice(i,1);}
  if(entries.some(x=>!x.material||typeof x.material.onBeforeCompile!=="function"))throw Error("0.30.9 original emitter/metal missing");
  const restore=[];
  let compiled=0;

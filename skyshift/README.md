@@ -42,3 +42,7 @@ Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resu
 [Release history](docs/releases/README.md) · [Engineering Foundation (completed)](docs/architecture/SKYSHIFT-ENGINEERING-FOUNDATION-1.0.md) · [Root consolidation (completed)](docs/architecture/SKYSHIFT-ROOT-CONSOLIDATION-STATUS.md) · [GitHub Actions](https://github.com/Hajjen-Game/Hajjen/actions)
 
 The previous long README is preserved byte-for-byte in [Git history](https://github.com/Hajjen-Game/Hajjen/blob/d04407804df55df7055fff51c0aa58b97dbc93b7/skyshift/README.md); historical releases remain in the release archive. No old game source or regression tests removed by this documentation change.
+
+## CI delivery
+
+[CI Optimization 3.0](docs/architecture/CI-OPTIMIZATION-3.md) defines current PR gates, independent real-browser profiles, on-demand historical comparison cohorts and main publication checks. Keep exact-head checks green; use historical comparisons when their unique source or contract changes. No game version change for CI-only work.

@@ -47,7 +47,7 @@ try{
    if(!z?.active||!z.modules.length||old?.active||z.modules.length!==old?.modules.length)throw Error("zone profile isolation failed");
    for(let i=0;i<z.modules.length;i++){
     const a=z.modules[i],b=old.modules[i];
-    if(!(a.plates<b.plates&&a.triangles<b.triangles&&a.fixture.zoneGeometry&&a.fixture.coreMeters>400&&a.fixture.sameMeshAndDrawCall))throw Error("real source / panel geometry not simplified "+JSON.stringify({a,b}));
+    if(!(a.plates<b.plates&&a.triangles<b.triangles&&a.panelVertices<b.panelVertices&&a.craftsmanship==="zone-broad-satin"&&a.fixture.zoneGeometry&&a.fixture.coreMeters>400&&a.fixture.sameMeshAndDrawCall))throw Error("real source / panel geometry not simplified "+JSON.stringify({a,b}));
    }
   }else if(proof.zoneGeometry?.active)throw Error("historical link unexpectedly changed");
   const bytes=await page.screenshot({path:"skyshift-0311-proof/"+track+"-"+memory+"gb-"+mode+".png"});

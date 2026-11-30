@@ -111,7 +111,15 @@ export function installPremiumSurfaceCraftsmanship(THREE,world,options={}){
  try{
   // 4GB retains the EXISTING 0.23.3 silhouette. Only high fidelity gets
   // extra profile facets, with unchanged draw batching and curved track.
-  if(!lowMemory){
+  if(options.zoneGeometry){
+   // The preceding unified-depth step already built the exact Zone panel
+   // geometry. Its three-face profile intentionally ignores machined facets.
+   // Do not demand or allocate an identical larger craftsmanship mesh.
+   const n=oldGeometry.getAttribute("position")?.count??0;
+   const required=["neonLocalSection","glowWeight","trackS",...(!lowMemory?["physicalRight023","physicalUp023"]:[])];
+   if(n<3||n%3!==0||required.some(name=>oldGeometry.getAttribute(name)?.count!==n))
+    throw Error("Zone unified panel geometry/lighting attributes invalid");
+  }else if(!lowMemory){
    prepared=buildTrueDepthGeometry(THREE,options.positionAt,{
     ...options,lowMemory:false,unifiedDepth:true,surfaceCraftsmanship:true
    });
@@ -136,7 +144,7 @@ export function installPremiumSurfaceCraftsmanship(THREE,world,options={}){
  const state={
   surfaceCraft0241Enabled:true,surfaceCraft0241Status:"active",
   surfaceCraft0241Version:"0.24.1",
-  surfaceCraft0241GeometryDetail:lowMemory?"0.23.3-mobile":"machined-facets",
+  surfaceCraft0241GeometryDetail:options.zoneGeometry?"zone-broad-satin":lowMemory?"0.23.3-mobile":"machined-facets",
   surfaceCraft0241PreviousVertices:oldGeometry.getAttribute("position").count,
   surfaceCraft0241Vertices:prepared?.vertices??
    oldGeometry.getAttribute("position").count,

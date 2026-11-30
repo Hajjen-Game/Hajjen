@@ -346,6 +346,9 @@ export function installConfiguredSharedTunnel(THREE,world,{
      ": "+JSON.stringify({status:result.status,
       premium:result.premiumMetal0262Status,
       reflections:result.localReflections0261Status,
+      physical:result.trueMetal0260P2Status,dualTone:result.dualTone0260Status,
+      microMetal:result.microMetal0251Status,darkMetal:result.darkMetal0250Status,
+      craftsmanship:result.surfaceCraft0241Status,unified:result.unifiedTunnel0233Status,
       structural:result.structuralStatus}));
    const metal=installUnifiedMetalLighting02641(THREE,section,source,{
     enabled:true,lowMemory
@@ -458,7 +461,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
  return Object.freeze({
   active:true,modules,policy:style,root,
   colorWaveStats:()=>installed.flatMap(x=>(x.colorWave??[]).map(y=>y.stats())),
-  zoneGeometryStats:()=>({active:zoneGeometry,modules:installed.map(item=>({plates:item.source.stats().structuralPlates,triangles:item.source.stats().structureTriangles,fixture:item.ceiling?.stats?.()}))}),
+  zoneGeometryStats:()=>({active:zoneGeometry,modules:installed.map(item=>({plates:item.source.stats().structuralPlates,triangles:item.source.stats().structureTriangles,panelVertices:item.source.stats().surfaceCraft0241Vertices,craftsmanship:item.source.stats().surfaceCraft0241GeometryDetail,fixture:item.ceiling?.stats?.()}))}),
   emissiveExperimentStats:()=>({mode:emissiveMode,modules:installed.map(x=>x.emissive?.stats?.())}),
   updateWave(wave){for(const item of installed){
    item.source.updateWave?.(wave);

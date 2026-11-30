@@ -135,7 +135,8 @@
         "skyshift/game-v0103.mjs"
       ],
       "reason": "0.30.8 owner retirement: current one-hull fleet and saved-selection migration test replaces historical two-hull contract.",
-      "previousCommit": "84262691e2192eaa63b3d559407281f30d71e186"
+      "previousCommit": "89b1ca990b72a3321303585fa48b924b3e04ed5e",
+      "previousBlob": "9c69514554b7bdcac3693a92caaad4c597891279"
     }
   ]
 }

@@ -4,3 +4,5 @@ Owner requested actual new light surfaces using the 0.30.5 shader principle, aft
 - Replace arch core radiance using the same two nested masks, retain longitudinal wall guides; hide old arch halo in rebuild. Preserve foot fixtures and straight-only lower sources. Reduce nonlocal metal fill; existing physical GGX, native road source registry and one-time PMREM capture retained. No claim of dynamic GI or retuned reflection energy; visually assess actual response before changing those systems.
 - No added mesh batches, lights, passes, physics, HUD changes outside opt-in identity badge, or production version bump.
 - CI captures classic/rebuild at identical QA station, Vault 8GB/4GB and Rift 4GB. Requires actual source compilation, PMREM, visible badge, measurable upper-image pixel difference and zone wave captures. Await exact-head CI and owner acceptance before any promotion.
+
+The visual proof serves the verified Vite production artifact rather than the unbundled source and enables the existing vaultJumpSmoke palette probe; it asserts a real new-source palette change before preserving violet evidence. Existing Classic and historical release checks stay intact.

@@ -5,7 +5,7 @@ import {chromium} from "playwright-core";
 import {PNG} from "pngjs";
 const executable=[process.env.CHROME_PATH,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/usr/bin/chromium"].filter(Boolean).find(existsSync);
 if(!executable)throw Error("Chrome required");
-const server=spawn("python3",["-m","http.server","8879","--bind","127.0.0.1"],{stdio:"ignore"});
+const server=spawn("python3",["-m","http.server","8879","--bind","127.0.0.1","--directory","skyshift/build/dist"],{stdio:"ignore"});
 let browser;const report=[];const reference=new Map();mkdirSync("skyshift-03091-proof",{recursive:true});
 try{
  await sleep(600);
@@ -14,7 +14,7 @@ try{
   const page=await browser.newPage({viewport:{width:1536,height:870}});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
   await page.addInitScript(memory=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>memory}),memory);
-  await page.goto("http://127.0.0.1:8879/skyshift/?track=vault"+(track==="rift"?"&course=rift":"")+"&v=0.30.8&vaultJump=1&emissiveTunnelSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1"+(mode==="classic"?"":"&emissiveTunnel="+mode),{waitUntil:"domcontentloaded",timeout:90000});
+  await page.goto("http://127.0.0.1:8879/?track=vault"+(track==="rift"?"&course=rift":"")+"&v=0.30.8&vaultJump=1&emissiveTunnelSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1&vaultJumpSmoke=1"+(mode==="classic"?"":"&emissiveTunnel="+mode),{waitUntil:"domcontentloaded",timeout:90000});
   console.log("0309 start",track,memory,mode);
   try{
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:30000});
@@ -60,6 +60,8 @@ try{
    // Freeze same camera; verify actual source palette updates from existing QA.
    const wave=await page.evaluate(()=>window.__skyshiftColorWaveProof?.());
    if(!wave?.zones?.length)throw Error("wave proof unavailable");
+   const first=wave.zones[0].emissive?.modules?.[0],violet=wave.zones[1].emissive?.modules?.[0];
+   if(!first||!violet||JSON.stringify(first.palette)===JSON.stringify(violet.palette))throw Error("new source palette did not change");
    writeFileSync("skyshift-03091-proof/"+key+"-rebuild-violet.png",Buffer.from(wave.zones[1].png.split(",")[1],"base64"));
   }
   if(errors.length)throw Error(errors.join("\n"));

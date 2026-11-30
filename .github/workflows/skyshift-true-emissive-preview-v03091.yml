@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test skyshift/tests/unit/emissive-tunnel-v0309.test.mjs skyshift/tests/unit/true-emissive-v03091.test.mjs
+      - run: npm ci --no-audit --no-fund && npm run build && npm run verify
+        working-directory: skyshift/build
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
       - run: node skyshift/tests/browser/browser-true-emissive-v03091.mjs
       - uses: actions/upload-artifact@v4

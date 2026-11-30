@@ -10,6 +10,10 @@ on:
       - 'skyshift/**'
       - '.github/workflows/skyshift-ci-fast.yml'
       - '.github/workflows/skyshift-tests.yml'
+      - '.github/workflows/skyshift-ef03-build.yml'
+      - '.github/workflows/skyshift-historical-visual.yml'
+      - '.github/workflows/skyshift-main-track.yml'
+      - '.github/workflows/skyshift-architecture-guard.yml'
 
 concurrency:
   group: skyshift-pr-${{ github.event.pull_request.number }}

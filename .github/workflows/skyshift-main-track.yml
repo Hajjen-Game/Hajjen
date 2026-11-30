@@ -13,6 +13,8 @@ on:
       - '.github/workflows/skyshift-ci-fast.yml'
       - '.github/workflows/skyshift-ef03-build.yml'
       - '.github/workflows/skyshift-tests.yml'
+      - '.github/workflows/skyshift-historical-visual.yml'
+      - '.github/workflows/skyshift-architecture-guard.yml'
   workflow_dispatch:
 concurrency:
   group: skyshift-main-track-${{ github.ref }}

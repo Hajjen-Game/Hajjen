@@ -17,6 +17,15 @@ on:
       - 'skyshift/tracks/aurora/**'
       - 'skyshift/tests/browser/**'
       - 'skyshift/qa/**'
+      - 'skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs'
+      - 'skyshift/tests/unit/cinematic-metal-neon-v0289.test.mjs'
+      - 'skyshift/tests/unit/curve-surface-continuity-v02896.test.mjs'
+      - 'skyshift/tests/unit/precision-neon-response-v0288.test.mjs'
+      - 'skyshift/tests/unit/premium-arch-optics-v02893.test.mjs'
+      - 'skyshift/tests/unit/road-spill-wave-coves-v02895.test.mjs'
+      - 'skyshift/tests/unit/shared-straight-edge-parity-v02891.test.mjs'
+      - 'skyshift/tests/unit/startup-resource-budget-v02897.test.mjs'
+      - 'skyshift/tests/unit/unified-tunnel-light-sources-v02894.test.mjs'
   workflow_dispatch:
     inputs:
       cohort:

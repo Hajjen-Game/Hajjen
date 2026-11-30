@@ -5,6 +5,11 @@ on:
     paths:
       - 'skyshift/**'
       - '.github/workflows/skyshift-ef03-build.yml'
+      - '.github/workflows/skyshift-ci-fast.yml'
+      - '.github/workflows/skyshift-historical-visual.yml'
+      - '.github/workflows/skyshift-main-track.yml'
+      - '.github/workflows/skyshift-tests.yml'
+      - '.github/workflows/skyshift-architecture-guard.yml'
   workflow_dispatch:
 permissions:
   contents: read

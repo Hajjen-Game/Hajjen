@@ -1,8 +1,10 @@
-name: SKYSHIFT 0.30.10 emissive tunnel real WebGL preview
+name: SKYSHIFT Satin / Soft Satin real WebGL preview
 on:
   pull_request:
     paths:
       - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
+      - 'skyshift/game-v0210.mjs'
+      - 'skyshift/tests/unit/satin-comfort-v0310.test.mjs'
       - 'skyshift/tests/browser/browser-satin-comfort-v0310.mjs'
       - '.github/workflows/skyshift-satin-comfort-v0310.yml'
 permissions:
@@ -28,6 +30,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skyshift-0310-real-game-comparison
-          path: skyshift-0310-proof/
+          name: skyshift-03101-real-game-comparison
+          path: skyshift-03101-proof/
           if-no-files-found: warn

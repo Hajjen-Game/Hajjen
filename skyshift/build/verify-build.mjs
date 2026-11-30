@@ -5,6 +5,7 @@ import {resolve,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readArchivedWorldAsset} from './archived-world-assets.mjs';
+import {retiredShipProductionModules,isRetiredShipAsset} from './retired-ship-sources.mjs';
 import {entryArchive,readArchivedEntrySource} from './archived-entry-sources.mjs';
 import {retiredSceneryModules,retiredTunnelModules,comparisonOnlyWorldAssets} from './production-specialization.mjs';
 import {readOwnerRelocations} from './ef08-owner-paths.mjs';
@@ -44,7 +45,8 @@ for(const f of relocations.moves){
  assert.ok(!report.graph.modules.some(p=>p.split('?')[0]==='source/'+oldName),oldName+' stale built path');
  assert.ok(!report.cssOrder.includes('./'+oldName),oldName+' stale built CSS path');
  const included=name.endsWith('.css')?report.cssOrder.includes('./'+name):report.graph.modules.some(p=>p.split('?')[0]==='source/'+name);
- assert.equal(included,f.productionBefore,name+' production membership changed by relocation');
+ const expectedProduction=retiredShipProductionModules.includes(name)?false:f.productionBefore;
+ assert.equal(included,expectedProduction,name+' production membership changed without approved retirement');
 }
 assert.equal(report.ef05Owners.counts.repositoryDeleted,report.ef05Owners.entries.filter(e=>obsoletePaths.has(e.path)).length);
 for(const f of [...obsoleteCohort.roots,...(obsoleteCohort.sourceFiles||[])]){
@@ -54,6 +56,8 @@ for(const f of [...obsoleteCohort.roots,...(obsoleteCohort.sourceFiles||[])]){
  await assert.rejects(stat(join(here,'..',name)),{code:'ENOENT'});
 }
 assert.deepEqual(report.retiredProductionModules,[...retiredSceneryModules,...retiredTunnelModules]);
+for(const p of retiredShipProductionModules)assert.ok(!report.graph.modules.some(m=>m.split('?')[0]==='source/'+p),p+' retired hull dependency');
+assert.deepEqual([...html.matchAll(/data-fleet-card="([^"]+)"/g)].map(m=>m[1]),['manta'],'single supported Manta hull');
 for(const path of report.retiredProductionModules)assert.ok(!report.graph.modules.includes('source/'+path),path);
 assert.deepEqual(report.comparisonAssets.map(f=>f.path),comparisonOnlyWorldAssets);
 for(const e of report.ef05Owners.entries){
@@ -74,10 +78,8 @@ assert.ok(report.graph.modules.every(x=>!/(?:^|\/)(?:tests|docs|previews)\//.tes
 for(const f of report.files){
  const b=await readFile(join(dist,f.path));assert.equal(b.length,f.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),f.sha256);
 }
-// The checked-in V4 text glTF is mandatory; the Blender GLB is an optional
-// diagnostic with an intentional procedural fallback when absent. Validate
-// the complete source asset tree byte-for-byte, classified as production
-// or explicitly retained comparison-only assets; never silently drop assets.
+// Validate the full retained source asset tree byte-for-byte. The owner has
+// permanently retired the old hull assets; none may re-enter the build.
 const source=resolve(here,'..');
 const assets=[];
 async function walkAssets(dir,rel='assets'){
@@ -85,6 +87,7 @@ async function walkAssets(dir,rel='assets'){
   const path=join(dir,e.name),name=rel+'/'+e.name;
   if(e.isDirectory())await walkAssets(path,name);
   else if(e.isFile()){
+   assert.ok(!isRetiredShipAsset(name),name+' retired ship asset in source tree');
    const a=await readFile(path),comparison=comparisonOnlyWorldAssets.includes(name);
    assert.ok(a.length>0,name+' empty source asset');
    if(comparison){
@@ -108,7 +111,9 @@ async function walkAssets(dir,rel='assets'){
   }
  }
 }
-await walkAssets(join(source,'assets'));
+const sourceAssetRoot=join(source,'assets');
+const sourceAssetEntries=await readdir(sourceAssetRoot).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+if(sourceAssetEntries!==null)await walkAssets(sourceAssetRoot);
 for(const path of comparisonOnlyWorldAssets){
  const a=readArchivedWorldAsset('skyshift/'+path);
  const recorded=report.comparisonAssets.find(f=>f.path===path);
@@ -119,8 +124,8 @@ for(const path of comparisonOnlyWorldAssets){
 }
 const outputAssets=report.files.map(f=>f.path).filter(p=>p.startsWith('assets/')).sort();
 assert.deepEqual(outputAssets,assets.sort(),'complete classified production asset inventory');
-for(const p of ['assets/ships/stingray-evo-hero-v1.gltf','assets/ships/stingray-evo-hero-v4.gltf'])assert.ok(assets.includes(p),p+' required runtime model');
-console.log('SKYSHIFT_EF03_ASSETS '+JSON.stringify({copied:assets.length,optionalBlenderGlb:assets.includes('assets/ships/stingray-evo-hero-v4.glb')}));
+assert.ok(!outputAssets.some(isRetiredShipAsset),'retired hull asset in production artifact');
+console.log('SKYSHIFT_EF03_ASSETS '+JSON.stringify({copied:assets.length,retiredShipAssets:0}));
 const top=await readdir(dist);for(const p of ['tests','docs','legacy','previews','material-grade-v0203.html','game-v0210.mjs','node_modules'])assert.ok(!top.includes(p),p+' must not ship in production artifact');
 // EF08: distinguish real production-module membership from the source/QA graph.
 for(const f of entryArchive.files){

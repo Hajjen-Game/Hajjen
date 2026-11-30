@@ -168,3 +168,5 @@ See the [current project README](../../README.md) for active constraints, suppor
 - [0.30.7 — Race Start & Telemetry Polish](0307-race-start-polish.md) — start handoff, countdown and collision diagnostics; CI pending.
 
 - [0.30.7.1 — Rail Contact & Jump Edge Validation](03071-rail-jump-validation.md) — targeted rail escape and lip tests, bounded diagnostic fields and exact edge tolerance; CI pending.
+
+- [0.30.8 — Manta Fleet Cleanup](0308-manta-fleet-cleanup.md) — owner-directed retirement of Stingray; CI pending.

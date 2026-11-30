@@ -14,7 +14,7 @@ function memory(){
  return {db,getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,String(v)),
   removeItem:k=>db.delete(k)};
 }
-function fixture(store,{duration=151,ship="stingray",grounded=true}={}){
+function fixture(store,{duration=151,ship="manta",grounded=true}={}){
  const st=createTimeTrialState();
  startTimeTrial(st,{mode:"time-trial",storage:store,ship});
  const laps=[65,47,39].map(x=>x*duration/151);
@@ -36,14 +36,14 @@ function fixture(store,{duration=151,ship="stingray",grounded=true}={}){
 }
 test("Time Trial is an actual independent three lap mode",()=>{
  const st=createTimeTrialState(),store=memory();
- startTimeTrial(st,{storage:store,mode:"standard",ship:"stingray"});
+ startTimeTrial(st,{storage:store,mode:"standard",ship:"manta"});
  assert.equal(st.mode,"standard");
  assert.equal(st.previousBest,null);
  assert.equal(captureTimeTrialSample(st,{elapsed:1,s:100}),false);
  assert.equal(finishTimeTrial(st,{won:true,elapsed:151}),null);
- startTimeTrial(st,{storage:store,mode:"time-trial",ship:"stingray"});
+ startTimeTrial(st,{storage:store,mode:"time-trial",ship:"manta"});
  assert.equal(st.mode,"time-trial");
- assert.equal(st.active.ship,"stingray");
+ assert.equal(st.active.ship,"manta");
  assert.equal(TIME_TRIAL_0130.timeTrialSameFlightPhysics,true);
 });
 test("three laps record a locally saved valid real trajectory",()=>{
@@ -56,7 +56,7 @@ test("three laps record a locally saved valid real trajectory",()=>{
  assert.ok(x.stored);
  assert.equal(x.stored.duration,151);
  assert.equal(x.stored.laps.length,3);
- assert.equal(x.stored.ship,"stingray");
+ assert.equal(x.stored.ship,"manta");
  assert.ok(store.db.get(TIME_TRIAL_0130.storageKey).length<
   TIME_TRIAL_0130.maxStorageChars);
  assert.ok(x.stored.samples.at(-1)[1]>=10200-1);

@@ -71,3 +71,17 @@ test('EF08 reader migration changes only the seven filesystem imports',()=>{
   assert.equal(sha(source.replace(r.after,()=>r.before)),r.sha,r.path+' historical assertions altered');
  }
 });
+
+test('owner-retired historical fleet reader has a current fleet migration replacement',()=>{
+ const entry=entryArchive.replacedReaders.find(r=>r.path==='skyshift/tests/unit/fleet-v010.test.mjs');
+ assert.ok(entry);assert.equal(entry.previousCommit,entryArchive.archiveCommit);
+ assert.equal(entry.previousBlob,'9c69514554b7bdcac3693a92caaad4c597891279');
+ assert.deepEqual(entry.formerSources,['skyshift/boot-v0103.js','skyshift/game-v0103.mjs']);
+ const prior=execFileSync('git',['show',entry.previousCommit+':'+entry.path],{cwd:repo,encoding:'utf8'});
+ assert.equal(sha(prior),entry.previousBlob,'exact historical fleet reader');
+ for(const source of entry.formerSources){assert.ok(prior.includes(basename(source)));assert.ok(!entryArchive.files.find(f=>f.path===source).readers.includes(entry.path));}
+ const current=readFileSync(resolve(repo,entry.path),'utf8');
+ assert.match(current,/retired selection migrates once without losing completed races/);
+ assert.match(current,/Manta is the only supported hull/);
+ for(const source of entry.formerSources)assert.ok(!current.includes(basename(source)));
+});

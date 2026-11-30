@@ -3,15 +3,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readHistorical as readFileSync} from "../architecture/legacy-retirement-l1a.mjs";
 import {MANTA_WING_OUTLINE} from "../../ships/manta-blade-v0484.mjs";
-import {STINGRAY_WING} from "../../ships/stingray-evo-v0104.mjs";
 import {WINGTIP_CONTRAILS,wingtipAnchor,wingtipEmitters,contrailEnvelope,
  createWingtipContrails} from "../../ships/wingtip-contrails-v0106.mjs";
 
 const source=name=>readFileSync(new URL("../../"+name,import.meta.url),"utf8");
 const speed=stage=>44*1.11**stage;
 test("one precise origin at the physical OUTERMOST tip of each model",()=>{
- for(const [model,outline] of [["manta",MANTA_WING_OUTLINE],
-  ["stingray",STINGRAY_WING]]){
+ for(const [model,outline] of [["manta",MANTA_WING_OUTLINE]]){
   const origin=wingtipAnchor(model),emitters=wingtipEmitters(model);
   const xmax=Math.max(...outline.map(p=>p[0]));
   const tips=outline.filter(p=>Math.abs(p[0]-xmax)<1e-7);
@@ -26,7 +24,6 @@ test("one precise origin at the physical OUTERMOST tip of each model",()=>{
   assert.ok(origin.x>2.85,"outside inboard engine sockets");
  }
  assert.equal(wingtipAnchor("manta").x,2.90);
- assert.equal(wingtipAnchor("stingray").x,3.20);
 });
 test("zone 1 has NO contrails; high speed has only 1, then 2, then 3 per tip",()=>{
  const e=Array.from({length:9},(_,n)=>contrailEnvelope(speed(n)));
@@ -81,7 +78,7 @@ function mockThree(){
 }
 test("all actual geometry channels START at both tips, never inboard",()=>{
  const THREE=mockThree(),ship={add(){}};
- for(const model of ["manta","stingray"]){
+ for(const model of ["manta"]){
   const vfx=createWingtipContrails(THREE,ship,{variant:model});
   const buffers=vfx.mesh.geometry.attributes;
   assert.equal(vfx.mesh.visible,false);
@@ -112,8 +109,9 @@ test("all actual geometry channels START at both tips, never inboard",()=>{
   vfx.dispose();
  }
 });
-test("active game references only v0.10.6 wingtip emitter, not old vapor curtain",()=>{
+test("archived v0.10.6 uses the original emitter; current game uses its living-wake successor",()=>{
  const game=source("./legacy/game/game-v0106.mjs");
+ const liveGame=source("./game-v0210.mjs");
  const page=source("./index.html");
  const boot=source("./legacy/boot/boot-v0106.js");
  assert.match(game,/createWingtipContrails\(THREE,ship,\{variant:id/);
@@ -123,7 +121,12 @@ test("active game references only v0.10.6 wingtip emitter, not old vapor curtain
  assert.match(game,/wingtipContrails:\{\.\.\.WINGTIP_CONTRAILS/);
  assert.match(game,/__skyshiftWingtipInfo/);
  assert.doesNotMatch(game,/wing-vapor-v0105|createWingVaporFX/);
- assert.match(page,/data-game-module="game-v0106\.mjs"/);
+ assert.match(page,/data-game-module="game-v0210\.mjs"/);
+ assert.match(liveGame,/createLivingWakeFX\(THREE,scene,ship,\{variant:id,/);
+ assert.match(liveGame,/livingWake\?\.dispose\(\)/);
+ assert.match(liveGame,/livingWake\?\.reset\(\)/);
+ assert.match(liveGame,/livingWake\?\.frame\(presentationDt/);
+ assert.doesNotMatch(liveGame,/wing-vapor-v0105|createWingVaporFX/);
  assert.match(boot,/game-v0106\.mjs\?v=0\.10\.6/);
- assert.match(game,/from "\.\/trial-v0901\.mjs"/);
+ assert.match(game,/from "\.\.\/\.\.\/trial-v0901\.mjs"/);
 });

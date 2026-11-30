@@ -6,10 +6,7 @@ export const FLEET_STORAGE_KEY="skyshift-fleet-v010";
 export const FLEET=Object.freeze([
  Object.freeze({id:"manta",name:"MANTA BLADE",subtitle:"SPLIT-TAIL INTERCEPTOR",
   unlockedInitially:true,unlockClears:0,signature:"Hard-edged delta craft",
-  handling:"Same performance · Signature Flight Motion"}),
- Object.freeze({id:"stingray",name:"STINGRAY EVO",subtitle:"ARTICULATED MANTA",
-  unlockedInitially:false,unlockClears:1,signature:"Nine-section kinetic tail",
-  handling:"Same performance · Distinct tail choreography"})
+  handling:"Signature Flight Motion"})
 ]);
 const find=id=>FLEET.find(x=>x.id===id);
 const nonnegative=n=>Number.isFinite(n)?Math.max(0,Math.min(1e6,Math.floor(n))):0;
@@ -33,7 +30,13 @@ export function readFleet(storage){
  try{
   if(!storage)return initialFleet();
   const raw=storage.getItem(FLEET_STORAGE_KEY);
-  return raw?normalizeFleet(JSON.parse(raw)):initialFleet();
+  if(!raw)return initialFleet();
+  const previous=JSON.parse(raw),safe=normalizeFleet(previous);
+  // Retired or invalid saved selections migrate without losing race clears.
+  if(previous?.selected!==safe.selected){
+   try{storage.setItem(FLEET_STORAGE_KEY,JSON.stringify(safe));}catch{/* read-only storage */}
+  }
+  return safe;
  }catch{return initialFleet();}
 }
 export function saveFleet(storage,progress){

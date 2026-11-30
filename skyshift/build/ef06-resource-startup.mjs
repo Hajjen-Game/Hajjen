@@ -1,4 +1,4 @@
-// EF06: actual built game, repeated ship changes, browser context loss/reload,
+// EF06: actual built game, repeated Manta rebuilds, browser context loss/reload,
 // and exact pre-EF06 source baseline. CI-only: no production entrypoint.
 import assert from 'node:assert/strict';
 import {execFileSync,spawn} from 'node:child_process';
@@ -50,8 +50,9 @@ export async function captureEF06Lifetime({browser,repo,out,candidateSource}){
   const context=await browser.newContext({viewport:{width:1280,height:720}});
   try{
    await context.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:()=>8}));
-   const page=await context.newPage(),errors=[];
+   const page=await context.newPage(),errors=[],retiredRequests=[];
    page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('renderer crash'));
+   page.on('request',req=>{if(/stingray|ship-hero-loader/i.test(req.url()))retiredRequests.push(req.url());});
    const url='http://127.0.0.1:8923/Hajjen/skyshift/'+query+'&fleetSmoke=1';
    await startup(page,url);
    const audit=()=>page.evaluate(()=>window.__skyshiftResourceAudit());
@@ -65,24 +66,19 @@ export async function captureEF06Lifetime({browser,repo,out,candidateSource}){
     await page.waitForFunction(f=>window.__skyshiftResourceAudit().frame>=f+3,start,{timeout:60000});
     return audit();
    }
+   assert.deepEqual(await page.locator('[data-fleet-card]').evaluateAll(rows=>rows.map(e=>e.dataset.fleetCard)),['manta']);
    for(let cycle=0;cycle<3;cycle++){
-    await page.locator('[data-fleet-preview="stingray"]').click();
-    await page.waitForFunction(()=>window.__skyshiftResourceAudit().ship.status==='active',null,{timeout:60000});
-    const stingray=await settled();assert.equal(stingray.activeShip,'stingray');
-    assert.equal(stingray.lastShipRelease?.undisposed,0,'all departing Manta geometry disposed');
-    assert.equal(stingray.ship.sourceCache.requests,1);
-    await page.locator('[data-fleet-preview="manta"]').click();
-    await page.waitForFunction(()=>window.__skyshiftResourceAudit().activeShip==='manta');
-    const manta=await settled();
-    swaps.push({cycle,stingray,manta});
-    console.log('SKYSHIFT_EF06_SWAP '+JSON.stringify({cycle,stingray:{renderer:stingray.renderer,release:stingray.lastShipRelease,bindings:stingray.bindingCounts},manta:{renderer:manta.renderer,release:manta.lastShipRelease,bindings:manta.bindingCounts}}));
-    assert.equal(manta.lastShipRelease?.undisposed,0,'all departing Stingray geometry disposed');
+    // The test-only hook calls the exact production makeShip/releaseShip path.
+    await page.evaluate(()=>window.__skyshiftRebuildMantaForResourceTest());
+    const manta=await settled();assert.equal(manta.activeShip,'manta');
+    assert.ok(manta.lastShipRelease?.owned>0,'departing Manta geometry tracked');
+    assert.equal(manta.lastShipRelease.undisposed,0,'all departing Manta geometry disposed');
+    swaps.push({cycle,manta});
+    console.log('SKYSHIFT_EF06_REBUILD '+JSON.stringify({cycle,renderer:manta.renderer,release:manta.lastShipRelease,bindings:manta.bindingCounts}));
    }
-   for(const {stingray,manta} of swaps.slice(1)){
-    assert.ok(stingray.renderer.geometries<=swaps[0].stingray.renderer.geometries+4,'Stingray GPU geometry grows across identical swaps: '+JSON.stringify(swaps.map(x=>x.stingray.renderer)));
-    assert.ok(manta.renderer.geometries<=swaps[0].manta.renderer.geometries+4,'Manta GPU geometry grows across identical swaps: '+JSON.stringify(swaps.map(x=>x.manta.renderer)));
+   for(const {manta} of swaps.slice(1)){
+    assert.ok(manta.renderer.geometries<=swaps[0].manta.renderer.geometries+4,'Manta GPU geometry grows across identical rebuilds: '+JSON.stringify(swaps.map(x=>x.manta.renderer)));
     assert.equal(manta.atlas.textures,initial.atlas.textures);
-    assert.deepEqual(stingray.bindingCounts,swaps[0].stingray.bindingCounts,'Stingray material bindings bounded');
     assert.deepEqual(manta.bindingCounts,swaps[0].manta.bindingCounts,'Manta material bindings bounded');
    }
    await page.locator('#hangar-back').click();
@@ -101,7 +97,7 @@ export async function captureEF06Lifetime({browser,repo,out,candidateSource}){
    assert.equal(disposed.lifetime.disposed,true);assert.equal(disposed.lifetime.pendingFrames,0);assert.equal(disposed.lifetime.listeners,0);
    assert.equal(disposed.atlas.textures,0,'all shared tunnel atlas leases returned');
    assert.equal(disposed.objects,0);assert.deepEqual(disposed.teardown.errors,[]);
-   assert.equal(disposed.ship.sourceCache.closed,true);
+   assert.deepEqual(retiredRequests,[],'retired ship assets/loaders must never be requested');
    assert.deepEqual(errors,[],'actual built lifecycle runtime errors');
    report.lifecycle={initial,swaps,lost,recovered,disposed};
   }finally{await context.close();}

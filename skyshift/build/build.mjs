@@ -6,6 +6,7 @@ import {resolve,relative,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readArchivedWorldAsset} from './archived-world-assets.mjs';
+import {retiredShipProductionModules,isRetiredShipAsset} from './retired-ship-sources.mjs';
 import {build} from 'vite';
 import {PRODUCTION_TRACK,PRODUCTION_RIFT,PRODUCTION_RELEASE_NAME,productionRouteUrl} from '../tracks/shared/production-catalog.mjs';
 import {specializeVaultGame,specializeVaultTunnelRuntime,retiredSceneryModules,retiredTunnelModules,comparisonOnlyWorldAssets} from './production-specialization.mjs';
@@ -80,7 +81,7 @@ for(const query of ['?track=vault&v=0.29.1','?track=vault&v=0.29.1&vaultJump=1']
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),'0.29.1');assert.equal(canonical.searchParams.get('vaultJump'),'1');
 }
-for(const version of ['0.29.5','0.29.5.1','0.29.5.2','0.29.6','0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'])for(const query of ['?track=vault&v='+version,'?track=vault&v='+version+'&vaultJump=1']){
+for(const version of ['0.29.5','0.29.5.1','0.29.5.2','0.29.6','0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'])for(const query of ['?track=vault&v='+version,'?track=vault&v='+version+'&vaultJump=1']){
  const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
  assert.equal(canonical.searchParams.get('v'),version);assert.equal(canonical.searchParams.get('vaultJump'),'1');
 }
@@ -119,14 +120,7 @@ gameText=specializeVaultGame(gameText);
 await writeFile(game,gameText);
 const runtime=join(stage,'tunnel/shared-tunnel-runtime-v0280.mjs');
 await writeFile(runtime,specializeVaultTunnelRuntime(await read(runtime)));
-// The canonical ship loaders resolve source URLs from the SKYSHIFT root.
-// Bundled chunks live in bundles/, so preserve the same root via the page URL.
-for(const name of ['ships/ship-hero-loader-v0132.mjs','ships/ship-hero-loader-v01342.mjs']){
- const path=join(stage,name),before=await read(path);
- const next=replaceOnce(before,/const shipAssetBase=new URL\("\.\.\/",import\.meta\.url\);/g,
-  'const shipAssetBase=document.baseURI;',name+' exact asset base');
- await writeFile(path,next);
-}
+// Retired ship loaders no longer belong to the production graph.
 let graph;
 const auditPlugin={name:'skyshift-production-graph',generateBundle(_options,bundle){
  const files=Object.values(bundle).filter(x=>x.type==='chunk');
@@ -147,6 +141,7 @@ await build({configFile:false,root:stage,base:'./',publicDir:false,plugins:[audi
  build:{outDir:dist,emptyOutDir:true,assetsDir:'bundles',manifest:true,target:'es2020',minify:'esbuild',cssMinify:false,cssCodeSplit:false,
  rollupOptions:{input:join(stage,'index.html'),output:{entryFileNames:'bundles/[name]-[hash].js',chunkFileNames:'bundles/[name]-[hash].js',assetFileNames:'bundles/[name]-[hash][extname]',manualChunks(id){if(id.replaceAll('\\','/').match(/\/node_modules\/three\/(?:build|src)\//))return 'three-engine';}}}}});
 assert.ok(graph,'bundle graph audit ran');
+for(const name of retiredShipProductionModules)assert.ok(!graph.modules.some(m=>m.split('?')[0]==='source/'+name),'Retired ship dependency in live bundle: '+name);
 const retiredProductionModules=[...retiredSceneryModules,...retiredTunnelModules];
 for(const name of retiredProductionModules)assert.ok(!graph.modules.includes('source/'+name),'Exclusive legacy renderer still in bundle: '+name);
 const ef05Owners=reconcileEF05Owners(resolve(source,'..'),graph);
@@ -158,8 +153,12 @@ for(const path of comparisonOnlyWorldAssets){
  const b=readArchivedWorldAsset('skyshift/'+path);
  comparisonAssets.push({path,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});
 }
-await cp(join(source,'assets'),join(dist,'assets'),{recursive:true,
- filter:p=>!comparisonOnlyWorldAssets.includes(relative(source,p).replaceAll('\\','/'))});
+// Git does not track empty directories. The last production model is retired;
+// copy any future assets normally, but accept a genuinely absent asset root.
+const assetRoot=join(source,'assets');
+const assetEntries=await readdir(assetRoot).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+if(assetEntries!==null)await cp(assetRoot,join(dist,'assets'),{recursive:true,
+ filter:p=>!isRetiredShipAsset(p)&&!comparisonOnlyWorldAssets.includes(relative(source,p).replaceAll('\\','/'))});
 const files=[];
 async function walk(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await walk(p);else{const b=await readFile(p);files.push({path:relative(dist,p).replaceAll('\\','/'),bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});}}}
 await walk(dist);

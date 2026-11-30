@@ -553,9 +553,7 @@ function refreshHangar(){
     fleetProgress.selected===item.id?"UTRUSTAD":"VÄLJ";
   }
  }
- UI.fleetProgress.textContent=fleetProgress.clears>0?
-  "FULLSTÄNDIGA LOPP: "+fleetProgress.clears+" · STINGRAY EVO UPPLÅST":
-  "KLARA ALLA TRE VARV I ETT LOPP FÖR ATT LÅSA UPP STINGRAY EVO";
+ UI.fleetProgress.textContent="FULLSTÄNDIGA LOPP: "+fleetProgress.clears;
 }
 // Gameplay-only Skyline Challenges: always drive the ORIGINAL stepFlight.
 function refreshChallenges(){

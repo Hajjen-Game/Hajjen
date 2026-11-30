@@ -20,7 +20,6 @@
       "readers": [
         "skyshift/tests/unit/circuit-v060.test.mjs",
         "skyshift/tests/unit/corkscrew-v072.test.mjs",
-        "skyshift/tests/unit/fleet-v010.test.mjs",
         "skyshift/tests/unit/full-circuit-v050.test.mjs",
         "skyshift/tests/unit/grip-first-v0901.test.mjs",
         "skyshift/tests/unit/grip-leap-v081.test.mjs",
@@ -57,7 +56,6 @@
       "readers": [
         "skyshift/tests/unit/circuit-v060.test.mjs",
         "skyshift/tests/unit/corkscrew-v072.test.mjs",
-        "skyshift/tests/unit/fleet-v010.test.mjs",
         "skyshift/tests/unit/full-circuit-v050.test.mjs",
         "skyshift/tests/unit/grip-first-v0901.test.mjs",
         "skyshift/tests/unit/grip-leap-v081.test.mjs",
@@ -128,5 +126,17 @@
       "after": "import {readEF08Source as readFileSync} from \"../architecture/legacy-retirement-l1a.mjs\";"
     }
   ],
-  "note": "Source-only historical entrypoints; no source or Vite production reach. Existing public raw comparison paths reproduced only at Pages assembly. Git archive is exact accepted EF03 baseline."
+  "note": "Source-only historical entrypoints; no source or Vite production reach. Existing public raw comparison paths reproduced only at Pages assembly. Git archive is exact accepted EF03 baseline.",
+  "replacedReaders": [
+    {
+      "path": "skyshift/tests/unit/fleet-v010.test.mjs",
+      "formerSources": [
+        "skyshift/boot-v0103.js",
+        "skyshift/game-v0103.mjs"
+      ],
+      "reason": "0.30.8 owner retirement: current one-hull fleet and saved-selection migration test replaces historical two-hull contract.",
+      "previousCommit": "89b1ca990b72a3321303585fa48b924b3e04ed5e",
+      "previousBlob": "9c69514554b7bdcac3693a92caaad4c597891279"
+    }
+  ]
 }

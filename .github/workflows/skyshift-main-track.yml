@@ -100,7 +100,6 @@ jobs:
           node --check skyshift/ships/ship-polish-v0103.mjs
           node --check skyshift/ships/manta-blade-v0103.mjs
           node --check skyshift/ships/velocity-presence-v0104.mjs
-          node --check skyshift/ships/stingray-evo-v0104.mjs
           node --check skyshift/ships/wingtip-contrails-v0106.mjs
           node --check skyshift/tests/unit/wingtip-contrails-v0106.test.mjs
           node --check skyshift/ships/living-wake-v01071.mjs
@@ -132,26 +131,9 @@ jobs:
           node --check skyshift/core/time-trial-v0130.mjs
           node --check skyshift/ui/ghost-visual-v0130.mjs
           node --check skyshift/tests/unit/time-trial-v0130.test.mjs
-          node --check skyshift/ships/ship-art-pipeline-v0132.mjs
-          node --check skyshift/ships/ship-hero-loader-v0132.mjs
-          node --check skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs
-          node --check skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs
-          node --check skyshift/blender/stingray-hero-v2-source-v0133.mjs
-          node --check skyshift/blender/stingray-hero-v3-source-v0134.mjs
           node --check skyshift/ships/hangar-hero-v0134.mjs
-          node --check skyshift/ships/wing-clearance-v01341.mjs
-          node --check skyshift/tests/unit/wing-clearance-v01341.test.mjs
-          node --check skyshift/ships/stingray-evo-v01342.mjs
-          node --check skyshift/blender/stingray-hero-v4-source-v01342.mjs
-          node --check skyshift/ships/ship-art-pipeline-v01342.mjs
-          node --check skyshift/ships/ship-hero-loader-v01342.mjs
-          node --check skyshift/tests/unit/ship-hero-loader-v01342.test.mjs
-          node --check skyshift/tests/browser/browser-screen-parity-v01345.mjs
+          node --check skyshift/tests/unit/ship-source-cache.test.mjs
           node --check skyshift/ships/engine-trails-v01346.mjs
-          node --check skyshift/tests/browser/browser-scale-ownership-v01346.mjs
-          node --check skyshift/ships/stingray-presentation-v01347.mjs
-          node --check skyshift/tests/unit/handling-parity-v01347.test.mjs
-          node --check skyshift/tests/browser/browser-handling-parity-v01347.mjs
           node --check skyshift/flight/steering-authority-v01348.mjs
           node --check skyshift/tracks/trials/trial-v01348.mjs
           node --check skyshift/tests/unit/grip-half-power-v01348.test.mjs
@@ -276,17 +258,13 @@ jobs:
           node --check skyshift/qa/grip-trick-audit-v0165.mjs
           node --check skyshift/tests/unit/grip-trick-lock-v0165.test.mjs
           node --check skyshift/tests/browser/browser-grip-trick-v0165.mjs
-          python3 -m py_compile skyshift/blender/build_stingray_hero.py skyshift/blender/convert_stingray_hero_v2.py skyshift/blender/convert_stingray_hero_v3.py skyshift/blender/convert_stingray_hero_v4.py skyshift/blender/validate_hero_glb.py
-          python3 -m unittest discover -s skyshift/blender -p 'test_*.py'
-          if [ -f skyshift/assets/ships/stingray-evo-hero-v1.glb ]; then
-            python3 skyshift/blender/validate_hero_glb.py skyshift/assets/ships/stingray-evo-hero-v1.glb
-          fi
+
           node --check skyshift/tests/unit/signature-flight-v091.test.mjs
           node --check skyshift/tests/unit/shadow-tunnel-v092.test.mjs
       - name: Verify SKYSHIFT deterministic track planner
         # Historical version-pinned tests are archived. Gate live 0.16.5 against
         # the deployed V4 GLTF geometry + visual/GRIP invariants. V3 sculpt art
         # assertions refer to an archived asset and are not production gates.
-        run: node --test skyshift/tests/unit/environment-art-pipeline-v0205.test.mjs skyshift/tests/unit/environment-art-pipeline-v02041.test.mjs skyshift/tests/unit/environment-art-pipeline-v0204.test.mjs skyshift/tests/unit/environment-art-pipeline-v0203.test.mjs skyshift/tests/unit/environment-art-pipeline-v02021.test.mjs skyshift/tests/unit/environment-art-pipeline-v0202.test.mjs skyshift/tests/unit/environment-art-pipeline-v0201.test.mjs skyshift/tests/unit/environment-art-pipeline-v0200.test.mjs skyshift/tests/unit/orbital-hero-v0192.test.mjs skyshift/tests/unit/world-rebuild-v0190.test.mjs skyshift/tests/unit/signature-environment-v0180.test.mjs skyshift/tests/unit/cinematic-space-lighting-v0170.test.mjs skyshift/tests/unit/track.test.mjs skyshift/tests/unit/trial-v02.test.mjs skyshift/tests/unit/handling-fairness-v0135.test.mjs skyshift/tests/unit/track-integrity-v0165.test.mjs skyshift/tests/unit/track-physics-parity-v0165.test.mjs skyshift/tests/unit/grip-trick-lock-v0165.test.mjs skyshift/tests/unit/ship-hero-loader-v01342.test.mjs skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs skyshift/tests/unit/time-trial-v0130.test.mjs skyshift/tests/unit/racing-experience-v0120.test.mjs skyshift/tests/unit/racing-experience-v0121.test.mjs skyshift/tests/unit/performance-audit-v0110.test.mjs skyshift/tests/unit/render-optimizer-v0111.test.mjs skyshift/tests/unit/unified-flight-v0112.test.mjs skyshift/tests/unit/visual-fidelity-v0113.test.mjs skyshift/tests/unit/visual-fidelity-v0114.test.mjs
+        run: node --test skyshift/tests/unit/environment-art-pipeline-v0205.test.mjs skyshift/tests/unit/environment-art-pipeline-v02041.test.mjs skyshift/tests/unit/environment-art-pipeline-v0204.test.mjs skyshift/tests/unit/environment-art-pipeline-v0203.test.mjs skyshift/tests/unit/environment-art-pipeline-v02021.test.mjs skyshift/tests/unit/environment-art-pipeline-v0202.test.mjs skyshift/tests/unit/environment-art-pipeline-v0201.test.mjs skyshift/tests/unit/environment-art-pipeline-v0200.test.mjs skyshift/tests/unit/orbital-hero-v0192.test.mjs skyshift/tests/unit/world-rebuild-v0190.test.mjs skyshift/tests/unit/signature-environment-v0180.test.mjs skyshift/tests/unit/cinematic-space-lighting-v0170.test.mjs skyshift/tests/unit/track.test.mjs skyshift/tests/unit/trial-v02.test.mjs skyshift/tests/unit/handling-fairness-v0135.test.mjs skyshift/tests/unit/track-integrity-v0165.test.mjs skyshift/tests/unit/track-physics-parity-v0165.test.mjs skyshift/tests/unit/grip-trick-lock-v0165.test.mjs skyshift/tests/unit/ship-source-cache.test.mjs skyshift/tests/unit/time-trial-v0130.test.mjs skyshift/tests/unit/racing-experience-v0120.test.mjs skyshift/tests/unit/racing-experience-v0121.test.mjs skyshift/tests/unit/performance-audit-v0110.test.mjs skyshift/tests/unit/render-optimizer-v0111.test.mjs skyshift/tests/unit/unified-flight-v0112.test.mjs skyshift/tests/unit/visual-fidelity-v0113.test.mjs skyshift/tests/unit/visual-fidelity-v0114.test.mjs
 
   # Current release is validated separately; old version baselines stay intact.

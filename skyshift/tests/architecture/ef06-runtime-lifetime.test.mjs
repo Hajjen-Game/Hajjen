@@ -48,7 +48,7 @@ test('EF06 context loss stops all rendering and requests one clean recovery, no 
  assert.deepEqual(f.calls,['lost','pause','reload']);
  f.life.dispose();assert.deepEqual(f.calls.at(-1),['dispose',true]);
 });
-test('EF06 actual game uses the single frame owner and protects pending ship load callbacks',()=>{
+test('EF06 actual game uses the single frame owner and protects pending scene startup',()=>{
  const source=readFileSync(new URL('../../game-v0210.mjs',import.meta.url),'utf8');
  assert.match(source,/runtimeLifetime\.bind\(window,UI\.canvas\);\s*await initScene\(\);\s*assertStartupLifetime\(\);/);
  assert.match(source,/async function raceLoadingStage\(label,step\)\{\s*await window\.__skyshiftLoadingStage\(label,step\);\s*assertStartupLifetime\(\);/);
@@ -60,7 +60,8 @@ test('EF06 actual game uses the single frame owner and protects pending ship loa
  assert.match(source,/runtimeLifetime\.listen\(window,"resize",resize\)/);
  assert.match(source,/runtimeLifetime\.disposed\|\|runtimeLifetime\.contextLost/);
  assert.match(source,/function resize\(\)\{\s*if\(runtimeLifetime\.disposed\|\|runtimeLifetime\.contextLost\|\|!renderer\)return;/);
- assert.match(source,/onContextLost:\(\)=>\{[\s\S]*?sceneReady=false;shipArtController\.dispose\(\);/);
+ assert.match(source,/onContextLost:\(\)=>\{[\s\S]*?sceneReady=false;/);
+ assert.doesNotMatch(source,/shipArtController|buildStingrayEvo/);
 });
 
 import {collectObjectResources,releaseResourceDifference} from '../../core/resource-ownership.mjs';

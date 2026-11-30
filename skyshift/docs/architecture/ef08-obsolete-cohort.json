@@ -4790,11 +4790,12 @@
       "productionEvidenceRun": 45966103077,
       "reason": "Remove three superseded ship/effect sources and two syntax-only readers while preserving active ship art, geometry, loader and presentation coverage.",
       "replacement": [
-        "skyshift/tests/unit/ship-hero-loader-v01342.test.mjs",
-        "skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs",
-        "skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs",
         "skyshift/tests/architecture/ef08-current-contracts.test.mjs",
-        "skyshift/tests/architecture/ef04-race-simulation.test.mjs"
+        "skyshift/tests/architecture/ef04-race-simulation.test.mjs",
+        "skyshift/tests/unit/fleet-v010.test.mjs",
+        "skyshift/tests/unit/ship-source-cache.test.mjs",
+        "skyshift/tests/unit/wingtip-contrails-v0106.test.mjs",
+        "skyshift/tests/unit/reactive-wing-flaps-v0108.test.mjs"
       ],
       "historicalArchive": {
         "commit": "06754fc69e87b23e63b73e1552f99883fadc3897",
@@ -4874,11 +4875,12 @@
       "productionEvidenceRun": 45966103077,
       "reason": "Remove three superseded ship/effect sources and two syntax-only readers while preserving active ship art, geometry, loader and presentation coverage.",
       "replacement": [
-        "skyshift/tests/unit/ship-hero-loader-v01342.test.mjs",
-        "skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs",
-        "skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs",
         "skyshift/tests/architecture/ef08-current-contracts.test.mjs",
-        "skyshift/tests/architecture/ef04-race-simulation.test.mjs"
+        "skyshift/tests/architecture/ef04-race-simulation.test.mjs",
+        "skyshift/tests/unit/fleet-v010.test.mjs",
+        "skyshift/tests/unit/ship-source-cache.test.mjs",
+        "skyshift/tests/unit/wingtip-contrails-v0106.test.mjs",
+        "skyshift/tests/unit/reactive-wing-flaps-v0108.test.mjs"
       ],
       "historicalArchive": {
         "commit": "06754fc69e87b23e63b73e1552f99883fadc3897",
@@ -4968,11 +4970,12 @@
       "productionEvidenceRun": 45966103077,
       "reason": "Remove three superseded ship/effect sources and two syntax-only readers while preserving active ship art, geometry, loader and presentation coverage.",
       "replacement": [
-        "skyshift/tests/unit/ship-hero-loader-v01342.test.mjs",
-        "skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs",
-        "skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs",
         "skyshift/tests/architecture/ef08-current-contracts.test.mjs",
-        "skyshift/tests/architecture/ef04-race-simulation.test.mjs"
+        "skyshift/tests/architecture/ef04-race-simulation.test.mjs",
+        "skyshift/tests/unit/fleet-v010.test.mjs",
+        "skyshift/tests/unit/ship-source-cache.test.mjs",
+        "skyshift/tests/unit/wingtip-contrails-v0106.test.mjs",
+        "skyshift/tests/unit/reactive-wing-flaps-v0108.test.mjs"
       ],
       "historicalArchive": {
         "commit": "06754fc69e87b23e63b73e1552f99883fadc3897",
@@ -5523,11 +5526,12 @@
       "productionEvidenceRun": 45966103077,
       "reason": "Remove three superseded ship/effect sources and two syntax-only readers while preserving active ship art, geometry, loader and presentation coverage.",
       "replacement": [
-        "skyshift/tests/unit/ship-hero-loader-v01342.test.mjs",
-        "skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs",
-        "skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs",
         "skyshift/tests/architecture/ef08-current-contracts.test.mjs",
-        "skyshift/tests/architecture/ef04-race-simulation.test.mjs"
+        "skyshift/tests/architecture/ef04-race-simulation.test.mjs",
+        "skyshift/tests/unit/fleet-v010.test.mjs",
+        "skyshift/tests/unit/ship-source-cache.test.mjs",
+        "skyshift/tests/unit/wingtip-contrails-v0106.test.mjs",
+        "skyshift/tests/unit/reactive-wing-flaps-v0108.test.mjs"
       ]
     },
     {
@@ -5539,11 +5543,12 @@
       "productionEvidenceRun": 45966103077,
       "reason": "Remove three superseded ship/effect sources and two syntax-only readers while preserving active ship art, geometry, loader and presentation coverage.",
       "replacement": [
-        "skyshift/tests/unit/ship-hero-loader-v01342.test.mjs",
-        "skyshift/tests/unit/ship-art-pipeline-v0132.test.mjs",
-        "skyshift/tests/unit/stingray-hero-preview-v01321.test.mjs",
         "skyshift/tests/architecture/ef08-current-contracts.test.mjs",
-        "skyshift/tests/architecture/ef04-race-simulation.test.mjs"
+        "skyshift/tests/architecture/ef04-race-simulation.test.mjs",
+        "skyshift/tests/unit/fleet-v010.test.mjs",
+        "skyshift/tests/unit/ship-source-cache.test.mjs",
+        "skyshift/tests/unit/wingtip-contrails-v0106.test.mjs",
+        "skyshift/tests/unit/reactive-wing-flaps-v0108.test.mjs"
       ]
     }
   ],

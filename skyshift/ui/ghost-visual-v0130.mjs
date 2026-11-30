@@ -56,7 +56,7 @@ export function createPersonalGhostVisual(THREE,scene){
    transparent:true,opacity:.25,depthWrite:false,
    depthTest:true,blending:THREE.AdditiveBlending,
    side:THREE.DoubleSide,toneMapped:false}));
- hull.name="Ghost · transparent Stingray silhouette";
+ hull.name="Ghost · transparent Manta silhouette";
  hull.castShadow=false;hull.receiveShadow=false;
  const edges=new THREE.Mesh(geo(THREE,data.edge),
   new THREE.MeshBasicMaterial({color:GHOST_VISUAL_0130.edgeTint,

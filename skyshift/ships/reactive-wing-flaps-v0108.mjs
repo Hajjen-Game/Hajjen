@@ -66,15 +66,13 @@ export function resetFlapState(st){
  Object.assign(st,createFlapState());return st;
 }
 // One modest faceted plate and a dark recessed seat beneath it per wing.
-// Actual polygon is inside both Manta and Stingray outlines at this position.
+// Actual polygon is inside the Manta outline at this position.
 const POLYGON=Object.freeze([
  [ .00,.015],[ .66,.018],[ .73,.61],
  [ .52,.82],[ .10,.80],[-.015,.58]
 ]);
 export function flapMount(variant="manta",side=1){
- const stingray=variant==="stingray";
- return {x:side*(stingray?1.66:1.63),
-  y:stingray?.296:.276,z:stingray?.48:.48};
+ return {x:side*1.63,y:.276,z:.48};
 }
 function polygonGeometry(THREE,outline,height,sidewalls){
  const xyz=[],rgb=[];

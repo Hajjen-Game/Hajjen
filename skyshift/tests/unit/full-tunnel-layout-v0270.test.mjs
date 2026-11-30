@@ -123,7 +123,7 @@ test("Vault third bend: live deck shares full 23.2m width and every vertex with 
  assert.match(cmd.stdout,/14m -> 23.2m/);
 });
 
-for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1"])test("Vault jump chamber and real ballistic flight "+release,()=>{
+for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1","0.30.8"])test("Vault jump chamber and real ballistic flight "+release,()=>{
  const code=`
  globalThis.location={search:'?track=vault&v='+${JSON.stringify(release)}+'&vaultJump=1'};
  const assert=(await import('node:assert/strict')).default;
@@ -132,7 +132,7 @@ for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1"
  const {createTunnelProfileSampler}=await import('./skyshift/tunnel/profile-sampler.mjs');
  const {premiumTrackCoordinates}=await import('./skyshift/rendering/road/premium-track-v0160.mjs');
  assert.equal(VAULT_MEGA_JUMP_ACTIVE,true);
- const hyper=${['0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release)};
+ const hyper=${['0.29.7','0.29.8','0.29.8.1','0.29.8.2','0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release)};
  assert.equal(route.TRIAL.startSpeed,hyper?60:44);
  assert.equal(Boolean(route.TRIAL.surfaceRelativeLandingImpact),hyper);
  assert.equal(route.TRIAL.endSpeed,hyper?105:44*1.11**8);
@@ -212,7 +212,7 @@ for(const release of ["0.28.9.11","0.29.1","0.29.6","0.29.7","0.29.8","0.29.8.1"
  assert.match(cmd.stdout,/three speed stages/);
 });
 
-for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1"])test("NEON RIFT "+release+": independent closed course, twin leaps and late GRIP",()=>{
+for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1","0.30.8"])test("NEON RIFT "+release+": independent closed course, twin leaps and late GRIP",()=>{
  const code=`
  globalThis.location={search:"?track=vault&course=rift&v=${release}&vaultJump=1"};
  const assert=(await import("node:assert/strict")).default;
@@ -262,9 +262,9 @@ for(const release of ["0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0
 
  // Current production track, real fixed-step solver, not the retired Aurora rail
  // simulation. Log-derived starting conditions are reconstructions: no input replay.
- for(const course of ["vault","rift"])test("0.30.7.1 real "+course+" rail escape and jump lip matrix",()=>{
+ for(const course of ["vault","rift"])test("current real "+course+" rail escape and jump lip matrix",()=>{
  const code=`
- globalThis.location={search:'?track=vault&v=0.30.7.1&vaultJump=1'+(${JSON.stringify(course)}==='rift'?'&course=rift':'')};
+ globalThis.location={search:'?track=vault&v=0.30.8&vaultJump=1'+(${JSON.stringify(course)}==='rift'?'&course=rift':'')};
  const assert=(await import('node:assert/strict')).default;
  const route=await import('./skyshift/tracks/trials/trial-v0165.mjs');
  const dt=1/120,rad=d=>d*Math.PI/180,delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));

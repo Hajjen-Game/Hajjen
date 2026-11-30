@@ -101,6 +101,12 @@ test('EF04 flight body retains original formulas plus explicit rail damage and 0
  expected=applyApprovedDelta(expected,"   st.lastJumpLap=0;\n   st.vy=0;","   st.lastJumpLap=0;\n   if(TRIAL.multipleJumps)st.lastJumpId=null;\n   st.vy=0;");
  expected=applyApprovedDelta(expected," st.yawRate=lerp(st.yawRate,desired,k);"," st.yawRate=lerp(st.yawRate,desired,k);\n // Separate the existing thruster yaw contribution without changing physical yaw.\n const ordinaryDesired=input*TRIAL.maxYawRate*normalFactor*\n  (tricking?AIR_TRICKS.yawAuthorityWhileTricking:1);\n st.gripYawRate=lerp(st.gripYawRate??0,desired-ordinaryDesired,k);");
  expected=applyApprovedDelta(expected,"   st.heading=headingAt(recover);st.steering=0;st.yawRate=0;","   st.heading=headingAt(recover);st.steering=0;st.yawRate=0;\n   st.gripYawRate=0;");
+ // 0.30.7 owner-approved diagnostic-only changes. All physical formulas remain exact.
+ expected=applyApprovedDelta(expected,"  railGripBlockedTicks:0,railContactDiagnostics:[],","  railGripBlockedTicks:0,railContactDiagnostics:[],railSpeedTrace:null,railDiagnosticsDiscarded:0,");
+ expected=applyApprovedDelta(expected," const headingBeforeContact=st.heading;"," const headingBeforeContact=st.heading,speedBeforeStep=st.currentSpeed;");
+ expected=applyApprovedDelta(expected,"   if(st.railContactDiagnostics.length>=16)\n    st.railContactDiagnostics.shift();","   if(st.railContactDiagnostics.length>=64){st.railContactDiagnostics.shift();st.railDiagnosticsDiscarded++;}");
+ expected=applyApprovedDelta(expected," st.railScrubPeak=Math.max(st.railScrubPeak,st.railScrubIntensity);"," st.railScrubPeak=Math.max(st.railScrubPeak,st.railScrubIntensity);\n if(railContactStarted||st.railSpeedTrace)recordRailSpeedTrace(st,{contacted,started:railContactStarted,dt,before:speedBeforeStep,\n  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale});");
+ expected=applyApprovedDelta(expected," return {kind:st.failed?\"failed\":finished?"," if((st.finished||st.failed||crashed)&&st.railSpeedTrace){\n  st.railSpeedTrace.recoveryStatus=crashed?\"crash\":st.failed?\"failed\":\"race-ended\";\n  st.railSpeedTrace=null;\n }\n return {kind:st.failed?\"failed\":finished?");
  assert.ok(engine.includes(expected),'Unapproved change to original physics body');
  const adapter=readFileSync(new URL('../../tracks/trials/trial-v0165.mjs',import.meta.url),'utf8');
  assert.match(adapter,/export const \{newFlightState,stepFlight\}=createFlightPhysics\(/);
@@ -281,13 +287,16 @@ test('EF04 HUD, input and exported run report retain original computation bodies
   return;
  }
  const curve=curvatureAt(flight.s),section=sectorAt(flight.s);`);
+ // 0.30.7 display-only zero speed while simulation is frozen.
+ expectedHud=applyApprovedDelta(expectedHud," domWrites.text(UI.speed,cleanRaceHud?Math.round(flight.currentSpeed*3.6)+\" km/h\":(flight.currentSpeed/22).toFixed(2)+\"×\");"," const displayedSpeed=stationaryCountdown&&uiState.mode===\"countdown\"?0:flight.currentSpeed;\n domWrites.text(UI.speed,cleanRaceHud?Math.round(displayedSpeed*3.6)+\" km/h\":(displayedSpeed/22).toFixed(2)+\"×\");");
  assert.ok(hud.includes(expectedHud),'Unapproved change to original HUD calculations');
  const expectedCue=applyApprovedDelta(slice('function maybeShowCue(){\n','\n}\nfunction integrate(dt){'),
   ' if(uiState.mode!=="playing")return;',' if(cleanRaceHud||uiState.mode!=="playing")return;');
  assert.ok(hud.includes(expectedCue),'Unapproved change to original cue logic');
  assert.match(hud,/cleanRaceHud=false/);
  assert.match(live,/cleanRaceHud:VAULT_JUMP_POLISH_ACTIVE/);
- const prior=slice('   run:{','\n   },events:telemetry').replaceAll('frameClock.','raceSimulation.clock.');
+ let prior=slice('   run:{','\n   },events:telemetry').replaceAll('frameClock.','raceSimulation.clock.');
+ prior=applyApprovedDelta(prior,"     railContactDiagnostics:flight.railContactDiagnostics.slice(),","     railContactDiagnostics:flight.railContactDiagnostics.map(row=>({...row})),\n     railDiagnosticsDiscarded:flight.railDiagnosticsDiscarded??0,\n     railRecoveryDefinition:\"99% of contemporaneous rail-free speed, including GRIP and boost\",");
  assert.ok(audit.includes(prior),'Original run report fields and calculations');
  assert.match(live,/installRaceInput\(\{UI,uiState/);
  assert.match(live,/raceHud\.refreshHud\(flight,zoneWave/);

@@ -828,7 +828,10 @@ const reactiveHud=createReactiveHud(UI.hud);
  const surfaceShieldEnabled=hudFocus&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.5")&&new URLSearchParams(location.search).get("shieldSurface")!=="classic"&&new URLSearchParams(location.search).get("shieldArcs")!=="classic";
  const dualTelemetry=surfaceShieldEnabled&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.6")&&new URLSearchParams(location.search).get("dualTelemetry")!=="classic";
  const sharpTelemetry=dualTelemetry&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.6.1");
+ const polishedRaceStart=VAULT_MEGA_JUMP_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.7");
  let skyshieldSurface=null;
+ if(polishedRaceStart)$("app").classList.add("race-start-0307");
+ if(polishedRaceStart&&dualTelemetry)UI.hud.classList.add("dual-surface-live");
  const shieldArcs=hudFocus&&!surfaceShieldEnabled&&new URLSearchParams(location.search).get("shieldArcs")!=="classic"?createShieldArcs({document,hud:UI.hud,fixed:fixedShieldArcs}):null;
  if(hudFocus)UI.hud.classList.add("hud-focus-0304");
 let previousHudShield=100;
@@ -868,7 +871,7 @@ let railFeedback=createRailFeedbackState();
 const raceHud=createRaceHud({UI,uiState,domWrites,ZONE_PALETTES,TRIAL,CIRCUIT,
  challengeDistance,formatTrialTime,formatTrialDelta,updateGhostDelta,curvatureAt,
  sectorAt,isAurora,isVault,gripApexCue,GRIP_APEX,riskCueAt,AIR_TRICKS,bankDegreesAt,
- event,flashToast,cleanRaceHud:VAULT_JUMP_POLISH_ACTIVE});
+ event,flashToast,cleanRaceHud:VAULT_JUMP_POLISH_ACTIVE,stationaryCountdown:polishedRaceStart});
 let zoneWave=newZoneWaveState();
 const visualWaveView02899=createSinglePassWaveView02899();
 let tunnelInside=false,tunnelEntries=0,tunnelExits=0,tunnelSeconds=0,tunnelMaxIntensity=0;
@@ -3961,6 +3964,7 @@ function showRaceCountdown(label){
  const overlay=$("race-countdown");
  overlay.classList.toggle("hidden",!label);
  $("race-countdown-label").textContent=label||"";
+ if(polishedRaceStart)overlay.dataset.stage=label==="GO!"?"go":label||"idle";
  overlay.classList.toggle("race-countdown-go",label==="GO!");
 }
 function enterPlaying(challenge=null){
@@ -4368,7 +4372,7 @@ function loop(now){
     snapRacePose(raceSimulation,flight);
    }
    const view=raceRenderPose(raceSimulation,flight,uiState.mode==="playing");
-   skyshieldSurface?.update(view.s,flight.shield,flight.shield,uiState.mode==="playing"||uiState.mode==="countdown",targetAccent,presentationDt,flight.currentSpeed);
+   skyshieldSurface?.update(view.s,flight.shield,flight.shield,uiState.mode==="playing"||uiState.mode==="countdown",targetAccent,presentationDt,polishedRaceStart&&uiState.mode==="countdown"?0:flight.currentSpeed);
    whiteCoreContainment?.update(view.s,uiState.mode==="playing");
    shipWhiteSpill?.update(view.s,targetAccent,uiState.mode==="playing");
    sharedShipLight?.update(view.s,COLOR_WAVE_ACTIVE?visualWaveView02899(zoneWave,flight.s):null);
@@ -4555,6 +4559,10 @@ function loop(now){
  }finally{detailLod?.end();if(advancedGpu)spaceBackdrop.setVisible(true);trackVisibility?.end();gpuClock?.end()}
  if(uiState.mode==="countdown"&&!countdownFrameReady){
   countdownFrameReady=true;
+  if(polishedRaceStart){
+   window.__skyshiftRevealRaceFrame?.();
+   markStartup("countdownSpawnFrame");
+  }
   // Begin the visible digit's clock only after the prepared frame is drawn.
   worldClock.last=performance.now();
  }
@@ -5325,7 +5333,7 @@ try{
     camera.position.copy(saved.cameraPosition);camera.quaternion.copy(saved.cameraQuaternion);camera.updateMatrixWorld(true);sideThrusters.frame(0,0,0);velocityCinematography.setMode(priorMode);
    }
   };
-  window.__skyshiftCountdownProbe=()=>({mode:uiState.mode,label:raceCountdown.label,elapsed:flight.elapsed,distance:flight.s,history:raceCountdown.history(),frameReady:countdownFrameReady,documentHidden:document.hidden,frames:countdownProofFrames.map(row=>({...row})),visible:!$("race-countdown").classList.contains("hidden")});
+  window.__skyshiftCountdownProbe=()=>({mode:uiState.mode,label:raceCountdown.label,elapsed:flight.elapsed,distance:flight.s,history:raceCountdown.history(),frameReady:countdownFrameReady,...(polishedRaceStart?{surfaceSpeedKmh:skyshieldSurface?.stats().speedKmh??null,loadingVisible:!$("race-loading").classList.contains("hidden"),revealMs:window.__skyshiftBoot?.raceRevealMs??null}:{}),documentHidden:document.hidden,frames:countdownProofFrames.map(row=>({...row})),visible:!$("race-countdown").classList.contains("hidden")});
   if(endurance)window.__skyshiftEnduranceProbe=()=>{endurance.sample(frameProfiler,readEnduranceSnapshot,true);return endurance.report();};
   if(smartPerformance)window.__skyshiftSmartPerformanceProbe=()=>{
    const render=enabled=>{

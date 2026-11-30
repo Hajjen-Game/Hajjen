@@ -2,7 +2,7 @@
 export function createRaceHud({UI,uiState,domWrites,ZONE_PALETTES,TRIAL,CIRCUIT,
  challengeDistance,formatTrialTime,formatTrialDelta,updateGhostDelta,curvatureAt,
  sectorAt,isAurora,isVault,gripApexCue,GRIP_APEX,riskCueAt,AIR_TRICKS,bankDegreesAt,
- event,flashToast,cleanRaceHud=false}){
+ event,flashToast,cleanRaceHud=false,stationaryCountdown=false}){
  let gripCueVisible=false,gripCueSeconds=0,gripCueDisplays=0;
  function reset(){gripCueVisible=false;gripCueSeconds=0;gripCueDisplays=0;}
  function advance(dt){if(gripCueVisible)gripCueSeconds+=dt;}
@@ -31,7 +31,8 @@ export function createRaceHud({UI,uiState,domWrites,ZONE_PALETTES,TRIAL,CIRCUIT,
   UI.trialDelta.classList.toggle("behind",delta!==null&&delta>.04);
  }
  // Compare with baseline handling-lab speed (22 m/s), not new speed.
- domWrites.text(UI.speed,cleanRaceHud?Math.round(flight.currentSpeed*3.6)+" km/h":(flight.currentSpeed/22).toFixed(2)+"×");
+ const displayedSpeed=stationaryCountdown&&uiState.mode==="countdown"?0:flight.currentSpeed;
+ domWrites.text(UI.speed,cleanRaceHud?Math.round(displayedSpeed*3.6)+" km/h":(displayedSpeed/22).toFixed(2)+"×");
  // The old JUMP button is a contextual TRICK key only on approach/airborne.
  // JUMP stays in the DOM for later design decisions, but GRIP is now
  // the only visible right-thumb input, both on the road and in the air.

@@ -135,3 +135,16 @@
 
 /* Fixed 0.30.4.1 HUD: no moving compositor layer hint, unchanged shield color/opacity. */
 .hud-focus-0304 .shield-arcs.shield-arcs-fixed{will-change:auto}
+
+/* 0.30.7 — shared race presentation. Preserve the grid for stable centering. */
+#app.race-start-0307{background:#050914}
+#app.race-start-0307 #game{background:#050914}
+.hud.hud-v21.hud-compact-0292.hud-focus-0304.dual-surface-live .hud-right{visibility:hidden}
+.race-start-0307 .race-countdown{color:#eafaff;text-shadow:none}
+.race-start-0307 .race-countdown-kicker{font-size:clamp(9px,1.8vh,13px);letter-spacing:.34em;color:#9bdde9;background:#07141edb;padding:5px 15px;border-top:1px solid #64d5e566}
+.race-start-0307 .race-countdown strong{min-width:clamp(124px,24vh,200px);padding:4px 22px 9px;background:linear-gradient(180deg,#0d2634e6,#07111ce8);border-top:2px solid #a2edfa;border-bottom:1px solid #69b7ca88;font-size:clamp(58px,15vh,120px);font-weight:800;letter-spacing:.035em;text-shadow:0 0 12px #73d6ef70}
+.race-start-0307 .race-countdown::after{content:"";width:clamp(124px,24vh,200px);height:4px;margin-top:8px;background:linear-gradient(to right,#68dbe9 0 30%,transparent 30% 35%,#68dbe9 35% 65%,transparent 65% 70%,#68dbe9 70% 100%);opacity:.9}
+.race-start-0307 .race-countdown[data-stage="2"]::after{background:linear-gradient(to right,#244453 0 30%,transparent 30% 35%,#68dbe9 35% 65%,transparent 65% 70%,#68dbe9 70% 100%)}
+.race-start-0307 .race-countdown[data-stage="1"]::after{background:linear-gradient(to right,#244453 0 30%,transparent 30% 35%,#244453 35% 65%,transparent 65% 70%,#68dbe9 70% 100%)}
+.race-start-0307 .race-countdown-go strong{color:#a7ffde;border-color:#76edc2;text-shadow:0 0 12px #76edc260}
+.race-start-0307 .race-countdown-go::after{background:#76edc2}

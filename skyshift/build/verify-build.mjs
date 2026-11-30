@@ -111,7 +111,9 @@ async function walkAssets(dir,rel='assets'){
   }
  }
 }
-await walkAssets(join(source,'assets'));
+const sourceAssetRoot=join(source,'assets');
+const sourceAssetEntries=await readdir(sourceAssetRoot).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+if(sourceAssetEntries!==null)await walkAssets(sourceAssetRoot);
 for(const path of comparisonOnlyWorldAssets){
  const a=readArchivedWorldAsset('skyshift/'+path);
  const recorded=report.comparisonAssets.find(f=>f.path===path);

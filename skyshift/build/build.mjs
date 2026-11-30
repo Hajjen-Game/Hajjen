@@ -153,7 +153,11 @@ for(const path of comparisonOnlyWorldAssets){
  const b=readArchivedWorldAsset('skyshift/'+path);
  comparisonAssets.push({path,bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});
 }
-await cp(join(source,'assets'),join(dist,'assets'),{recursive:true,
+// Git does not track empty directories. The last production model is retired;
+// copy any future assets normally, but accept a genuinely absent asset root.
+const assetRoot=join(source,'assets');
+const assetEntries=await readdir(assetRoot).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
+if(assetEntries!==null)await cp(assetRoot,join(dist,'assets'),{recursive:true,
  filter:p=>!isRetiredShipAsset(p)&&!comparisonOnlyWorldAssets.includes(relative(source,p).replaceAll('\\','/'))});
 const files=[];
 async function walk(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await walk(p);else{const b=await readFile(p);files.push({path:relative(dist,p).replaceAll('\\','/'),bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});}}}

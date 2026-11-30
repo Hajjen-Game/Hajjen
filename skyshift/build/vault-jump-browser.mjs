@@ -14,8 +14,8 @@ const live=process.argv[2];
 const browserProfile=process.env.SKYSHIFT_CURRENT_BROWSER_PROFILE||'all';
 assert.ok(['all','vault-desktop','vault-mobile','rift'].includes(browserProfile),'Unknown current browser profile: '+browserProfile);
 const vaultMemories=browserProfile==='all'?(live?[8]:[8,4]):browserProfile==='vault-desktop'?[8]:browserProfile==='vault-mobile'?[4]:[];
-const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.7.1';
-const surfaceShield=['0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),refinedShield=['0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),dualShield=['0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release),sharpShield=['0.30.6.1','0.30.7','0.30.7.1'].includes(release),polishedStart=['0.30.7','0.30.7.1'].includes(release);
+const release=['0.30.1','0.30.2','0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(process.env.SKYSHIFT_GRIP_RELEASE)?process.env.SKYSHIFT_GRIP_RELEASE:'0.30.8';
+const surfaceShield=['0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release),refinedShield=['0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release),dualShield=['0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release),sharpShield=['0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release),polishedStart=['0.30.7','0.30.7.1','0.30.8'].includes(release);
 const shieldExperiment=['0.30.4','0.30.4.1'].includes(release),fixedShield=release==='0.30.4.1';
 const server=live?null:spawn('python3',['-m','http.server','8926','--bind','127.0.0.1','--directory',join(here,'site')],{stdio:'ignore'});
 let browser;
@@ -179,8 +179,11 @@ try{
     Object.defineProperty(navigator,'deviceMemory',{configurable:true,get:()=>m});
     // Browser integration tests validate API wiring, not a physical motor.
     Object.defineProperty(navigator,'vibrate',{configurable:true,value:()=>true});
+    // Real browser migration of a previously equipped, retired hull.
+    try{if(!localStorage.getItem('skyshift-fleet-v010'))localStorage.setItem('skyshift-fleet-v010',JSON.stringify({version:1,clears:7,selected:'stingray'}));}catch{}
    },memory);
-   const page=await context.newPage(),errors=[];
+   const page=await context.newPage(),errors=[],retiredRequests=[];
+   page.on('request',r=>{if(/stingray|ship-hero-loader/i.test(r.url()))retiredRequests.push(r.url());});
    page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('renderer crash'));
    page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|shader error|INVALID_OPERATION|context lost|startup failed/i.test(m.text()))errors.push(m.text());});
    const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
@@ -200,6 +203,8 @@ try{
    await page.locator('#settings-back-btn').click();
    await page.locator('#hangar-btn').click();
    assert.equal(await page.locator('#fleet-preview-mode').textContent(),'SHIP SELECTION');
+   assert.deepEqual(await page.locator('[data-fleet-card]').evaluateAll(rows=>rows.map(e=>e.dataset.fleetCard)),['manta']);
+   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('skyshift-fleet-v010'))),{version:1,clears:7,selected:'manta'});
    await page.locator('#hangar-back').click();
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),'menu');
    await page.screenshot({path:join(out,'instant-menu-'+memory+'GB.png')});
@@ -427,6 +432,8 @@ try{
    assert.equal(endurance.temperatureC,null);assert.ok(endurance.samples.length>0);
    assert.ok(endurance.samples.at(-1).viewportCss.width>0);
    assert.deepEqual(errors,[],'real game errors');
+   assert.deepEqual(retiredRequests,[],'retired hull request');
+   assert.equal(await page.evaluate(()=>window.__skyshiftFleetProbe().activeShipId),'manta');
    reports.push({memory,boot,countdown:{frozen,launched},probe,frames,layout,endurance,comparisons,advanced,velocity,mantaHangar,mantaRace,clearanceProof,telemetryBenchmark});
   }finally{await context.close();}
  }
@@ -434,7 +441,8 @@ try{
  if(browserProfile==='all'||browserProfile==='rift'){
  const riftContext=await browser.newContext({viewport:{width:1280,height:720}});
  try{
-  const page=await riftContext.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await riftContext.newPage(),errors=[],retiredRequests=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(/stingray|ship-hero-loader/i.test(r.url()))retiredRequests.push(r.url());});
   page.on('console',m=>{if(m.type()==='error'&&/THREE.WebGLProgram|shader error|INVALID_OPERATION|context lost|startup failed/i.test(m.text()))errors.push(m.text());});
   const url=new URL(live||'http://127.0.0.1:8926/skyshift/');
   url.search='track=rift&v='+release+'&vaultJumpSmoke=1';
@@ -442,6 +450,7 @@ try{
   await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:80000});
   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined,null,{timeout:30000});
   assert.equal(await page.locator('#track-picker').inputValue(),'rift');
+  assert.deepEqual(await page.locator('[data-fleet-card]').evaluateAll(rows=>rows.map(e=>e.dataset.fleetCard)),['manta']);
   await page.locator('#start-btn').click();
   await page.waitForFunction(()=>window.__skyshiftPerfProbe?.().state==='playing',null,{timeout:260000});
   const proof=await page.evaluate(()=>window.__skyshiftRiftProof());
@@ -452,11 +461,11 @@ try{
   assert.equal(proof.id,'neon-rift-0300');assert.equal(proof.track,'rift');
   assert.equal(proof.lap,3400);assert.equal(proof.race,10200);assert.equal(proof.gaps.length,2);
   assert.ok(proof.pmrem);assert.equal(proof.recordKey,'skyshift-zone-wave-best-rift-0300');
-  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release));
+  assert.equal(proof.groundClearance,false);assert.equal(proof.adaptiveGrip,release==='0.30.1');assert.equal(proof.lateralThrustGrip,release!=='0.30.1');assert.equal(proof.terrainPitchEnabled,['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release));
   proof.adaptiveGripProof=release==='0.30.1'?verifyAdaptiveGrip(await page.evaluate(()=>window.__skyshiftAdaptiveGripProof()),'rift-banked'):verifyLateralGrip(await page.evaluate(()=>window.__skyshiftLateralGripProof()),'rift-banked');
   assert.ok(Math.abs(proof.adaptiveGripProof.bankDegrees)>27,'Rift proof must be on the actual banked apex');
   assert.ok(proof.bankDegrees.some(x=>Math.abs(x)>27));assert.equal(proof.elevation.rise,50);
-  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1'].includes(release)){
+  if(['0.30.3','0.30.4','0.30.4.1','0.30.5','0.30.5.1','0.30.6','0.30.6.1','0.30.7','0.30.7.1','0.30.8'].includes(release)){
    const pitch=await page.evaluate(()=>window.__skyshiftTerrainPitchProof());
    assert.equal(pitch.rows.length,4);assert.ok(pitch.rows.some(r=>r.grade>.08));assert.ok(pitch.rows.some(r=>r.grade<-.08));
    assert.ok(pitch.rows.some(r=>Math.abs(r.oldNose-r.grade)>.1),'old world-X pitch must exhibit the defect');
@@ -477,6 +486,8 @@ try{
    }
   }
   assert.deepEqual(errors,[]);
+  assert.deepEqual(retiredRequests,[],'retired hull request in Rift');
+  assert.equal(await page.evaluate(()=>window.__skyshiftFleetProbe().activeShipId),'manta');
   writeFileSync(join(out,'rift-proof.json'),JSON.stringify(proof,null,2));
  }finally{await riftContext.close();}
  }

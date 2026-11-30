@@ -8,6 +8,7 @@ import {historicalExists} from './legacy-retirement-l1a.mjs';
 import {resolve,dirname,relative,basename,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {inventory} from './dependency-inventory-v2.mjs';
+import {retiredShipProductionModules} from '../../build/retired-ship-sources.mjs';
 import {expectedRootPaths,rootRelocations} from './root-count-contract.mjs';
 const repo=fileURLToPath(new URL('../../../',import.meta.url));
 const root=resolve(repo,'skyshift');
@@ -87,7 +88,8 @@ test('reviewed root relocations have a single tracked owner and preserve source 
   assert.ok(!tracked.has(f.oldPath)&&!existsSync(resolve(repo,f.oldPath)),f.oldPath+' duplicate or stale root');
   if(closedRelocation(f)){assert.ok(!graph.has(f.newPath));continue;}
   assert.ok(tracked.has(f.newPath)&&existsSync(resolve(repo,f.newPath)),f.newPath+' missing owner');
-  assert.equal(graph.has(f.newPath),f.sourceReachableBefore,f.newPath+' source graph membership changed');
+  const expectedReachable=retiredShipProductionModules.includes(f.newPath.slice('skyshift/'.length))?false:f.sourceReachableBefore;
+  assert.equal(graph.has(f.newPath),expectedReachable,f.newPath+' source graph membership changed without approved retirement');
  }
  for(const p of paths.filter(p=>p.startsWith('.github/workflows/')&&/\.ya?ml$/.test(p))){
   const s=readFileSync(resolve(repo,p),'utf8');
@@ -145,6 +147,12 @@ test('pinned archived ship source relocations preserve exact source identity',()
   // Undo only the exact reviewed additions, then verify both original hashes.
   // All other edits still fail the historic identity check.
   const approved={
+   // Owner retired the alternate hull. Reverse only the three exact edits to retain the Manta wingtip identity guard.
+   'skyshift/ships/wingtip-contrails-v0106.mjs':[
+    ['import {MANTA_WING_OUTLINE} from "./manta-blade-v0484.mjs";\nimport {STINGRAY_WING} from "./stingray-evo-v0104.mjs";\n\nexport const WINGTIP_CONTRAILS','import {MANTA_WING_OUTLINE} from "./manta-blade-v0484.mjs";\n\nexport const WINGTIP_CONTRAILS'],
+    ['// A single point per tip, obtained from the actual wing outlines:\n// Manta = +/-2.90m; Stingray = +/-3.20m. At Manta\'s vertical clipped\n// extreme, use the midpoint of its two outline vertices.\nexport function wingtipAnchor(variant="manta"){\n const stingray=variant==="stingray";\n const outline=stingray?STINGRAY_WING:MANTA_WING_OUTLINE;','// A single point per tip from the actual Manta wing outline (+/-2.90m).\n// At the vertical clipped extreme use the midpoint of its two vertices.\nexport function wingtipAnchor(variant="manta"){\n const outline=MANTA_WING_OUTLINE;'],
+    ['  y:stingray?.252:.194});','  y:.194});']
+   ],
    // 0.29.5.2: reverse only the exact reviewed exhaust changes; retain the archived identity.
    'skyshift/ships/engine-trails-v01346.mjs':[
     [
@@ -196,33 +204,10 @@ test('pinned archived ship source relocations preserve exact source identity',()
  }
 });
 
-test('relocated ship loaders retain exact source asset URLs and parser resource base',async()=>{
- const {createShipArtController:current}=await import('../../ships/ship-hero-loader-v01342.mjs');
- const {createShipArtController:preview}=await import('../../ships/ship-hero-loader-v0132.mjs');
- const expectedBase=new URL('../../assets/ships/',import.meta.url).href;
- const craft={ship:{}};
- for(const [factory,search,expected] of [
-  [current,'',['stingray-evo-hero-v4.gltf']],
-  [current,'?shipArt=blender',['stingray-evo-hero-v4.glb']],
-  [preview,'?shipArt=hero',['stingray-evo-hero-v1.glb','stingray-evo-hero-v1.gltf']]
- ]){
-  const seen=[];
-  const ctrl=factory({},{search,currentCraft:()=>craft,currentShipId:()=>'stingray',
-   fetchAsset:async url=>{seen.push(url.href);return {ok:false,status:404};}});
-  await ctrl.onCraftBuilt(craft,'stingray');
-  assert.deepEqual(seen,expected.map(name=>new URL(name,expectedBase).href));
-  assert.equal(ctrl.state.status,'fallback');
-  ctrl.dispose();
- }
- for(const [factory,search] of [[current,''],[preview,'?shipArt=hero']]){
-  let parsedBase;
-  const ctrl=factory({},{search,currentCraft:()=>craft,currentShipId:()=>'stingray',
-   fetchAsset:async()=>({ok:true,text:async()=>'fixture',arrayBuffer:async()=>new ArrayBuffer(1)}),
-   loaderFactory:async()=>({parse(_source,base,_ok,fail){parsedBase=base;fail(Error('fixture parse stop'));}})});
-  await ctrl.onCraftBuilt(craft,'stingray');
-  assert.equal(parsedBase,expectedBase);
-  assert.equal(ctrl.state.status,'fallback');ctrl.dispose();
- }
+test('retired hull modules never re-enter the actual current game graph',()=>{
+ for(const p of retiredShipProductionModules)assert.ok(!graph.has('skyshift/'+p),p+' retired hull in active source');
+ const html=readFileSync(resolve(root,'index.html'),'utf8');
+ assert.deepEqual([...html.matchAll(/data-fleet-card="([^"]+)"/g)].map(m=>m[1]),['manta']);
 });
 
 // Exact historical evidence is allowed only through the pinned read-only archive.

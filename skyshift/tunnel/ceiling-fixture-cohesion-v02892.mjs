@@ -49,7 +49,7 @@ export function panelSeamPoint02892(positionAt,s,side,kind,offset=0){
 // endpoints. Separate low-alpha shoulders stay IN the same physical batch;
 // the fixture is an inset source with a halo, never a floating white T cap.
 export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
- lowMemory=false}={}){
+ lowMemory=false,emissiveMode="classic"}={}){
  if(!THREE?.BufferGeometry||!THREE?.Float32BufferAttribute)
   throw Error("0.28.9.2 real Three buffer geometry required");
  const positions=[],colors=[],arc=[],alpha=[],warm=[];
@@ -84,12 +84,14 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
    const s0=start+(end-start)*i/steps,
     s1=start+(end-start)*(i+1)/steps,
     f0=fade(s0),f1=fade(s1);
-   quad(s0,s1,side,kind,isWarm,-.075,.075,
+   const coreWidth=emissiveMode==="neon"?.115:emissiveMode==="hybrid"?.095:.075;
+   const haloWidth=emissiveMode==="neon"?.30:emissiveMode==="hybrid"?.37:.43;
+   quad(s0,s1,side,kind,isWarm,-coreWidth,coreWidth,
     .98*f0,.98*f0,.98*f1,.98*f1);
    cores++;
    // Recessed semi-transparent roll-off, no freestanding diffuse box.
    for(const [a,b,x,y] of [
-    [-.43,-.075,.015,.23],[.075,.43,.23,.015]]){
+    [-haloWidth,-coreWidth,.015,.23],[coreWidth,haloWidth,.23,.015]]){
     quad(s0,s1,side,kind,isWarm,a,b,
      x*f0,y*f0,x*f1,y*f1);
     haloQuads++;
@@ -166,7 +168,7 @@ export function patchCeilingFixtureShader02892(vertex,fragment){
 const inactive=reason=>({active:false,reason,updateWave(){},
  stats:()=>({active:false,version:"0.28.9.2",reason}),dispose(){}});
 export function installCeilingFixtureCohesion02892(THREE,section,positionAt,module,{
- enabled=false,lowMemory=false,trackLength=3400
+ enabled=false,lowMemory=false,trackLength=3400,emissiveMode="classic"
 }={}){
  if(!enabled)return inactive("classic or older release");
  const model=section?.getObjectByName?.(MODEL);
@@ -176,7 +178,7 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
   !Number.isFinite(module?.start)||!Number.isFinite(module?.scale)||
   !Number.isFinite(trackLength)||trackLength<=0)
   throw Error("0.28.9.2 original cove, real sampler or module missing");
- const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory});
+ const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory,emissiveMode});
  if(generated.cyanStrips!==20||generated.warmStrips!==20)
   throw Error("0.28.9.2 original two-sided source cadence lost");
  const oldGeometry=mesh.geometry,material=mesh.material;

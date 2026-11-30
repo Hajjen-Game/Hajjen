@@ -193,4 +193,5 @@ jobs:
           node --test skyshift/tests/unit/curve-surface-continuity-v02896.test.mjs
           node --test skyshift/tests/unit/build-version-v02204.test.mjs
           node --test skyshift/tests/unit/fleet-v010.test.mjs
+          node --test skyshift/tests/unit/emissive-tunnel-v0309.test.mjs
           node --test skyshift/tests/architecture/ci-change-scope-v3.test.mjs

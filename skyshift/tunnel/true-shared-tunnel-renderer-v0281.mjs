@@ -1,4 +1,5 @@
 import {installColorWaveEmitter} from "./color-wave-emitter.mjs";
+import {installEmissiveTunnel0309} from "./emissive-tunnel-experiment-v0309.mjs";
 // SKYSHIFT 0.28.1 — True Shared Tunnel Renderer.
 // Reuse the ACTUAL approved Skyline material/geometry/light installer on
 // banked sections of any course. No separately sculpted Vault look-alike.
@@ -292,7 +293,7 @@ export function installTrueSharedTunnelRenderer0281(THREE,world,{
   policy:legacyTunnelPolicy0281(lowMemory)});
 }
 export function installConfiguredSharedTunnel(THREE,world,{
- track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false
+ track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false,emissiveMode="classic"
 }={}){
  const modules=planConfiguredTunnelModules0281(trackLength,sections);
  const style=validateSharedTunnelPolicy(policy,trackLength);
@@ -400,7 +401,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
    // banked 368m Skyline authoring, remapped to Vault global zone-wave arc.
    item.ceiling=installCeilingFixtureCohesion02892(THREE,section,
     frameSampler,module,{
-     enabled:ceilingFixtures02892,lowMemory,trackLength
+     enabled:ceilingFixtures02892,lowMemory,trackLength,emissiveMode
     });
    if(ceilingFixtures02892&&!item.ceiling.active)
     throw Error("0.28.9.2 seam fixtures unavailable in module "+module.index);
@@ -426,11 +427,13 @@ export function installConfiguredSharedTunnel(THREE,world,{
     installColorWaveEmitter(THREE,section.children.find(x=>x.name.includes("native straight ONLY cyan edge inlays")),module,"secondary",trackLength),
     installColorWaveEmitter(THREE,section.children.find(x=>x.name==="SKYSHIFT 0.28.1 / original joined amber arch feet"),module,"highlight",trackLength)
    ].filter(Boolean);
+   item.emissive=installEmissiveTunnel0309(section,{mode:emissiveMode,lowMemory});
    frameSampler.clear?.();
   }
   world.add(root);
  }catch(error){
   for(const item of installed.reverse()){
+   item.emissive?.dispose?.();
    item.colorWave?.forEach(x=>x.dispose());
    item.waveCove?.dispose?.();
    item.archOptics?.dispose?.();
@@ -454,6 +457,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
  return Object.freeze({
   active:true,modules,policy:style,root,
   colorWaveStats:()=>installed.flatMap(x=>(x.colorWave??[]).map(y=>y.stats())),
+  emissiveExperimentStats:()=>({mode:emissiveMode,modules:installed.map(x=>x.emissive?.stats?.())}),
   updateWave(wave){for(const item of installed){
    item.source.updateWave?.(wave);
    item.ceiling?.updateWave?.(wave);
@@ -612,7 +616,8 @@ export function installConfiguredSharedTunnel(THREE,world,{
   dispose(){
    if(disposed)return;disposed=true;
    for(const item of installed.reverse()){
-    item.colorWave?.forEach(x=>x.dispose());
+    item.emissive?.dispose?.();
+   item.colorWave?.forEach(x=>x.dispose());
    item.waveCove?.dispose?.();
     item.archOptics?.dispose?.();
     item.ceiling?.dispose?.();

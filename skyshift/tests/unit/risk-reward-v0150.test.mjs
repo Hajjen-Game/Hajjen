@@ -122,7 +122,7 @@ test("normal Time Trial PBs use a NEW fingerprint, older ghost remains in storag
  assert.equal(TIME_TRIAL_0150.laps,TIME_TRIAL_0130.laps);
  assert.equal(RISK_REWARD_0150.physicsSteeringUnchanged,true);
 });
-test("active 0.15.0 retains Manta/Stingray steering, Challenge medals, and real player boost",()=>{
+test("active 0.15.0 retains shared steering, Challenge medals, and real player boost",()=>{
  const game=read("./legacy/game/game-v0150.mjs"),trial=read("./tracks/trials/trial-v0150.mjs");
  assert.match(game,/from "\.\/trial-v0150\.mjs"/);
  assert.match(game,/ship\.rotation\.z=naturalRoll;/);

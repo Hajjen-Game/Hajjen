@@ -33,7 +33,7 @@ The following test files were relocated with **only static import path adjustmen
 - `cinematic-space-lighting-v0170.test.mjs`
 - `ship-hero-loader-v0133.test.mjs`
 - `ship-hero-loader-v0134.test.mjs`
-- `ship-hero-loader-v01342.test.mjs`
+- `ship-source-cache.test.mjs` — generic source cache; retired hull loader tests removed in 0.30.8.
 - `unified-flight-v0112.test.mjs`
 - `visual-fidelity-v0113.test.mjs`
 - `visual-fidelity-v0114.test.mjs`

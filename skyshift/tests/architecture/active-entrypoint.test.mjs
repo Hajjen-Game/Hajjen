@@ -139,7 +139,7 @@ test('current time-trial module preserves a PB through ghost toggle, abandonment
     const config=tt.TIME_TRIAL_0160;
     assert.equal(config.trackRevision,selection.ACTIVE_TRACK_0160.trackRevision);
     const data=new Map(),storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,String(value)),removeItem:key=>data.delete(key)};
-    const start=()=>tt.startTimeTrial(tt.createTimeTrialState(),{mode:'time-trial',storage,ship:'stingray'});
+    const start=()=>tt.startTimeTrial(tt.createTimeTrialState(),{mode:'time-trial',storage,ship:'manta'});
     const pose=(elapsed,s)=>({elapsed,s,worldX:s*.6,y:1.5,worldZ:s*.35+12*Math.sin(elapsed/8),heading:.5,roll:0,pitch:0});
     const run=(duration,falls=0)=>{
       const st=start(),steps=Math.round(duration*10);
@@ -158,7 +158,7 @@ test('current time-trial module preserves a PB through ghost toggle, abandonment
     tt.captureTimeTrialSample(unfinished,pose(0,0));
     tt.captureTimeTrialSample(unfinished,pose(.2,10));
     // resetFlight calls startTimeTrial, not a PB write.
-    tt.startTimeTrial(unfinished,{mode:'time-trial',storage,ship:'stingray',ghostEnabled:false});
+    tt.startTimeTrial(unfinished,{mode:'time-trial',storage,ship:'manta',ghostEnabled:false});
     assert.equal(unfinished.active.samples.length,0);
     assert.equal(unfinished.previousBest.duration,150);
     assert.equal(data.get(config.storageKey),saved);
@@ -425,7 +425,7 @@ function memory(){
  return {db,getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,String(v)),
   removeItem:k=>db.delete(k)};
 }
-function fixture(store,{duration=151,ship="stingray",grounded=true}={}){
+function fixture(store,{duration=151,ship="manta",grounded=true}={}){
  const st=createTimeTrialState();
  startTimeTrial(st,{mode:"time-trial",storage:store,ship});
  const laps=[65,47,39].map(x=>x*duration/151);
@@ -447,14 +447,14 @@ function fixture(store,{duration=151,ship="stingray",grounded=true}={}){
 }
 test("current ghost: Time Trial is an actual independent three lap mode",()=>{
  const st=createTimeTrialState(),store=memory();
- startTimeTrial(st,{storage:store,mode:"standard",ship:"stingray"});
+ startTimeTrial(st,{storage:store,mode:"standard",ship:"manta"});
  assert.equal(st.mode,"standard");
  assert.equal(st.previousBest,null);
  assert.equal(captureTimeTrialSample(st,{elapsed:1,s:100}),false);
  assert.equal(finishTimeTrial(st,{won:true,elapsed:151}),null);
- startTimeTrial(st,{storage:store,mode:"time-trial",ship:"stingray"});
+ startTimeTrial(st,{storage:store,mode:"time-trial",ship:"manta"});
  assert.equal(st.mode,"time-trial");
- assert.equal(st.active.ship,"stingray");
+ assert.equal(st.active.ship,"manta");
  assert.equal(TIME_TRIAL_0160.timeTrialSameFlightPhysics,true);
 });
 test("current ghost: three laps record a locally saved valid real trajectory",()=>{
@@ -467,7 +467,7 @@ test("current ghost: three laps record a locally saved valid real trajectory",()
  assert.ok(x.stored);
  assert.equal(x.stored.duration,151);
  assert.equal(x.stored.laps.length,3);
- assert.equal(x.stored.ship,"stingray");
+ assert.equal(x.stored.ship,"manta");
  assert.ok(store.db.get(TIME_TRIAL_0160.storageKey).length<
   TIME_TRIAL_0160.maxStorageChars);
  assert.ok(x.stored.samples.at(-1)[1]>=10200-1);

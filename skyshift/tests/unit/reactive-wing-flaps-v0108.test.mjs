@@ -13,8 +13,8 @@ const tick=(st,seconds,dt,view)=>{
  for(let i=0;i<Math.round(seconds/dt);i++)stepFlapState(st,dt,view);
  return st;
 };
-test("two model-specific plates sit INSIDE real wing outlines",()=>{
- for(const variant of ["manta","stingray"]){
+test("two Manta plates sit INSIDE real wing outlines",()=>{
+ for(const variant of ["manta"]){
   const left=flapMount(variant,-1),right=flapMount(variant,1);
   assert.equal(left.x,-right.x);
   assert.equal(left.y,right.y);
@@ -98,7 +98,7 @@ function fakeThree(){
 }
 test("real 3D meshes raise trailing edges and brighten the correct glow",()=>{
  const THREE=fakeThree(),ship=new THREE.Group();
- for(const variant of ["manta","stingray"]){
+ for(const variant of ["manta"]){
   const fx=installReactiveWingFlaps(THREE,ship,{variant});
   assert.equal(fx.stats().wingCount,2);
   const assemblies=ship.children.slice(-2);
@@ -124,7 +124,7 @@ test("real 3D meshes raise trailing edges and brighten the correct glow",()=>{
   fx.dispose();
  }
 });
-test("production installs new flap system on both ships, not old floating vanes",()=>{
+test("historical integration retains the original flap system, not old floating vanes",()=>{
  const game=src("./legacy/game/game-v0108.mjs");
  const page=src("./index.html");
  const boot=src("./legacy/boot/boot-v0108.js");

@@ -69,13 +69,12 @@ test("the ACTUAL 120Hz physics responds at the half-power GRIP factor",()=>{
   assert.ok(gripped.yawRate>normal.yawRate);
  }
 });
-test("only new gameplay imports change: Manta, Stingray, camera and track intact",()=>{
+test("only new gameplay imports change: Manta, camera and track intact",()=>{
  const s=read("./legacy/game/game-v01348.mjs");
  assert.match(s,/from "\.\/trial-v01348\.mjs"/);
  assert.match(s,/const result=stepFlight\(flight,dt,\{steer,grip:gripHeld\}\)/);
  assert.match(s,/ship\.rotation\.z=naturalRoll;/);
  assert.match(s,/engine-trails-v01346\.mjs/);
- assert.match(s,/stingray-presentation-v01347\.mjs/);
  assert.doesNotMatch(s,/stableStingrayVisualRoll|const visualLift=activeShipId/);
  assert.equal(tuned.gripAvailableOnFirstLap,true);
 });

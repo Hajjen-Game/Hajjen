@@ -197,7 +197,7 @@ test('EF04 race session owns real pose, time trial lifecycle and persistent pref
  session.selectMode({endS:20});session.start('manta');session.record(flight,true);
  assert.equal(session.trial.samplesWritten,0);assert.equal(session.finish(true,flight),null);
  assert.equal(data.get(config.storageKey),saved);
- session.selectMode(null);session.start('manta');session.start('stingray');
+ session.selectMode(null);session.start('manta');session.start('manta');
  assert.equal(data.get(config.storageKey),saved);
  assert.equal(session.ghostEnabled,false);
  assert.equal(readLegacyRaceBest(store),0);assert.equal(updateLegacyRaceBest(store,true,40),40);

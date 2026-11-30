@@ -5,3 +5,11 @@ Owner requested permanent retirement of Stingray from the hangar, game and tests
 Remove Stingray card, unlock message, runtime procedural/hero loader, showroom rig, tail animation, alternate wingtip/flap/polish parameters and obsolete diagnostics. Preserve the existing Manta craft, shaders, engine sockets, camera and flight solver. Legacy ghost is already a split-tail Manta-like mesh; only rename the object. Replace real resource ownership swap exercise with real Manta rebuilds and retain context-loss/recovery/teardown assertions. Historical archive identities remain evidence, not player options.
 
 CI and physical-device acceptance pending.
+
+## Retirement inventory
+
+Removed 22 tracked files, including all four checked-in Stingray model assets, the nine dedicated Blender pipeline/validator files, eight dedicated unit/browser test files, and the ship-art build workflow. Two generic source-cache tests were transferred to `ship-source-cache.test.mjs`; Manta wingtip, wing-flap, fleet and time-trial tests retained/adapted. Current WebGL validates the migrated old selection and absence of old hull requests on both tracks; lifecycle validates three real Manta rebuilds, context loss, recovery and teardown.
+
+The old 0.20.x raw comparison entry sources and their ten historical ship-related source modules remain in the repository as compatibility dependencies / pinned migration evidence. Their hull choice is unavailable through the shared fleet, the comparison Hangar card and unlock prompt are removed, and the production dependency-closure guard explicitly excludes the retired sources. No model assets remain in the current repository or production artifact. Prior complete source remains recoverable only from Git history; no historical rollback is an active player option. Do not remove historical source dependencies blindly; the owner request covers the active game and obsolete tests. A future historical-source archival pass would remove those remaining raw comparison dependencies, not reintroduce the hull.
+
+Ordinary gameplay tests remain in CI 3.0; because this change touches shared ship/asset sources, the historical visual workflow may run additional graphics checks. Main historical track-test body kept in exact sync with normal main workflow. No physical device testing performed yet.

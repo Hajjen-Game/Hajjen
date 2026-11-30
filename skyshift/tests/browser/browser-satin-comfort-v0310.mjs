@@ -1,0 +1,71 @@
+import {spawn} from "node:child_process";
+import {existsSync,mkdirSync,writeFileSync} from "node:fs";
+import {setTimeout as sleep} from "node:timers/promises";
+import {chromium} from "playwright-core";
+import {PNG} from "pngjs";
+const executable=[process.env.CHROME_PATH,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/usr/bin/chromium"].filter(Boolean).find(existsSync);
+if(!executable)throw Error("Chrome required");
+const server=spawn("python3",["-m","http.server","8879","--bind","127.0.0.1","--directory","skyshift/build/dist"],{stdio:"ignore"});
+let browser;const report=[];const reference=new Map();mkdirSync("skyshift-0310-proof",{recursive:true});
+try{
+ await sleep(600);
+ browser=await chromium.launch({executablePath:executable,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ for(const [track,memory,mode] of [["vault",8,"classic"],["vault",8,"satin"],["vault",4,"classic"],["vault",4,"satin"],["rift",4,"classic"],["rift",4,"satin"]]){
+  const page=await browser.newPage({viewport:{width:1536,height:870}});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
+  await page.addInitScript(memory=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>memory}),memory);
+  await page.goto("http://127.0.0.1:8879/?track=vault"+(track==="rift"?"&course=rift":"")+"&v=0.30.8&vaultJump=1&satinComfortSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1&vaultJumpSmoke=1"+(mode==="classic"?"":"&visualComfort="+mode),{waitUntil:"domcontentloaded",timeout:90000});
+  console.log("0310 start",track,memory,mode);
+  try{
+   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:30000});
+   if(await page.evaluate(()=>window.__skyshiftBoot?.phase==="failed"))throw Error("menu boot failed");
+   await page.locator("#start-btn").click();
+   await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:220000});
+   const boot=await page.evaluate(()=>window.__skyshiftBoot);
+   if(boot.phase!=="ready")throw Error("race boot failed "+JSON.stringify(boot));
+   await page.waitForFunction(()=>window.__skyshiftSatinComfortProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:40000});
+  }catch(e){
+   const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,probe:window.__skyshiftSatinComfortProbe?.(),perf:window.__skyshiftPerfProbe?.()?.state,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);
+   writeFileSync("skyshift-0310-proof/failure.json",JSON.stringify({track,memory,mode,state,errors,message:String(e)},null,2));
+   await page.screenshot({path:"skyshift-0310-proof/failure.png",timeout:10000}).catch(()=>{});
+   throw Error(JSON.stringify({track,memory,mode,state,errors,message:String(e)}));
+  }
+  const pose=await page.evaluate(()=>window.__skyshiftTrackRepairTeleport(165));
+  if(pose.track!==track)throw Error("incorrect course "+JSON.stringify(pose));
+  await page.waitForTimeout(800);
+  const proof=await page.evaluate(()=>window.__skyshiftSatinComfortProbe());
+  if(proof.requested!==(mode==="satin")||proof.profile.mode!==mode||!proof.pmrem.active)throw Error(JSON.stringify(proof));
+  if(mode==="satin"){
+   const p=proof.profile;
+   if(!p.active||p.version!=="0.30.10"||p.compiled.tunnel<1||p.compiled.road<1||p.compiled.source<1||p.pmrem.tunnelComfort!==.68||p.addedPasses||p.addedMeshes||p.addedLights)throw Error("actual satin shader not verified "+JSON.stringify(proof));
+   if(!await page.locator("#satin-comfort-badge").isVisible())throw Error("preview identity missing");
+  }
+  const bytes=await page.screenshot({path:"skyshift-0310-proof/"+track+"-"+memory+"gb-"+mode+".png"});
+  const png=PNG.sync.read(bytes),key=track+"-"+memory;
+  const previous=reference.get(key);
+  let visual=null;
+  if(mode==="classic")reference.set(key,png);
+  else{
+   if(!previous||previous.width!==png.width||previous.height!==png.height)throw Error("matched classic reference missing");
+   // Exclude HUD, road and cockpit. Same QA station, camera and profile.
+   let changed=0,total=0,sum=0;
+   for(let y=Math.floor(png.height*.18);y<Math.floor(png.height*.48);y++)for(let x=0;x<png.width;x++){
+    const i=(y*png.width+x)*4;
+    const d=Math.max(...[0,1,2].map(c=>Math.abs(png.data[i+c]-previous.data[i+c])));
+    total++;sum+=d;if(d>=20)changed++;
+   }
+   visual={changedFraction:changed/total,meanMaxChannelDelta:sum/total};
+   console.log("0310 matched image delta",track,memory,JSON.stringify(visual));
+   if(visual.changedFraction<.015)throw Error("satin difference too small "+JSON.stringify(visual));
+   const baseline=report.find(r=>r.track===track&&r.memory===memory&&r.mode==="classic").proof.pmrem;
+   if(Math.abs(proof.pmrem.shipIntensity-baseline.shipIntensity)>1e-8||Math.abs(proof.pmrem.tunnelIntensity/baseline.tunnelIntensity-.68)>1e-6)throw Error("PMREM profile isolation failed");
+   const wave=await page.evaluate(()=>window.__skyshiftColorWaveProof?.());
+   if(!wave?.zones?.length)throw Error("wave proof unavailable");
+   writeFileSync("skyshift-0310-proof/"+key+"-satin-violet.png",Buffer.from(wave.zones[1].png.split(",")[1],"base64"));
+
+  }
+  if(errors.length)throw Error(errors.join("\n"));
+  report.push({track,memory,mode,pose,proof,visual});writeFileSync("skyshift-0310-proof/proof.json",JSON.stringify(report,null,2));
+  await page.close();
+ }
+}finally{await browser?.close();server.kill("SIGTERM");}

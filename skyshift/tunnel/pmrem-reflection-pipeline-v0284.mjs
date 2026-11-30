@@ -96,7 +96,7 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
  if(!THREE?.PMREMGenerator||!renderer?.render||!scene?.traverse||
   !root?.traverse||typeof positionAt!=="function")
   return inactive("real shared original geometry or renderer unavailable");
- let target=null,generator=null,strength=1,shipRouteWeight=1,disposed=false,
+ let target=null,generator=null,strength=1,tunnelComfort=1,shipRouteWeight=1,disposed=false,
   physicalTunnel=0,physicalShip=0,attached=0;
  const restores=[],bound=new WeakSet();
  const bind=(material,profile)=>{
@@ -105,7 +105,7 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
   const previous={map:material.envMap,intensity:material.envMapIntensity};
   const value=profile==="tunnel"?plan.tunnelStrength:plan.shipStrength;
   material.envMap=target.texture;
-  material.envMapIntensity=value*strength*(profile==="ship"?shipRouteWeight:1);
+  material.envMapIntensity=value*strength*(profile==="ship"?shipRouteWeight:tunnelComfort);
   material.needsUpdate=true;attached++;
   if(profile==="tunnel")physicalTunnel++;else physicalShip++;
   restores.push({material,previous,value,profile});
@@ -194,9 +194,10 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
  }
  const applyStrength=()=>{
   for(const item of restores)
-   item.material.envMapIntensity=item.value*strength*(item.profile==="ship"?shipRouteWeight:1);
+   item.material.envMapIntensity=item.value*strength*(item.profile==="ship"?shipRouteWeight:tunnelComfort);
  };
  const setComparison=value=>{strength=clamp(value);applyStrength();};
+ const setTunnelComfort=value=>{tunnelComfort=clamp(value);applyStrength();};
  const updateStation=s=>{
   if(!plan.configured||plan.fullCourse||disposed)return;
   const interval=plan.intervals.find(m=>s>=m.start&&s<=m.end);
@@ -210,7 +211,7 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
    item.material.envMapIntensity=item.value*strength*shipRouteWeight;
  };
  return {
-  active:true,attachShip,detachShip,setComparison,updateStation,
+  active:true,attachShip,detachShip,setComparison,setTunnelComfort,updateStation,
   stats:()=>({
    active:true,version:"0.28.4",track,
    genuinePmrem:true,
@@ -220,7 +221,8 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
    nearMeters:plan.nearMeters,farMeters:plan.farMeters,
    tunnelMaterials:physicalTunnel,shipMaterials:physicalShip,
    materialsBound:attached,lowMemory:plan.lowMemory,
-   strength,tunnelIntensity:plan.tunnelStrength*strength,
+   strength,tunnelIntensity:plan.tunnelStrength*strength*tunnelComfort,
+   ...(tunnelComfort!==1?{tunnelComfort}:{}),
    shipIntensity:plan.shipStrength*strength*shipRouteWeight,
    staticProbe:true,updatesEachFrame:0,
    addedLights:0,addedMeshes:0,addedDrawCalls:0,

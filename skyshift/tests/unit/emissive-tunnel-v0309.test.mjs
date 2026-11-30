@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {emissiveTunnelMode,patchEmissiveTunnel0309,installEmissiveTunnel0309} from "../../tunnel/emissive-tunnel-experiment-v0309.mjs";
 test("normal shared links and historical releases do not activate the experiment",()=>{
  for(const q of ["","?track=vault&v=0.30.8","?track=rift&v=0.30.8","?track=vault&v=0.30.5&emissiveTunnel=neon","?track=skyline&v=0.30.8&emissiveTunnel=neon","?track=vault&v=0.30.8&emissiveTunnel=unknown"])assert.equal(emissiveTunnelMode(q),"classic");
- for(const track of ["vault","rift"])for(const mode of ["neon","hybrid"])assert.equal(emissiveTunnelMode("?track="+track+"&v=0.30.8&emissiveTunnel="+mode),mode);
+ for(const track of ["vault","rift"])for(const mode of ["neon","hybrid","rebuild"])assert.equal(emissiveTunnelMode("?track="+track+"&v=0.30.8&emissiveTunnel="+mode),mode);
  assert.equal(installEmissiveTunnel0309(null).active,false);
 });
 test("source output regrade is bounded and retains native fragment output",()=>{

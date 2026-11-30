@@ -1765,6 +1765,11 @@ async function initScene(){
    pmrem0284:pmremPipeline?.stats?.()??null,
    centralSource:TUNNEL_SHARED_ARCHITECTURE_0280
   });
+ if(emissiveTunnelMode(location.search)==="rebuild"){
+  const badge=document.createElement("div");badge.id="emissive-rebuild-badge";badge.textContent=trueSharedVault?.active?"0.30.9.1 · EMISSIVE REBUILD":"0.30.9.1 · REBUILD FALLBACK";
+  Object.assign(badge.style,{position:"fixed",left:"12px",top:"12px",zIndex:"100",color:"#91f5ff",background:"#07131d",padding:"4px 8px",font:"bold 10px sans-serif",pointerEvents:"none"});
+  document.getElementById(badge.id)?.remove();document.body.appendChild(badge);
+ }
  if(new URLSearchParams(location.search).get("emissiveTunnelSmoke")==="1")
   window.__skyshiftEmissiveTunnelProbe=()=>({requested:emissiveTunnelMode(location.search),active:!!trueSharedVault?.active,experiment:trueSharedVault?.emissiveExperimentStats?.(),pmrem:!!pmremPipeline?.active});
  // 0.28.9.6: actual indexed road A/B without moving camera or wavefront.

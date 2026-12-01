@@ -49,7 +49,7 @@ export function panelSeamPoint02892(positionAt,s,side,kind,offset=0){
 // endpoints. Separate low-alpha shoulders stay IN the same physical batch;
 // the fixture is an inset source with a halo, never a floating white T cap.
 export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
- lowMemory=false,emissiveMode="classic",zoneGeometry=false}={}){
+ lowMemory=false,emissiveMode="classic",zoneGeometry=false,sourceClarity=false}={}){
  if(!THREE?.BufferGeometry||!THREE?.Float32BufferAttribute)
   throw Error("0.28.9.2 real Three buffer geometry required");
  const positions=[],colors=[],arc=[],alpha=[],warm=[];
@@ -80,7 +80,7 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
   const next=TUNNEL_PORTALS_0211.find(p=>p>portal)??368;
   // Long uninterrupted luminous ribbons between arches, not segmented
   // hex cells or another reflected glow. Leave a deliberate portal gap.
-  const end=zoneGeometry?Math.min(next-1.6,portal+(isWarm?23:33),367.1):
+  const end=sourceClarity?Math.min(next-2.0,portal+(isWarm?9.5:21),367.1):zoneGeometry?Math.min(next-1.6,portal+(isWarm?23:33),367.1):
    Math.min(portal+(isWarm?5.1:16.0),isWarm?367.1:367.2);
   if(end-start<.8)return;
   coreMeters+=end-start;
@@ -91,14 +91,14 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
    const s0=start+(end-start)*i/steps,
     s1=start+(end-start)*(i+1)/steps,
     f0=fade(s0),f1=fade(s1);
-   const coreWidth=zoneGeometry?(isWarm?.24:.32):emissiveMode==="neon"?.115:emissiveMode==="hybrid"?.095:.075;
-   const haloWidth=zoneGeometry?(isWarm?.40:.48):emissiveMode==="neon"?.30:emissiveMode==="hybrid"?.37:.43;
+   const coreWidth=sourceClarity?(isWarm?.125:.16):zoneGeometry?(isWarm?.24:.32):emissiveMode==="neon"?.115:emissiveMode==="hybrid"?.095:.075;
+   const haloWidth=sourceClarity?(isWarm?.30:.34):zoneGeometry?(isWarm?.40:.48):emissiveMode==="neon"?.30:emissiveMode==="hybrid"?.37:.43;
    quad(s0,s1,side,kind,isWarm,-coreWidth,coreWidth,
     .98*f0,.98*f0,.98*f1,.98*f1);
    cores++;
    // Recessed semi-transparent roll-off, no freestanding diffuse box.
    for(const [a,b,x,y] of [
-    [-haloWidth,-coreWidth,.015,.23],[coreWidth,haloWidth,.23,.015]]){
+    [-haloWidth,-coreWidth,.015,sourceClarity?.16:.23],[coreWidth,haloWidth,sourceClarity?.16:.23,.015]]){
     quad(s0,s1,side,kind,isWarm,a,b,
      x*f0,y*f0,x*f1,y*f1);
     haloQuads++;
@@ -124,11 +124,11 @@ export function buildCeilingFixtureGeometry02892(THREE,positionAt,{
  geometry.computeBoundingSphere();
  return {geometry,cyanStrips,warmStrips,
   detachedTAccents:0,coreQuads:cores,haloQuads,
-  triangles:positions.length/9,lowMemory:!!lowMemory,coreMeters,zoneGeometry};
+  triangles:positions.length/9,lowMemory:!!lowMemory,coreMeters,zoneGeometry,sourceClarity};
 }
 const COMMON="#include <common>",BEGIN="#include <begin_vertex>",
  COLOR="#include <color_fragment>";
-export function patchCeilingFixtureShader02892(vertex,fragment){
+export function patchCeilingFixtureShader02892(vertex,fragment,{sourceClarity=false}={}){
  if(typeof vertex!=="string"||typeof fragment!=="string"||
   !vertex.includes(COMMON)||!vertex.includes(BEGIN)||
   !fragment.includes(COMMON)||!fragment.includes(COLOR))
@@ -167,7 +167,7 @@ export function patchCeilingFixtureShader02892(vertex,fragment){
   COLOR_WAVE_ACTIVE?"f92Tint=mix(f92Tint,mix(uF92AccentOld,uF92AccentNext,f92Mix),vF92Warm);":
   "f92Tint=mix(f92Tint,vec3(1.0,.57,.25),vF92Warm*.16);",
   "float f92Core=smoothstep(.36,.90,vF92Alpha);",
-  "diffuseColor.rgb=f92Tint*(1.10+.34*f92Core);",
+  sourceClarity?"diffuseColor.rgb=f92Tint*(.94+.28*f92Core);":"diffuseColor.rgb=f92Tint*(1.10+.34*f92Core);",
   "diffuseColor.a*=clamp(vF92Alpha,0.0,1.0);"
  ].join("\n"));
  return {vertexShader:v,fragmentShader:f};
@@ -175,7 +175,7 @@ export function patchCeilingFixtureShader02892(vertex,fragment){
 const inactive=reason=>({active:false,reason,updateWave(){},
  stats:()=>({active:false,version:"0.28.9.2",reason}),dispose(){}});
 export function installCeilingFixtureCohesion02892(THREE,section,positionAt,module,{
- enabled=false,lowMemory=false,trackLength=3400,emissiveMode="classic",zoneGeometry=false
+ enabled=false,lowMemory=false,trackLength=3400,emissiveMode="classic",zoneGeometry=false,sourceClarity=false
 }={}){
  if(!enabled)return inactive("classic or older release");
  const model=section?.getObjectByName?.(MODEL);
@@ -185,7 +185,7 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
   !Number.isFinite(module?.start)||!Number.isFinite(module?.scale)||
   !Number.isFinite(trackLength)||trackLength<=0)
   throw Error("0.28.9.2 original cove, real sampler or module missing");
- const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory,emissiveMode,zoneGeometry});
+ const generated=buildCeilingFixtureGeometry02892(THREE,positionAt,{lowMemory,emissiveMode,zoneGeometry,sourceClarity});
  if(generated.cyanStrips!==20||generated.warmStrips!==20)
   throw Error("0.28.9.2 original two-sided source cadence lost");
  const oldGeometry=mesh.geometry,material=mesh.material;
@@ -206,13 +206,13 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
   material.onBeforeCompile=function(shader,renderer){
    before.call(this,shader,renderer);
    const patched=patchCeilingFixtureShader02892(
-    shader.vertexShader,shader.fragmentShader);
+    shader.vertexShader,shader.fragmentShader,{sourceClarity});
    shader.vertexShader=patched.vertexShader;
    shader.fragmentShader=patched.fragmentShader;
    Object.assign(shader.uniforms,uniform);
   };
   material.customProgramCacheKey=function(){
-   return oldKey.call(this)+"-ceiling-seam-wave-02892-"+(lowMemory?"4GB":"High");
+   return oldKey.call(this)+"-ceiling-seam-wave-02892-"+(lowMemory?"4GB":"High")+(sourceClarity?"-satin-light-03111":"");
   };
   material.transparent=true;
   material.depthWrite=false;
@@ -242,7 +242,7 @@ export function installCeilingFixtureCohesion02892(THREE,section,positionAt,modu
    removedTAccents:lowMemory?0:20,
    panelJointUpper:11,panelJointWall:9,coreQuads:generated.coreQuads,
    haloQuads:generated.haloQuads,
-   ...(zoneGeometry?{zoneGeometry:true,coreMeters:generated.coreMeters}:{}),
+   ...(zoneGeometry||sourceClarity?{zoneGeometry,sourceClarity,coreMeters:generated.coreMeters}:{}),
    triangles:generated.triangles,sourceGeometryReplaced:true,
    sameMeshAndDrawCall:mesh.geometry===generated.geometry,
    waveStageColors:[uniform.uF92Old.value.getHex(),

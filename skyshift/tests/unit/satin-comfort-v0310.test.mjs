@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {SATIN_0310 as p,SOFT_SATIN_03101 as soft,satinComfortMode0310,satinComfortEnabled0310,patchSatin0310,installSatinComfort0310} from "../../rendering/cinematic-satin-comfort-v0310.mjs";
+import {SATIN_0310 as p,SOFT_SATIN_03101 as soft,sourceClarityEnabled03111,satinComfortMode0310,satinComfortEnabled0310,patchSatin0310,installSatinComfort0310} from "../../rendering/cinematic-satin-comfort-v0310.mjs";
 const query="?track=vault&v=0.30.8";
 test("strict opt-in: classic and all earlier experiments are unchanged",()=>{
  assert.equal(satinComfortEnabled0310(query),false);
@@ -56,4 +56,13 @@ test("Soft Satin mount and rollback, tunnel-only PMREM",()=>{
  assert.equal(physical.clearcoatRoughness,.78);assert.equal(pipeline.bloom.strength,.5*.72);
  assert.match(physical.customProgramCacheKey(),/03101/);assert.equal(c.stats().pmrem.shipIntensity,1);
  c.dispose();assert.equal(strength,1);assert.equal(physical.clearcoatRoughness,.2);assert.equal(physical.customProgramCacheKey,key);assert.deepEqual(pipeline.bloom,original);
+});
+
+test("Satin Light strict opt-in; Zone and Classic remain separate",()=>{
+ const q=query+"&visualComfort=soft-satin&sourceClarity=1";
+ assert.equal(sourceClarityEnabled03111(q),true);
+ assert.equal(sourceClarityEnabled03111(q+"&zoneGeometry=1"),false);
+ assert.equal(sourceClarityEnabled03111(q+"&emissiveTunnel=rebuild"),false);
+ assert.equal(sourceClarityEnabled03111(query+"&sourceClarity=1"),false);
+ assert.equal(sourceClarityEnabled03111(query+"&visualComfort=satin&sourceClarity=1"),false);
 });

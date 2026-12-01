@@ -1,4 +1,4 @@
-name: SKYSHIFT Satin / Soft Satin / Luminous Zone real WebGL preview
+name: SKYSHIFT Satin light architecture real WebGL preview
 on:
   pull_request:
     paths:
@@ -6,6 +6,8 @@ on:
       - 'skyshift/game-v0210.mjs'
       - 'skyshift/tunnel/structural-tunnel-v0213.mjs'
       - 'skyshift/tunnel/ceiling-fixture-cohesion-v02892.mjs'
+      - 'skyshift/tunnel/premium-arch-optics-v02893.mjs'
+      - 'skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs'
       - 'skyshift/tests/unit/structural-tunnel-v0213.test.mjs'
       - 'skyshift/tests/unit/satin-comfort-v0310.test.mjs'
       - 'skyshift/tests/browser/browser-satin-comfort-v0310.mjs'
@@ -21,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
@@ -33,6 +35,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skyshift-0311-real-game-comparison
-          path: skyshift-0311-proof/
+          name: skyshift-03111-real-game-comparison
+          path: skyshift-03111-proof/
           if-no-files-found: warn

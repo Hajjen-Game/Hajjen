@@ -65,6 +65,8 @@ try{
    const old=report.find(r=>r.track===track&&r.memory===memory&&r.mode==="soft-satin").proof;
    const q=await page.evaluate(()=>location.search);
    const p=new URLSearchParams(q);
+   const launch=await page.evaluate(()=>window.__skyshiftCountdownProbe());
+   if(p.get("gameplay")!=="0.30.12"||launch.frames.find(f=>f.label==="GO!")?.speedKmh!==0)throw Error("standing GO not verified "+JSON.stringify(launch));
    if(p.get("v")!=="0.30.8"||p.get("visualComfort")!=="soft-satin"||p.get("vaultJump")!=="1"||p.has("sourceClarity")||p.has("zoneGeometry"))throw Error("ordinary entry did not resolve accepted profile "+q);
    if(JSON.stringify(proof.profile.profile)!==JSON.stringify(old.profile.profile)||JSON.stringify(proof.zoneGeometry.modules.map(x=>[x.plates,x.triangles,x.panelVertices,x.craftsmanship]))!==JSON.stringify(old.zoneGeometry.modules.map(x=>[x.plates,x.triangles,x.panelVertices,x.craftsmanship])))throw Error("standard differs from accepted Soft Satin");
   }

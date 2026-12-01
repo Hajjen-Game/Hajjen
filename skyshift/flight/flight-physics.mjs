@@ -2,6 +2,7 @@
 // configured flight rules, jump descriptor and boost policy. No active-track
 // selection or browser globals are imported here.
 import {recordRailSpeedTrace} from "./rail-speed-trace.mjs";
+import {safeVaultRecovery0312} from "./safe-jump-recovery-v0312.mjs";
 import {initGripState,stepGripState} from "./precision-grip-v084.mjs";
 import {normalYawFactorAt,yawAuthorityAt} from "./steering-authority-v01348.mjs";
 import {AIR_TRICKS,initAirTrickState,beginAirTrick,advanceAirTrick,
@@ -53,8 +54,8 @@ function newFlightState(){
   corkscrewCleanExits:0,corkscrewSeconds:0,corkscrewDistanceMeters:0,
   corkscrewCeilingSeconds:0,corkscrewPeakDegrees:0,
   corkscrewEntryRailContacts:0,
-  zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.startSpeed,zoneSpeedEvents:[]
- }),TRIAL.startSpeed));
+  zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.standingRaceLaunch?0:TRIAL.startSpeed,zoneSpeedEvents:[]
+ }),TRIAL.standingRaceLaunch?0:TRIAL.startSpeed));
 }
 function stepFlight(st,dt,control={}){
  if(st.finished||st.failed)return {kind:"idle"};
@@ -388,7 +389,7 @@ function stepFlight(st,dt,control={}){
   st.shield=Math.max(0,st.shield-TRIAL.shieldPenalty);
   if(st.shield===0)st.failed=true;
   else {
-   const recover=Math.min(TRIAL.raceLength-.5,st.checkpoint+8),
+   const recover=TRIAL.safeVaultJumpRecovery?safeVaultRecovery0312({crashS:st.s,checkpoint:st.checkpoint,lapLength:CIRCUIT.lapLength,raceLength:TRIAL.raceLength,jump:SKYLINE_LEAP,cruiseSpeed:st.zoneCruiseSpeed,maxCruiseSpeed:TRIAL.endSpeed,onRoad}):Math.min(TRIAL.raceLength-.5,st.checkpoint+8),
       p=positionAt(recover,0,0);
    st.s=recover;st.lateral=0;st.sideVelocity=0;st.lastRailSide=0;
    st.worldX=p.x;st.worldZ=p.z;

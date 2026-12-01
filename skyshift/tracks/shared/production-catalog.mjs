@@ -3,6 +3,11 @@
 // accept arbitrary future/unknown versions merely because their number is high.
 export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1","0.30.8"]);
 export const SHARED_FLIGHT_RELEASE=JUMP_RELEASES.at(-1);
+export const CURRENT_GAMEPLAY_PROFILE="0.30.12";
+export function raceProgressEnabled0312(search=typeof location==="undefined"?"":location.search){
+ const q=new URLSearchParams(search);
+ return q.get("v")==="0.30.8"&&["vault","rift"].includes(q.get("track"))&&q.get("vaultJump")!=="0"&&q.get("gameplay")===CURRENT_GAMEPLAY_PROFILE;
+}
 // Owner-approved production visual baseline, independent of flight release.
 export const CURRENT_VISUAL_PROFILE=Object.freeze({version:"0.30.10.1",mode:"soft-satin",name:"Cinematic Soft Satin"});
 function setDefaultVisualProfile(url){
@@ -33,9 +38,11 @@ export function selectProductionCourse(href,id,release=SHARED_FLIGHT_RELEASE){
  if(previousRelease!==SHARED_FLIGHT_RELEASE&&url.searchParams.get("v")===SHARED_FLIGHT_RELEASE)setDefaultVisualProfile(url);
  return url.href;
 }
-export function hyperRecordConfig(base,rift=false){
- return {...base,storageKey:rift?"skyshift-time-trial-ghost-rift-0300":"skyshift-time-trial-ghost-vault-hyper-0297",
+export function hyperRecordConfig(base,rift=false,progress=false){
+ const config={...base,storageKey:rift?"skyshift-time-trial-ghost-rift-0300":"skyshift-time-trial-ghost-vault-hyper-0297",
   ...(rift?{trackId:"neon-rift-0300"}:{}),trackRevision:base.trackRevision+"|hyper-0297"};
+ if(progress){config.storageKey="skyshift-time-trial-ghost-"+(rift?"rift":"vault")+"-0312";config.trackRevision+="|launch-recovery-0312";}
+ return config;
 }
 export const PRODUCTION_RELEASE_NAME='Authoritative Vault Deck Geometry';
 export const VAULT_JUMP_RELEASE='0.29.0';
@@ -50,6 +57,7 @@ export function productionRouteUrl(href){
   !["sharedTunnel","trueSharedRenderer","curveDeck"].some(k=>q.get(k)==="classic")){
   q.set("v",SHARED_FLIGHT_RELEASE);q.set("vaultJump","1");
   setDefaultVisualProfile(url);
+  if(!q.has("gameplay")&&q.get("visualComfort")==="soft-satin"&&!q.has("zoneGeometry")&&!q.has("sourceClarity")&&!q.has("emissiveTunnel"))q.set("gameplay",CURRENT_GAMEPLAY_PROFILE);
   if(!q.has("track"))q.set("track","vault");
  }
  if(isRiftCourse(url.search)){

@@ -4,6 +4,8 @@
 export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1","0.30.8"]);
 export const SHARED_FLIGHT_RELEASE=JUMP_RELEASES.at(-1);
 export const CURRENT_GAMEPLAY_PROFILE="0.30.12";
+// Presentation-only patch: preserve the 0.30.12 gameplay and record identity.
+export const CURRENT_RACE_PRESENTATION="0.30.12.1";
 export function raceProgressEnabled0312(search=typeof location==="undefined"?"":location.search){
  const q=new URLSearchParams(search);
  return q.get("v")==="0.30.8"&&["vault","rift"].includes(q.get("track"))&&q.get("vaultJump")!=="0"&&q.get("gameplay")===CURRENT_GAMEPLAY_PROFILE;

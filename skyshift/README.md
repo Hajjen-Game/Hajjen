@@ -28,6 +28,10 @@ Soft Satin (0.30.10.1) is the owner-approved standard for continued development.
 
 Safe Vault jump recovery, standing race launch and independent pilot medals. Ordinary Soft Satin entry selects `gameplay=0.30.12`; old explicit URLs remain pinned. Underlying flight release identifier stays 0.30.8 for feature parity. New clean time-trial records/ghosts use separate keys because the start/retry rules change. See [release notes](docs/releases/0312-safe-jump-recovery.md). Owner testing and CI required.
 
+## Results presentation — 0.30.12.1
+
+Owner reported missing medal and scrolling results on an older Samsung. The screenshot showed 0.30.8, which was also incorrectly used as the label for the 0.30.12 gameplay profile; exact deployed build/URL cannot be inferred. Current profile now visibly labels 0.30.12.1, with the same gameplay and record keys. Separate time/ghost and pilot cards, explicit no-medal clear and remaining shield, independent pilot best, four visible actions including Main Menu. Legacy pinned links retain their rules and identify themselves. Technical flight metrics remain in export. No changes to physics or visual tunnel profile. Responsive end-screen QA uses actual result path with synthetic finishes on isolated storage; device acceptance pending.
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

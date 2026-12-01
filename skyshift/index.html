@@ -217,18 +217,36 @@
       </div>
     </section>
     <section id="end-screen" class="screen hidden" aria-label="Resultat">
-      <div class="screen-content compact">
-        <div class="kicker">ZONE RIBBON · 10200 M</div>
-        <h2 id="final-title">FLIGHT ENDED</h2>
-        <div class="summary"><span>DISTANCE</span><strong id="final-distance">0 M</strong><span>FINAL SECTOR</span><strong id="final-zone">01</strong><span>BEST CLEAR TIME</span><strong id="personal-best">—</strong><span>FLIGHT TIME</span><strong id="flight-time">0:00</strong><span>LAPS COMPLETED</span><strong id="final-laps">0 / 3</strong><span>PEAK YAW RATE</span><strong id="final-jumps">0°/S</strong><span>OFF-TRACK TIME</span><strong id="final-style">0 S</strong></div>
-        <div id="tt-result" class="hidden" role="status" aria-live="polite"></div>
-        <p id="pilot-medal-result" class="tt-menu-status hidden" aria-live="polite"></p>
+      <div class="screen-content compact race-results">
+        <header class="result-heading">
+          <div class="result-heading-copy"><div id="result-course" class="kicker">NEON VAULT · RACE RESULTS</div><h2 id="final-title">FLIGHT ENDED</h2></div>
+          <div class="result-meta"><span id="final-laps">0 / 3</span> LAPS <span class="result-meta-dot">·</span> ZONE <span id="final-zone">01</span></div>
+        </header>
+        <div class="result-grid">
+          <section class="result-card result-time-card" aria-label="Time record">
+            <div class="result-label">TIME TRIAL</div>
+            <strong id="flight-time" class="result-value">0:00</strong>
+            <div class="result-record"><span>PERSONAL BEST</span><strong id="personal-best">—</strong></div>
+            <div id="tt-result" class="hidden" role="status" aria-live="polite"></div>
+          </section>
+          <section id="pilot-result-card" class="result-card result-pilot-card" aria-label="Pilot medal">
+            <div class="result-label">PILOT MEDAL</div>
+            <div class="result-medal-line"><span id="pilot-medal-icon" class="result-medal-icon" aria-hidden="true">◇</span><strong id="pilot-medal-result" class="result-medal-name" aria-live="polite">—</strong><strong id="result-shield" class="result-shield">—%</strong></div>
+            <div class="result-shield-track" aria-hidden="true"><div id="result-shield-fill"></div></div>
+            <div id="pilot-medal-detail" class="result-detail">—</div>
+            <div class="result-record"><span>PILOT BEST</span><strong id="result-pilot-best">—</strong></div>
+          </section>
+        </div>
+        <div class="result-diagnostics hidden" aria-hidden="true"><span id="final-distance">0 M</span><span id="final-jumps">0°/S</span><span id="final-style">0 S</span></div>
         <div id="challenge-result" class="hidden" role="status" aria-live="polite"></div>
         <div id="fleet-unlock-toast" class="fleet-unlock-toast hidden" role="status" aria-live="polite">NYTT SKEPP UPPLÅST · BESÖK HANGAR</div>
-        <button id="retry-btn" class="primary">RETRY TRIAL <span>↗</span></button>
-        <button id="challenge-end-back" class="secondary hidden" type="button">SKYLINE CHALLENGES ◆</button>
-        <button id="end-hangar-btn" class="secondary" type="button">HANGAR ◇</button>
-        <button id="audit-btn" class="secondary">EXPORT FLIGHT LOG ↓</button>
+        <div class="result-actions">
+          <button id="retry-btn" class="primary" type="button">RETRY <span aria-hidden="true">↗</span></button>
+          <button id="end-menu-btn" class="secondary" type="button">MAIN MENU</button>
+          <button id="end-hangar-btn" class="secondary" type="button">HANGAR</button>
+          <button id="audit-btn" class="secondary" type="button">EXPORT LOG</button>
+          <button id="challenge-end-back" class="secondary hidden" type="button">CHALLENGES</button>
+        </div>
       </div>
     </section>
     <div id="race-countdown" class="race-countdown hidden" role="status" aria-live="polite" aria-atomic="true"><div class="race-countdown-kicker">RACE START</div><strong id="race-countdown-label"></strong></div>

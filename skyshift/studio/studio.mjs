@@ -65,7 +65,7 @@ export async function startStudio(){
  // Apply light wrapper before Satin so changing material profiles doesn't
  // discard or duplicate the independent per-fixture uniform controls.
  lightControl=installStudioLighting(THREE,world,d);
- let isolation="normal",inspecting=false,lastInspection=null;
+ let isolation="normal",inspecting=false,lastInspection=null,inspectionAttempts=0;
  function invalidate(){dirty=true;}
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
@@ -127,6 +127,7 @@ export async function startStudio(){
  const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
  const visible=o=>{for(let node=o;node;node=node.parent)if(!node.visible)return false;return true;};
  function inspect(x,y){
+  inspectionAttempts++;
   const rect=canvas.getBoundingClientRect();ndc.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
   scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);raycaster.setFromCamera(ndc,camera);
   const hits=raycaster.intersectObject(world,true).filter(h=>h.object.isMesh&&visible(h.object));
@@ -140,7 +141,7 @@ export async function startStudio(){
   $("inspect-result").textContent=candidates.length?candidates.map((h,i)=>(i+1)+". "+(labels[h.role]??({substrate:"Material / shaderljus",physical:"Metall / GGX",road:"Vägmaterial"}[h.role]??h.role))+" · "+h.name+" · "+h.type+" · "+h.distance+" m").join("\n"):"Ingen tunnelgeometri träffad.";
   $("inspect-panel").hidden=false;
  }
- $("inspect-toggle").onclick=()=>{inspecting=!inspecting;controls.enabled=!inspecting;$("inspect-toggle").setAttribute("aria-pressed",String(inspecting));$("inspect-panel").hidden=!inspecting;canvas.style.cursor=inspecting?"crosshair":"";if(inspecting&&!lastInspection)$("inspect-result").textContent="Tryck på en lampa eller panel.";};
+ $("inspect-toggle").onclick=()=>{inspecting=!inspecting;controls.enabled=!inspecting;$("inspect-toggle").setAttribute("aria-pressed",String(inspecting));$("inspect-panel").hidden=!inspecting;canvas.style.cursor=inspecting?"crosshair":"";if(inspecting){$("inspect-result").textContent="Tryck på en lampa eller panel. Ett tomt område, till exempel hoppgapet, kan sakna geometri.";lastInspection=null;$("inspect-panel").closest("aside").scrollTop=0;}};
  $("inspect-close").onclick=()=>{if(inspecting)$("inspect-toggle").click();};
  canvas.addEventListener("pointerup",e=>{if(inspecting)inspect(e.clientX,e.clientY);});
  const materialInputs={};for(const [k,[min,max]] of Object.entries(MATERIAL_FIELDS)){const label=document.createElement("label");label.className="range";label.textContent=fields[k];const out=document.createElement("output"),input=document.createElement("input");input.id="material-"+k;input.type="range";input.min=min;input.max=max;input.step=".01";input.value=d.material[k];out.textContent=d.material[k].toFixed(2);label.append(out,input);$("materials").append(label);materialInputs[k]={input,out};input.oninput=()=>out.textContent=Number(input.value).toFixed(2);input.onchange=()=>{d.material[k]=Number(input.value);classic=false;$("classic").setAttribute("aria-pressed","false");applyMaterial();};}
@@ -168,6 +169,6 @@ export async function startStudio(){
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
  window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

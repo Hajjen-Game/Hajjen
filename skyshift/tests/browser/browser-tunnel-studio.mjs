@@ -41,9 +41,24 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#normal-lights").click();await page.waitForTimeout(200);
  const normal=await probe();if(normal.isolation!=="normal"||normal.lighting.uniforms.uStudioArch!==1||normal.pmrem.strength!==1||peak(await screenshot("restored"))<=3)throw Error("normal restoration failed");
  await page.locator("#inspect-toggle").click();
- const canvasBox=await page.locator("#canvas").boundingBox();await page.mouse.click(canvasBox.x+canvasBox.width*.5,canvasBox.y+canvasBox.height*.65);
- if(!(await probe()).lastInspection||!(await page.locator("#inspect-result").textContent()).includes("Material")&&!(await page.locator("#inspect-result").textContent()).includes("Mesh"))throw Error("surface inspection failed");
+ // Use real pointer events. A fixed lower-center ray can legitimately miss
+ // the road at the Vault jump gap. Inspect roof and side-wall rays too.
+ const canvasBox=await page.locator("#canvas").boundingBox(),inspections=[];
+ if(!(await probe()).inspecting)throw Error("inspection mode not active");
+ for(const [x,y] of [[.5,.20],[.25,.4],[.75,.4],[.5,.65],[.5,.35],[.15,.5],[.85,.5]]){
+  const beforeClick=await probe();
+  await page.mouse.click(canvasBox.x+canvasBox.width*x,canvasBox.y+canvasBox.height*y);
+  const state=await probe(),label=await page.locator("#inspect-result").textContent(),hit=state.lastInspection;
+  if(state.inspectionAttempts!==beforeClick.inspectionAttempts+1)throw Error("Canvas pointer did not reach inspector "+JSON.stringify({quality,section,x,y,state:state.inspecting}));
+  inspections.push({x,y,hit,label});
+  if(hit){
+   if(!hit.name||!hit.role||!Number.isFinite(hit.distance)||hit.distance<0||!baseline.lighting.inventory.some(m=>m.name===hit.name&&m.type===hit.type)||!label.includes(hit.name)||!label.includes(hit.type))throw Error("Invalid actual geometry inspection "+JSON.stringify(inspections));
+  }else if(!label.includes("Ingen tunnelgeometri"))throw Error("Empty ray must report no hit "+label);
+ }
+ console.log("Studio inspection",quality,section,JSON.stringify(inspections));
+ if(!inspections.some(i=>i.hit))throw Error("Inspector did not identify any real geometry "+JSON.stringify({quality,section,inspections}));
  await page.locator("#inspect-close").click();
+ if((await probe()).inspecting)throw Error("inspection mode did not close");
 
  await page.locator("#light-roof").uncheck();await page.locator("#light-wall").uncheck();await page.waitForTimeout(300);
  const off=await screenshot("fixtures-off");let delta=0;for(let i=0;i<before.data.length;i+=4)delta+=Math.abs(before.data[i]-off.data[i])+Math.abs(before.data[i+1]-off.data[i+1])+Math.abs(before.data[i+2]-off.data[i+2]);
@@ -56,7 +71,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#save").click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("skyshift-tunnel-studio-1-design")));if(saved.zone!==1||saved.lights.roof!==false)throw Error("save failed");
  const dl=page.waitForEvent("download");await page.locator("#export").click();if((await dl).suggestedFilename()!=="skyshift-tunnel-design.json")throw Error("export failed");
  await page.locator("#reset").click();await page.waitForTimeout(200);const reset=await probe();if(reset.zone!==0||reset.satin.profile.tunnelRoughness!==.8||reset.lighting.uniforms.uStudioRoof!==1)throw Error("reset failed");
- report.push({quality,section,baseline,delta,allOffMax:max,crownMax,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
+ report.push({quality,section,baseline,delta,allOffMax:max,crownMax,inspections,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
  if(errors.length)throw Error(errors.join("\n"));
  console.log("Studio WebGL passed",quality,section,"pixel delta",delta);await page.close();
 }

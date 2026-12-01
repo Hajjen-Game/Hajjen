@@ -14,16 +14,18 @@ import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade
 import {installSatinComfort0310} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,isolatedDesign,STUDIO_VERSION} from "./design.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
+import {installTwinHexConcept} from "./twin-hex.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
 const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
  base:"Grafitbas / materialfinish",roofBounce:"Takpanelernas shaderljus",wallBounce:"Väggpanelernas shaderljus",portalBounce:"Portalernas shaderljus",coveBounce:"Övre cove / shaderljus",
  coldGGX:"Metall · kall lokal GGX",warmGGX:"Metall · varm lokal GGX",pmrem:"Miljöreflektion (PMREM)",roadNative:"Väg · lokal metallrespons",roadArch:"Väg · bågreflektion",roadCeiling:"Väg · tak-/väggreflektion",roadSpill:"Väg · kantspill",roadCinematic:"Väg · cinematic glints",
+ conceptSurface:"Koncept 6 · breda paneler",conceptSpine:"Koncept 6 · takets ljuskanal",conceptHex:"Koncept 6 · hexagonljus",
  roadBase:"Väg · diffus bas",roadEmission:"Väg · guide/boost/våg-emission",other:"Övriga meshlager",bloom:"Bloom",grade:"Cinematic grade"};
-const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
+const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Koncept 6",CONCEPT_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
 const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel"};
 export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
@@ -66,13 +68,16 @@ export async function startStudio(){
  // Apply light wrapper before Satin so changing material profiles doesn't
  // discard or duplicate the independent per-fixture uniform controls.
  const layout=installStudioLayout(THREE,tunnel,sourcePositionAt,{lowMemory});
+ const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength);
  lightControl=installStudioLighting(THREE,world,d);
  let isolation="normal",inspecting=false,lastInspection=null,inspectionAttempts=0;
  function invalidate(){dirty=true;}
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
   lightControl.apply(active);
-  layout.apply(d.layout,active.lights.other);
+  const twin=d.concept==="twin-hex";
+  layout.apply(twin?{openRoof:false,hexWall:false}:d.layout,active.lights.other);
+  concept.apply(twin,active);
   pmrem.setComparison(active.lights.pmrem?1:0);
   roadOptics.native?.setComparison?.(active.lights.roadNative?1:0);
   roadOptics.arch?.setComparison?.(active.lights.roadArch?1:0);
@@ -95,7 +100,7 @@ export async function startStudio(){
  }
  function applyWave(front=null){
   wave.shaderBaseStage=d.zone;wave.playerStage=d.zone;wave.activeCount=front===null?0:1;wave.fronts[0]=front??-10000;
-  tunnel.updateWave(wave);surface.setWaveState(wave);
+  tunnel.updateWave(wave);surface.setWaveState(wave);concept.updateWave(wave);
   for(const x of [roadOptics.arch,roadOptics.cove,roadOptics.spill])x?.updateWave?.(wave);
   invalidate();
  }
@@ -107,9 +112,16 @@ export async function startStudio(){
  }
  function syncLayout(){
   $("open-roof").checked=d.layout.openRoof;$("hex-wall").checked=d.layout.hexWall;
-  $("layout-status").textContent=d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
+  const twin=d.concept==="twin-hex";
+  $("concept-six").setAttribute("aria-pressed",String(twin));$("concept-original").setAttribute("aria-pressed",String(!twin));
+  $("view-label").textContent=twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
+  for(const id of ["open-roof","hex-wall","layout-preview","layout-original","layout-focus"])$(id).disabled=twin;
+  $("layout-status").textContent=twin?"Koncept 6 aktivt":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
   applyIsolation();
  }
+ $("concept-six").onclick=()=>{d.concept="twin-hex";isolation="normal";syncLayout();};
+ $("concept-original").onclick=()=>{d.concept="original";syncLayout();};
+ $("concept-focus").onclick=()=>{d.concept="twin-hex";isolation="normal";syncLayout();place(concept.focusStation,true);};
  $("open-roof").onchange=()=>{d.layout.openRoof=$("open-roof").checked;syncLayout();};
  $("hex-wall").onchange=()=>{d.layout.hexWall=$("hex-wall").checked;syncLayout();};
  $("layout-preview").onclick=()=>{d.layout={openRoof:true,hexWall:true};isolation="normal";syncLayout();};
@@ -182,6 +194,6 @@ export async function startStudio(){
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
- window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
+ window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

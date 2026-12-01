@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,3);assert.equal(d.studio,"1.2");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,4);assert.equal(d.studio,"1.3");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -25,4 +25,16 @@ test("panel triangle filtering is intrinsic, bounded and reversible by index",()
  for(let i=0;i<tris.length;i++){const [j,arc]=tris[i];const [,x,y]=coords[i*3+1];assert.equal(nearestFacet(arc,x,y),j);}
  const index=makePanelIndices(a,s,roofRows(false),true,true);assert.equal(index.roofRemoved,2);assert.equal(index.hexRemoved,1);assert.deepEqual(Array.from(index.indices),[9,10,11,12,13,14,15,16,17]);
  assert.ok(HEX_SPAN[0]<165&&HEX_SPAN[1]>165);assert.equal(roofRows(true).length,2);
+});
+
+import {buildTwinHexData,HEX_RADIUS,CONCEPT_HEX_SPAN} from "../../studio/twin-hex.mjs";
+test("concept selection migrates and survives isolation and export",()=>{
+ const d=normalizeDesign({concept:"twin-hex",layout:{openRoof:true,hexWall:true}});assert.equal(d.concept,"twin-hex");assert.equal(isolatedDesign(d,"off").concept,d.concept);assert.equal(normalizeDesign({concept:"unknown"}).concept,"original");
+});
+test("Twin Hex uses bounded batched surface data, two mirrored large fields and a crown",()=>{
+ const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
+ assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>25);
+ assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=24);assert.ok(data.spineSegments>=9);
+ for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
+ assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
 });

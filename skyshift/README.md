@@ -44,6 +44,10 @@ Studio-only diagnostic upgrade. Eight source controls including the previously u
 
 Studio-only reversible panel layout experiment. Design tab opens two native roof rows and replaces one bounded left-wall panel bay with a pink emissive hex insert. Base panels and native GGX coat share the filtered geometry; the closed shell, sources, road and game remain unchanged. Original is the default and is immediately restorable. Low quality uses its nearest existing roof rows. Static PMREM is retained for comparison. [1.2 notes](docs/releases/tunnel-studio-1-2.md).
 
+## Tunnel Studio 1.3 — Twin Hex Spine (Concept 6)
+
+Independent alternative Studio profile: broad dark satin panel replacement, recessed segmented ceiling spine, two mirrored oversized hex fields. Uses the same real banked module/profile, original arches, road and spatial zone front. Studio-only batched preview geometry and inexpensive authored color falloff, not new physical lamps. Original 1.2 is retained, no production game changes. See [1.3 notes](docs/releases/tunnel-studio-1-3.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

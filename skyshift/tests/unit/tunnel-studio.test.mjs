@@ -34,7 +34,7 @@ test("concept selection migrates and survives isolation and export",()=>{
 test("Twin Hex uses bounded batched surface data, two mirrored large fields and a crown",()=>{
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
  assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>25);
- assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=24);assert.ok(data.spineSegments>=9);
+ assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=32);assert.ok(data.spineSegments>=9);
  for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
  assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
 });

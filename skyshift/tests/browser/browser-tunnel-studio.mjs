@@ -16,19 +16,30 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  const probe=()=>page.evaluate(()=>window.__skyshiftStudioProbe?.());
  const baseline=await probe();if(!baseline?.satin?.active||!baseline.pmrem.active||baseline.pmrem.shipMaterials!==0||baseline.modules!==1||!baseline.satin.compiled.tunnel||!baseline.satin.compiled.road||!baseline.satin.compiled.source||!baseline.lighting.compiled.fixture||!baseline.lighting.compiled["arch-guide"])throw Error("Studio actual shared rendering failed "+JSON.stringify({baseline,errors,status:await page.locator("#status").textContent()}));
  if(requests.some(r=>/\/bundles\/(?:game-v0210|boot-v0210)/.test(r)))throw Error("Studio requested race boot");
- const screenshot=async name=>PNG.sync.read(await page.locator("#canvas").screenshot({path:dir+"/"+quality+"-"+section+"-"+name+".png"}));
+ const screenshot=async name=>{
+  const data=await page.evaluate(()=>window.__skyshiftStudioFrame());
+  if(!data.startsWith("data:image/png;base64,"))throw Error("WebGL capture not available");
+  const bytes=Buffer.from(data.slice("data:image/png;base64,".length),"base64");
+  writeFileSync(dir+"/"+quality+"-"+section+"-"+name+".png",bytes);
+  const png=PNG.sync.read(bytes);
+  if(png.width<1||png.height<1)throw Error("Empty WebGL output");
+  return png;
+ };
  if(baseline.version!=="1.1"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
+ const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
+ if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
  // Confirm actual dark output, not merely checkbox states, then restore.
  await page.locator("#all-off").click();await page.waitForTimeout(300);
- const black=await screenshot("all-off");let max=0;for(let i=0;i<black.data.length;i+=4)max=Math.max(max,black.data[i],black.data[i+1],black.data[i+2]);
- if(max>3||(await probe()).isolation!=="off")throw Error("All Lights Off is not dark "+max);
+ const black=await screenshot("all-off"),max=peak(black),offState=await probe();
+ console.log("Studio blackout",quality,section,max,"errors",JSON.stringify(errors));
+ if(max>3||offState.isolation!=="off"||Object.entries(offState.lighting.uniforms).some(([k,v])=>k!=="uStudioGain"&&v!==0)||offState.pmrem.strength!==0)throw Error("All Lights Off is not dark "+max+" "+JSON.stringify({offState,errors}));
  await page.locator("[data-solo=crown]").click();await page.waitForTimeout(300);
  const crown=await screenshot("solo-crown");const isolated=await probe();
- let crownMax=0;for(let i=0;i<crown.data.length;i+=4)crownMax=Math.max(crownMax,crown.data[i],crown.data[i+1],crown.data[i+2]);
+ const crownMax=peak(crown);
  if(crownMax<=3||isolated.isolation!=="crown"||isolated.lighting.uniforms.uStudioCrown!==1||isolated.lighting.uniforms.uStudioArch!==0||isolated.pmrem.strength!==0)throw Error("crown isolation not verified "+JSON.stringify(isolated.lighting.uniforms));
  await page.locator("#normal-lights").click();await page.waitForTimeout(200);
- const normal=await probe();if(normal.isolation!=="normal"||normal.lighting.uniforms.uStudioArch!==1||normal.pmrem.strength!==1)throw Error("normal restoration failed");
+ const normal=await probe();if(normal.isolation!=="normal"||normal.lighting.uniforms.uStudioArch!==1||normal.pmrem.strength!==1||peak(await screenshot("restored"))<=3)throw Error("normal restoration failed");
  await page.locator("#inspect-toggle").click();
  const canvasBox=await page.locator("#canvas").boundingBox();await page.mouse.click(canvasBox.x+canvasBox.width*.5,canvasBox.y+canvasBox.height*.65);
  if(!(await probe()).lastInspection||!(await page.locator("#inspect-result").textContent()).includes("Material")&&!(await page.locator("#inspect-result").textContent()).includes("Mesh"))throw Error("surface inspection failed");

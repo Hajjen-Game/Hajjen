@@ -78,7 +78,7 @@ export async function startStudio(){
   roadOptics.finish?.setComparison?.({road:active.lights.roadCinematic?1:0});
   pipeline.bloom.enabled=active.lights.bloom;
   if(grade.pass)grade.pass.enabled=active.lights.grade;
-  scene.background.setHex(isolation==="off"?0x000000:0x02060d);
+  scene.background.setHex(isolation==="normal"?0x02060d:0x000000);
   $("isolation-status").textContent=isolation==="normal"?"Normal design":isolation==="off"?"ALL LIGHTS OFF":"SOLO · "+labels[isolation];
   $("all-off").setAttribute("aria-pressed",String(isolation==="off"));
   $("normal-lights").setAttribute("aria-pressed",String(isolation==="normal"));
@@ -165,6 +165,9 @@ export async function startStudio(){
  function tick(now){if(disposed)return;frame=requestAnimationFrame(tick);if(document.hidden)return;if(waveEnabled){const t=((now-waveStart)/1000)%5;applyWave(section.start-80+t*(span+160)/5);}if(dirty){dirty=false;pipeline.render(0);}}
  // Verify actual first rendered shader chain before revealing the canvas.
  pipeline.render(0);$("status").hidden=true;frame=requestAnimationFrame(tick);
+ // QA captures the actual WebGL output synchronously after a real composer render.
+ // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
  window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

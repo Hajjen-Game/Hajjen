@@ -7,6 +7,8 @@ const u=k=>"uStudio"+k[0].toUpperCase()+k.slice(1);
 const any=keys=>keys.map(u).join("+");
 export function classifySource(mesh){
  const n=mesh.name??"",g=mesh.geometry;
+ if(n==="Studio 1.3 / Crown spine")return "conceptSpine";
+ if(n==="Studio 1.3 / Twin hex cores")return "conceptHex";
  if(g?.getAttribute("fixtureWarm02892"))return "fixture";
  if(n==="Tunnel / INTEGRATED_LIGHT"&&g?.getAttribute("archCoreMask02893"))return "arch-guide";
  if(n==="Tunnel / HALO")return "arch-halo";
@@ -17,6 +19,7 @@ export function classifySource(mesh){
 }
 export function classifyLayer(mesh){
  const source=classifySource(mesh);if(source)return source;
+ if(mesh.name==="Studio 1.3 / Broad satin panels")return "conceptSurface";
  if(mesh.name==="Zone Ribbon · integrated PBR racing deck")return "road";
  if(mesh.name?.startsWith("SKYSHIFT 0.26.0 P2 / true physical "))return "physical";
  if(/^Tunnel \/ (HARDSURFACE_PANELS|CURVED_RIBS|CLOSED_SHELL|STRUCTURAL_CONDUITS)$/.test(mesh.name??""))return "substrate";
@@ -114,7 +117,8 @@ export function installStudioLighting(THREE,root,design){
    }else if(role==="road"){
     f=patchRoadIsolation(f);
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
-   }else output="outgoingLight*=uStudioOther;";
+   }else if(role==="conceptSurface")output="outgoingLight*=uStudioConceptSurface;";
+   else output="outgoingLight*=uStudioOther;";
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };

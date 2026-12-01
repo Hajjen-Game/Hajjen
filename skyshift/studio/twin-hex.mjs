@@ -176,7 +176,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
      vec3 wash=archWash+spineWash+hexWash;
      vec3 satinBase=diffuseColor.rgb*(.72+.28*facing);
      vec3 softSpec=wash*(.22+.65*uTwinSpec)*(.30+.70*uTwinMetal)*(satinLobe+.48*grazing);
-     float edgeSheen=exp(-pow((min(edgeDist.x,edgeDist.y)-.035)/.023,2.0));
+     float edgeSheen=exp(-pow(abs(min(edgeDist.x,edgeDist.y)-.035)/.023,2.0));
      outgoingLight=(satinBase+wash+softSpec+wash*.10*edgeSheen+outgoingLight*.20)*mix(.46,1.0,bevel);
     `+"\n"+out);
    }

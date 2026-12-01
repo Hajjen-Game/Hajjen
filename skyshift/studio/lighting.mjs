@@ -78,7 +78,7 @@ export function patchRoadIsolation(fragment){
  return exact(fragment,anchor,match=>"totalEmissiveRadiance*="+u("roadEmission")+";\ntotalDiffuse*="+u("roadBase")+";\n"+match,"road radiance");
 }
 export function installStudioLighting(THREE,root,design){
- const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}]]);
+ const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}]]);
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
  const entries=[],seen=new Map();
  root.traverse(mesh=>{
@@ -119,6 +119,7 @@ export function installStudioLighting(THREE,root,design){
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="conceptSurface")output="outgoingLight*=uStudioConceptSurface;";
    else output="outgoingLight*=uStudioOther;";
+   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5){float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));vec3 tint=outgoingLight/max(peak,.001);outgoingLight=mix(outgoingLight,tint*1.12*uStudioGain,.65);}";
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };
@@ -129,6 +130,7 @@ export function installStudioLighting(THREE,root,design){
  function apply(d){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
   uniforms.uStudioGain.value=d.sourceGain;
+  uniforms.uStudioTwin.value=d.concept==="twin-hex"?1:0;
  }
  apply(design);
  return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};

@@ -6,7 +6,7 @@ import {readAdvancedGpu,saveAdvancedGpu} from "../core/advanced-gpu-settings.mjs
 import {readVelocityExperience,saveVelocityExperience} from "../core/velocity-experience-settings.mjs";
 import {readFidelityChoice,saveFidelityChoice} from "../core/fidelity-preference.mjs";
 import {createTimeTrialAPI} from "../core/time-trial.mjs";
-import {isRiftCourse,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312} from "../tracks/shared/production-catalog.mjs";
+import {isRiftCourse,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312,CURRENT_RACE_PRESENTATION} from "../tracks/shared/production-catalog.mjs";
 import {readPilotMedal0312,pilotMedalText0312} from "../core/pilot-medals-v0312.mjs";
 import {TIME_TRIAL_0160} from "../core/time-trial-v0160.mjs";
 import {readHapticMode,saveHapticMode,syncHapticSettings} from "../core/race-haptics.mjs";
@@ -26,17 +26,17 @@ export function mountInstantMenu({document,window}){
  const performance=readPerformance(storage,window.matchMedia("(pointer:coarse)").matches,{enabled:q.get("perf")==="1"});
  const gpu=readAdvancedGpu(storage),velocity=readVelocityExperience(storage,true);
  let fidelity=readFidelityChoice({search:window.location.search,storage}).enabled;
- const progress=raceProgressEnabled0312(window.location.search);
+ const progress=raceProgressEnabled0312(window.location.search),displayedRelease=progress?CURRENT_RACE_PRESENTATION:release;
  const trial=createTimeTrialAPI(hyperRecordConfig(TIME_TRIAL_0160,rift,progress));
  if(progress){$("pilot-medal-status").textContent="PILOT BEST · "+pilotMedalText0312(readPilotMedal0312(storage,rift));visible("pilot-medal-status",true);}
  const best=trial.loadPersonalGhost(storage);
  if(best){$("tt-menu-status").textContent="PERSONAL BEST · "+trial.formatTrialTime(best.duration)+" · "+best.ship.toUpperCase();visible("tt-menu-status",true);}
  $("track-picker").value=rift?"rift":"vault";
- $("menu-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+release;
- $("topbar-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+release;
+ $("menu-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
+ $("topbar-track-name").textContent=(rift?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
  $("track-tagline").textContent=rift?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
  $("track-features").textContent=rift?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
- document.title="SKYSHIFT · "+(progress?"Safe Jump Recovery & Race Launch":release==="0.30.8"?"Manta Fleet Cleanup":release==="0.30.7.1"?"Rail Contact & Jump Edge Validation":release==="0.30.7"?"Race Start & Telemetry Polish":release==="0.30.6.1"?"Sharp Telemetry & GPU Efficiency":release==="0.30.6"?"Dual Surface Telemetry Experiment":release==="0.30.5.1"?"Skyshield Surface Refinement":release==="0.30.5"?"Integrated Skyshield Surface":release==="0.30.4.1"?"Fixed Shield Arc Layout":release==="0.30.4"?"HUD Focus & Shield Arc Experiment":release==="0.30.3"?"Terrain Pitch Stability":release==="0.30.2"?"Classic Flight & Lateral Thrust GRIP":release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+release;
+ document.title="SKYSHIFT · "+(progress?"Safe Jump Recovery & Race Launch":release==="0.30.8"?"Manta Fleet Cleanup":release==="0.30.7.1"?"Rail Contact & Jump Edge Validation":release==="0.30.7"?"Race Start & Telemetry Polish":release==="0.30.6.1"?"Sharp Telemetry & GPU Efficiency":release==="0.30.6"?"Dual Surface Telemetry Experiment":release==="0.30.5.1"?"Skyshield Surface Refinement":release==="0.30.5"?"Integrated Skyshield Surface":release==="0.30.4.1"?"Fixed Shield Arc Layout":release==="0.30.4"?"HUD Focus & Shield Arc Experiment":release==="0.30.3"?"Terrain Pitch Stability":release==="0.30.2"?"Classic Flight & Lateral Thrust GRIP":release==="0.30.1"?"Classic Flight Restoration & Adaptive Grip Banking":rift?"NEON RIFT · Dynamic 3D Circuit":refinedHaptics?"Dynamic Ground Clearance & Haptic Refinement":release==="0.29.8.1"?"Zone 1 Palette Lift & Countdown Restore":"Instant Boot & Race Loading")+" · "+displayedRelease;
  visible("challenges-btn",false);$("hangar-btn").disabled=false;
  function show(id){for(const screen of ["menu","settings-screen","hangar-screen"])visible(screen,screen===id);visible("menu-settings-btn",id==="menu");}
  function syncFidelity(){ $("fidelity-btn").textContent="FIDELITY "+(fidelity?"ON":"OFF");$("fidelity-btn").setAttribute("aria-pressed",String(fidelity));}

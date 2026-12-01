@@ -16,4 +16,4 @@ export function recordPilotMedal0312(storage,rift,{won,shield,laps}){
  if(!improved)return {medal,best:previous,improved:false,saved:false};
  try{if(!storage)throw Error("no storage");storage.setItem(key(rift),JSON.stringify(shield));return {medal,best:{shield,medal},improved:true,saved:true};}catch{return {medal,best:previous,improved:false,saved:false};}
 }
-export const pilotMedalText0312=rating=>rating?(rating.medal==="clear"?"FULL CLEAR":rating.medal.toUpperCase()+" MEDAL")+" · "+Math.round(rating.shield)+"% SHIELD":"NO MEDAL YET";
+export const pilotMedalText0312=rating=>rating?(rating.medal==="clear"?"FULL CLEAR":rating.medal.toUpperCase()+" MEDAL")+" · "+Math.floor(rating.shield)+"% SHIELD":"NO MEDAL YET";

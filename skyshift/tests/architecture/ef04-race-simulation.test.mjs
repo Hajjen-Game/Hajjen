@@ -720,3 +720,14 @@ test('0.30.3 terrain grade follows nose heading, not fixed world X',()=>{
   assert.ok(Math.abs(terrainPitchAlongHeading(grade,heading+.3,heading))<=Math.abs(grade)+1e-12);
  }
 });
+
+test("0.30.12.1 completed race can return to menu without saving or erasing a record",()=>{
+ const node=()=>({classList:{add(){},remove(){},toggle(){}},textContent:""});
+ const UI=new Proxy({}, {get:()=>node()}),uiState={mode:"ended"},calls=[],clock={last:0,accum:0};
+ const ctx={sceneReady:true,world:{visible:false},currentChallenge:null,setChallenge(){calls.push("clear-challenge");},app:node,hideGhost(){calls.push("hide-ghost");}};
+ const lifecycle=createRaceLifecycle({UI,uiState,ctx,raceSession:{},timeTrialState:{},resetFlight:()=>calls.push("reset"),refreshHud(){},hudBudget:{},clearInput(){},refreshTrialMenu(){calls.push("refresh-records");},worldClock:clock,event(){},now:()=>1,clearTimeout(){}});
+ lifecycle.returnToMainMenu();
+ assert.equal(uiState.mode,"menu");
+ assert.deepEqual(calls,["clear-challenge","hide-ghost","reset","refresh-records"]);
+ lifecycle.returnToMainMenu();assert.equal(calls.length,4);
+});

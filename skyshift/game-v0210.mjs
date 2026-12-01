@@ -150,7 +150,7 @@ import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
 import {emissiveTunnelMode} from "./tunnel/emissive-tunnel-experiment-v0309.mjs";
 import {satinComfortEnabled0310,satinComfortMode0310,zoneGeometryEnabled0311,sourceClarityEnabled03111,installSatinComfort0310} from "./rendering/cinematic-satin-comfort-v0310.mjs";
-import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312} from "./tracks/shared/production-catalog.mjs";
+import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312,CURRENT_RACE_PRESENTATION} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {VAULT_LIGHT_SEAL_0270,vaultLightLevels0270}
@@ -1256,6 +1256,9 @@ function endChallengeRun(won){
  const update=recordChallenge(challengeProgress,c.id,grading);
  challengeProgress=saveChallengeProgress(fleetStorage(),update.progress);
  uiState.mode="ended";clearInput();
+ UI.end.dataset.mode="challenge";
+ $("result-course").textContent="CHALLENGE RESULTS";
+ $("pilot-result-card").classList.add("hidden");
  UI.finalTitle.textContent=grading.medal==="none"?
   "CHALLENGE INCOMPLETE":c.name+" · "+grading.medal.toUpperCase();
  UI.finalTitle.classList.toggle("success",grading.medal!=="none");
@@ -3800,11 +3803,12 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  UI.trackName.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+VAULT_JUMP_VERSION;
-  UI.topbarTrack.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+VAULT_JUMP_VERSION;
+  const displayedRelease=raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  UI.trackName.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
+  UI.topbarTrack.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
   UI.trackFeatures.textContent=isRift()?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
-  document.title="SKYSHIFT · "+(isRift()?"Neon Rift · ":"Vault Mega Jump · ")+VAULT_JUMP_VERSION;
+  document.title="SKYSHIFT · "+(isRift()?"Neon Rift · ":"Vault Mega Jump · ")+displayedRelease;
   if(VAULT_COMPACT_ACTIVE)UI.hud.classList.add('hud-compact-0292');
   if(VAULT_JUMP_POLISH_ACTIVE){
    UI.speed.closest(".hud-module").querySelector(".hud-module-heading").textContent="HASTIGHET";
@@ -3994,12 +3998,20 @@ function endRun(won){
  completedSparkStats=railSparks?.stats()??null;
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
- const medalResult=$("pilot-medal-result");
- medalResult.classList.toggle("hidden",!raceProgress0312);
- if(raceProgress0312){
-  const rating=recordPilotMedal0312(fleetStorage(),isRift(),{won,shield:flight.shield,laps:flight.lapsCompleted});
-  medalResult.textContent=rating.medal?"PILOT · "+pilotMedalText0312({medal:rating.medal,shield:flight.shield})+(rating.improved?" · NEW PILOT BEST":""):"PILOT · NO MEDAL — FINISH ALL 3 LAPS";
- }
+ UI.end.dataset.mode="race";
+ $("result-course").textContent=(isRift()?"NEON RIFT":"NEON VAULT")+" · "+(raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ const card=$("pilot-result-card");
+ card.classList.remove("hidden");
+ const shield=clamp(flight.shield,0,100);
+ const rating=raceProgress0312?recordPilotMedal0312(fleetStorage(),isRift(),{won,shield,laps:flight.lapsCompleted}):{medal:null,best:null};
+ card.dataset.medal=rating.medal??"none";
+ $("pilot-medal-icon").textContent=["gold","silver","bronze"].includes(rating.medal)?"◈":"◇";
+ $("pilot-medal-result").textContent=rating.medal==="clear"?"FULL CLEAR":rating.medal?rating.medal.toUpperCase():won&&!raceProgress0312?"LEGACY CLEAR":"NO MEDAL";
+ $("result-shield").textContent=Math.floor(shield)+"%";
+ $("result-shield").setAttribute("aria-label",Math.floor(shield)+" percent shield remaining");
+ $("result-shield-fill").style.width=shield+"%";
+ $("pilot-medal-detail").textContent=!raceProgress0312?"MEDALS IN 0.30.12+":!won?"FINISH 3 LAPS TO EARN A MEDAL":rating.medal==="clear"?"NO MEDAL · BRONZE AT 20% SHIELD":rating.improved?"NEW PILOT BEST":"SHIELD REMAINING";
+ $("result-pilot-best").textContent=rating.best?(rating.best.medal==="clear"?"CLEAR":rating.best.medal.toUpperCase())+" · "+Math.floor(rating.best.shield)+"%":"—";
  if(timeTrialState.mode==="time-trial")
   event("time_trial_finish",{saved:ttResult?.saved??false,
    newPersonalBest:ttResult?.improved??false,
@@ -4007,7 +4019,7 @@ function endRun(won){
    timeSeconds:+flight.elapsed.toFixed(3)});
  ghostVisual?.hide();
  uiState.mode="ended";clearInput();
- UI.finalTitle.textContent=won?ACTIVE_TRACK_0160.name+" COMPLETE":"FLIGHT ENDED";
+ UI.finalTitle.textContent=won?"RACE COMPLETE":"FLIGHT ENDED";
  UI.finalTitle.classList.toggle("success",won);
  UI.finalDistance.textContent=Math.floor(flight.s)+" M";
  if(UI.finalLaps)UI.finalLaps.textContent=flight.lapsCompleted+" / "+CIRCUIT.laps;
@@ -4033,13 +4045,12 @@ function endRun(won){
  UI.trialResult.classList.toggle("new-best",!!ttResult?.improved);
  if(timeTrialState.mode==="time-trial"){
   UI.trialResult.textContent=ttResult?.improved?
-   "NEW PERSONAL BEST · "+formatTrialTime(flight.elapsed)+" · GHOST SAVED":
+   "NEW PERSONAL BEST · GHOST SAVED":
    ttResult?.reason==="slower"?
-    "KEEP PUSHING · "+formatTrialDelta(
-      flight.elapsed-(ttResult.bestSeconds??flight.elapsed))+" VS PERSONAL BEST":
+    formatTrialDelta(flight.elapsed-(ttResult.bestSeconds??flight.elapsed))+" S VS BEST":
    ttResult?.reason==="storage-unavailable"?
-    "TIME COMPLETE · LOCAL STORAGE UNAVAILABLE":
-    "NO GHOST SAVED · FINISH THREE CLEAN LAPS";
+    "LOCAL STORAGE UNAVAILABLE":
+    "NO GHOST · CLEAN FINISH REQUIRED";
  }
  refreshTrialMenu();
  event(won?"trial_clear":"trial_failed",{shield:flight.shield});
@@ -5053,6 +5064,7 @@ function installControls(){
  });
  runtimeLifetime.listenActive(UI.hangarBtn,"click",openHangar);
  runtimeLifetime.listenActive(UI.endHangar,"click",openHangar);
+ runtimeLifetime.listenActive($("end-menu-btn"),"click",returnToMainMenu);
  runtimeLifetime.listenActive(UI.hangarBack,"click",closeHangar);
  document.querySelectorAll("[data-fleet-preview]").forEach(button=>
   runtimeLifetime.listenActive(button,"click",()=>previewFleetShip(button.dataset.fleetPreview)));
@@ -5161,6 +5173,14 @@ try{
   UI,uiState,ZONE_WAVE,ZONE_PALETTES,updateZoneWave,setZoneSpeedStage,announceSector,refreshHud,waveResonanceStrength,clamp,SHADOW_TUNNEL,positionAt,surfaceHeightAt,TRIAL,headingAt,createFlightMotionState,createCinematicState,createKineticCameraState,snapRacePose,raceSimulation,chaseCameraController,inShadowTunnel,tunnelIntensityAt,bankAt,CAMERA_MODE,speedAt,widthAt,cameraBankAt,railContactPoint,ACTIVE_TRACK_0160,CIRCUIT,isVault,placeShip,saveFleet,fleetStorage,recordFleetClear,refreshHangar,fleetStatus,VAULT_BOOST_0283_ACTIVE,TRACK_ID_0160,BOOST_PADS,RHYTHM_GATES_0160,timeTrialState,challengeSummary,endRun,RISK_REWARD_0160,newFlightState,stepFlight,THREE,buildMantaWings,motionRig,perfSettings,perfSummary,frameProfiler,unifiedFlightAudit,fidelityAudit,racingExperienceAudit,ghostAudit,hudBudget,domWrites});
  // Verify the exact mounted deck and fly its real physics only on explicit QA URLs.
  if(new URLSearchParams(location.search).get("vaultJumpSmoke")==="1"){
+  // Synthetic result fixture, only in explicitly opted-in QA and isolated browser storage.
+  if(raceProgress0312&&new URLSearchParams(location.search).get("raceResultSmoke")==="1")window.__skyshiftRaceResultFixture03121=(shield,won=true)=>{
+   if(uiState.mode!=="playing"||!Number.isFinite(shield)||shield<0||shield>100)throw Error("result fixture requires live QA race");
+   waveSmokeHold=true;
+   Object.assign(flight,{shield,elapsed:122.49,lapsCompleted:won?3:2,lapTimes:won?[40,40,42.49]:[40,40],s:won?TRIAL.raceLength:TRIAL.raceLength*.7,finished:won,failed:!won});
+   endRun(won);
+   return {mode:uiState.mode,shield:flight.shield,lap:flight.lapsCompleted};
+  };
   if(skyshieldSurface)window.__skyshiftShieldSurfaceProof=(value=null,speed=null)=>{
    if(uiState.mode!=="playing")throw Error("Skyshield surface QA requires live race");
    skyshieldSurface.setPreview(value);

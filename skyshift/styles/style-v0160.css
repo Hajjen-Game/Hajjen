@@ -148,3 +148,58 @@
 .race-start-0307 .race-countdown[data-stage="1"]::after{background:linear-gradient(to right,#244453 0 30%,transparent 30% 35%,#244453 35% 65%,transparent 65% 70%,#68dbe9 70% 100%)}
 .race-start-0307 .race-countdown-go strong{color:#a7ffde;border-color:#76edc2;text-shadow:0 0 12px #76edc260}
 .race-start-0307 .race-countdown-go::after{background:#76edc2}
+
+
+/* 0.30.12.1: actual landscape results, not a scaled scrolling menu.
+   Existing menu/HUD and historical stylesheet ordering remain untouched. */
+#end-screen{
+ box-sizing:border-box;overflow:hidden;
+ padding:calc(38px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+ background:linear-gradient(120deg,rgba(3,8,18,.91),rgba(8,19,30,.82) 62%,rgba(3,8,18,.88));
+}
+#end-screen .screen-content.compact.race-results{
+ width:100%;max-width:920px;margin:0;padding:0;max-height:none;overflow:visible;
+ transform:none;display:grid;gap:clamp(7px,1.8vh,16px);min-width:0;
+}
+#end-screen .result-heading{display:flex;align-items:end;justify-content:space-between;gap:10px;min-width:0}
+#end-screen .result-heading-copy{min-width:0}
+#end-screen .result-heading .kicker{font-size:clamp(9px,1.6vh,12px);letter-spacing:.15em;margin:0 0 3px;line-height:1.2}
+#end-screen #final-title{font-size:clamp(20px,5.1vh,46px);line-height:1.05;letter-spacing:-.025em;margin:0;white-space:normal}
+#end-screen .result-meta{font-size:clamp(10px,1.8vh,13px);font-weight:750;color:#c1d9e6;white-space:nowrap;line-height:1.2}
+#end-screen .result-meta-dot{padding:0 3px}
+#end-screen .result-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(8px,2vw,20px)}
+#end-screen .result-card{min-width:0;border:1px solid #6fa8bd55;border-radius:10px;background:rgba(7,19,30,.82);padding:clamp(9px,2.2vh,20px);display:flex;flex-direction:column;justify-content:center;gap:clamp(5px,1.2vh,10px)}
+#end-screen .result-label{font-size:clamp(10px,1.75vh,13px);font-weight:800;letter-spacing:.16em;color:#aac0cf;line-height:1.15}
+#end-screen .result-value{font-size:clamp(29px,7vh,62px);font-variant-numeric:tabular-nums;letter-spacing:-.035em;line-height:1;color:#d9f9ff}
+#end-screen .result-record{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #819cb333;padding-top:clamp(5px,1.1vh,10px);font-size:clamp(10px,1.7vh,13px);line-height:1.15;letter-spacing:.04em}
+#end-screen .result-record span{color:#aac0cf;font-weight:650}
+#end-screen .result-record strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+#end-screen #tt-result,#end-screen .result-detail{font-size:clamp(10px,1.7vh,13px);letter-spacing:.025em;line-height:1.2;margin:0;padding:0;color:#b5cddb;font-weight:700;max-width:none;overflow-wrap:anywhere}
+#end-screen #tt-result.new-best{color:#95ffef}
+#end-screen .result-medal-line{display:flex;align-items:center;gap:8px;min-width:0;line-height:1}
+#end-screen .result-medal-icon{font-size:clamp(21px,5vh,37px);color:var(--pilot-color,#a9bdca);flex:none}
+#end-screen .result-medal-name{font-size:clamp(17px,3.8vh,32px);line-height:1.08;letter-spacing:-.01em;color:var(--pilot-color,#d7e8ef);flex:1}
+#end-screen .result-shield{font-size:clamp(23px,5.6vh,47px);font-variant-numeric:tabular-nums;white-space:nowrap;color:#e5f7fb}
+#end-screen .result-shield-track{height:5px;border-radius:4px;background:#233c4d;overflow:hidden}
+#end-screen #result-shield-fill{width:0;height:100%;background:var(--pilot-color,#b6d2dd);border-radius:4px}
+#end-screen .result-pilot-card[data-medal="gold"]{--pilot-color:#f5ce75;border-color:#e4bb6570}
+#end-screen .result-pilot-card[data-medal="silver"]{--pilot-color:#c5dbe8;border-color:#b4cfdf70}
+#end-screen .result-pilot-card[data-medal="bronze"]{--pilot-color:#daa47c;border-color:#b9845a70}
+#end-screen .result-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(6px,1.4vw,12px)}
+#end-screen .result-actions button{margin:0;min-width:0;max-width:none;width:100%;min-height:44px;padding:8px;display:flex;align-items:center;justify-content:center;gap:5px;font-size:clamp(10px,1.8vh,13px);line-height:1.12;letter-spacing:.075em;white-space:normal;text-align:center;border-radius:7px}
+#end-screen .result-actions button:focus-visible{outline:2px solid #d5faff;outline-offset:2px}
+#end-screen #challenge-result,#end-screen .fleet-unlock-toast{font-size:10px;line-height:1.15;margin:0;padding:5px 8px}
+#end-screen[data-mode="challenge"] .result-grid{grid-template-columns:1fr}
+#end-screen[data-mode="challenge"] .result-actions{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-height:360px) and (orientation:landscape){
+ #end-screen{padding-top:calc(34px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+ #end-screen .screen-content.compact.race-results{gap:6px}
+ #end-screen .result-card{padding:8px;gap:5px}
+ #end-screen .result-actions button{min-height:42px;padding:6px;font-size:10px}
+ #end-screen .result-heading .kicker{font-size:9px}
+}
+@media (max-height:270px) and (orientation:landscape){
+ #end-screen .result-card{gap:3px;padding:6px}
+ #end-screen .result-actions button{min-height:36px}
+ #end-screen .result-value{font-size:27px}
+}

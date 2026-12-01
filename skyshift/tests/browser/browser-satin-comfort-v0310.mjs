@@ -15,7 +15,7 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
   await page.addInitScript(memory=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>memory}),memory);
   const audit="satinComfortSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1&vaultJumpSmoke=1";
-  const ordinary=track==="rift"?"track=rift&"+audit:audit;
+  const ordinary=(track==="rift"?"track=rift&"+audit:audit)+"&raceResultSmoke=1";
   await page.goto(mode==="default"?"http://127.0.0.1:8879/?"+ordinary:"http://127.0.0.1:8879/?track=vault"+(track==="rift"?"&course=rift":"")+"&v=0.30.8&vaultJump=1&satinComfortSmoke=1&trackRepairSmoke=1&sharedTunnelSmoke=1&waveSmoke=1&vaultJumpSmoke=1"+(mode==="classic"?"":mode==="zone"?"&visualComfort=soft-satin&zoneGeometry=1":mode==="satin-light"?"&visualComfort=soft-satin&sourceClarity=1":"&visualComfort="+mode),{waitUntil:"domcontentloaded",timeout:90000});
   console.log("0310 start",track,memory,mode);
   try{
@@ -104,6 +104,35 @@ try{
    if(!wave?.zones?.length)throw Error("wave proof unavailable");
    writeFileSync("skyshift-soft-satin-standard-proof/"+key+"-"+mode+"-violet.png",Buffer.from(wave.zones[1].png.split(",")[1],"base64"));
 
+  }
+  if(mode==="default"){
+   // Run the real endRun UI and persistence path with a declared synthetic finish;
+   // do not pretend this is a full driven race or a valid ghost.
+   const shield=memory===8?84:track==="rift"?55:8;
+   const expected=shield>=80?"GOLD":shield>=50?"SILVER":"FULL CLEAR";
+   const state=await page.evaluate(shield=>window.__skyshiftRaceResultFixture03121(shield,true),shield);
+   if(state.mode!=="ended")throw Error("result not entered");
+   if(await page.locator("#pilot-medal-result").textContent()!==expected||await page.locator("#result-shield").textContent()!==shield+"%")throw Error("incorrect visible pilot result");
+   if(shield===8&&!/NO MEDAL/.test(await page.locator("#pilot-medal-detail").textContent()))throw Error("missing no-medal explanation");
+   if(!/0\.30\.12\.1/.test(await page.locator("#result-course").textContent()))throw Error("wrong player-facing version");
+   if(await page.locator("#flight-time").textContent()!=="02:02.49")throw Error("actual run time not shown");
+   for(const [width,height] of [[1536,870],[768,345],[640,280],[568,256]]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(150);
+    const layout=await page.evaluate(()=>{
+     const screen=document.querySelector("#end-screen"),root=screen.querySelector(".race-results");
+     const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+     const targets=["#final-title","#flight-time","#personal-best","#pilot-medal-result","#result-shield","#pilot-medal-detail","#result-pilot-best","#retry-btn","#end-menu-btn","#end-hangar-btn","#audit-btn"];
+     return {screen:rect(screen),root:rect(root),scrollHeight:root.scrollHeight,clientHeight:root.clientHeight,scrollWidth:root.scrollWidth,clientWidth:root.clientWidth,targets:targets.map(id=>({id,...rect(document.querySelector(id))}))};
+    });
+    if(layout.scrollHeight>layout.clientHeight+1||layout.scrollWidth>layout.clientWidth+1||layout.root.top<0||layout.root.bottom>height+.5||layout.targets.some(t=>t.width<=0||t.height<=0||t.left<0||t.right>width+.5||t.top<0||t.bottom>height+.5))throw Error("results clip or scroll "+JSON.stringify({width,height,layout}));
+    await page.screenshot({path:"skyshift-soft-satin-standard-proof/"+key+"-results-"+width+"x"+height+".png"});
+   }
+   await page.locator("#end-menu-btn").click();
+   await page.waitForFunction(()=>window.__skyshiftPerfProbe?.().state==="menu");
+   if(!await page.locator("#menu").isVisible()||await page.locator("#end-screen").isVisible())throw Error("main menu navigation failed");
+   const stored=await page.evaluate(rift=>JSON.parse(localStorage.getItem("skyshift-pilot-medal-"+(rift?"rift":"vault")+"-0312")),track==="rift");
+   if(stored!==shield||!(await page.locator("#pilot-medal-status").textContent()).includes(shield+"%"))throw Error("pilot record lost returning to menu");
   }
   if(errors.length)throw Error(errors.join("\n"));
   report.push({track,memory,mode,pose,proof,visual});writeFileSync("skyshift-soft-satin-standard-proof/proof.json",JSON.stringify(report,null,2));

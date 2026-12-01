@@ -40,8 +40,8 @@ function finishCountdown(){
  launch();return true;
 }
 function returnToMainMenu(){
- if(uiState.mode!=="paused")return;
- // Abandon only the unfinished trace; never overwrite or erase an existing PB.
+ if(!["paused","ended"].includes(uiState.mode))return;
+ // Return from either pause or completed results; never overwrite or erase an existing PB.
  uiState.mode="menu";
  ctx.setChallenge(null);
  ctx.app().classList.remove("challenge-active");

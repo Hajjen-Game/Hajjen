@@ -18,6 +18,10 @@ export function satinComfortMode0310(search=""){
  return ["satin","soft-satin"].includes(mode)?mode:"classic";
 }
 export function satinComfortEnabled0310(search=""){return satinComfortMode0310(search)!=="classic";}
+// The architecture experiment is strictly layered on the accepted Soft Satin.
+export function zoneGeometryEnabled0311(search=""){
+ return satinComfortMode0310(search)==="soft-satin"&&new URLSearchParams(search).get("zoneGeometry")==="1";
+}
 function profileFor(mode){
  if(mode==="satin")return SATIN_0310;
  if(mode==="soft-satin")return SOFT_SATIN_03101;

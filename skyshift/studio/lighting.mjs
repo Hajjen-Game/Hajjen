@@ -119,11 +119,17 @@ export function installStudioLighting(THREE,root,design){
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="conceptSurface")output="outgoingLight*=uStudioConceptSurface;";
    else output="outgoingLight*=uStudioOther;";
-   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5){float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));vec3 tint=outgoingLight/max(peak,.001);outgoingLight=mix(outgoingLight,tint*1.12*uStudioGain,.65);}";
+   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5){float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));vec3 tint=outgoingLight/max(peak,.001);outgoingLight=mix(outgoingLight,tint*1.68*uStudioGain,.82);}";
+   if(role==="arch-halo")output+="\nif(uStudioTwin>.5)outgoingLight*=1.22;";
+   if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
+    if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
+    const nearest=TUNNEL_PORTALS_0211.map(p=>"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
+    output+="\nif(uStudioTwin>.5&&uStudioRoadSpill>.5&&uStudioFoot>.5){float studioFootD=1000.0;\n"+nearest+"\nfloat side=abs(vNeonLocalSection.x);float floorMask=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,side);float footPool=exp(-pow(studioFootD/4.7,2.0))*exp(-pow((side-22.0)/4.2,2.0))*floorMask;vec3 floorTint=max(rebirthPalette(),vec3(0.0));floorTint/=max(.001,max(floorTint.r,max(floorTint.g,floorTint.b)));outgoingLight+=floorTint*footPool*.145*uStudioGain;}";
+   }
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-11-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-133-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;

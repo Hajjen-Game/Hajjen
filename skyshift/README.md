@@ -32,6 +32,10 @@ Safe Vault jump recovery, standing race launch and independent pilot medals. Ord
 
 Owner reported missing medal and scrolling results on an older Samsung. The screenshot showed 0.30.8, which was also incorrectly used as the label for the 0.30.12 gameplay profile; exact deployed build/URL cannot be inferred. Current profile now visibly labels 0.30.12.1, with the same gameplay and record keys. Separate time/ghost and pilot cards, explicit no-medal clear and remaining shield, independent pilot best, four visible actions including Main Menu. Legacy pinned links retain their rules and identify themselves. Technical flight metrics remain in export. No changes to physics or visual tunnel profile. Responsive end-screen QA uses actual result path with synthetic finishes on isolated storage; device acceptance pending.
 
+## Tunnel Studio 1.0 — Live Lighting & Material Lab
+
+Independent [Tunnel Studio](https://hajjen-game.github.io/Hajjen/skyshift/studio/) entry, built alongside (not imported by) the game. One actual mounted Vault source module, shared indexed deck and optical shader chain, static tunnel-only PMREM, Soft Satin profile. Inspect three Vault intervals, move/orbit camera, toggle visible fixture families, edit material/bloom and zones, animate spatial front, compare Classic (same scene with Satin grading off), save locally/export JSON. Studio never modifies game records, physics or active graphics. Native local GGX responses and cached PMREM can remain visible when emitters are hidden; controls are emission isolation, not a fully relit physical scene. Separate preview context does not include hull, telemetry, complete course/road sides, world/camera FX or motion blur; visual parity is not claimed pixel-exact. No panel editing or speed simulation yet. See [Studio design notes](docs/releases/tunnel-studio-1.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

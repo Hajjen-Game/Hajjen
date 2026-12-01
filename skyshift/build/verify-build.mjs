@@ -74,6 +74,12 @@ assert.equal(scripts.length,1,'single bundled bootstrap');
 assert.equal(css.length,1,'consolidated CSS');
 for(const p of [...scripts,...css]){assert.match(p,/^\.\/bundles\/[^/]+-[A-Za-z0-9_-]{8,}\.(?:js|css)$/);assert.ok((await stat(resolve(dist,p))).size>0);}
 assert.ok(report.graph.chunks.some(x=>x.dynamicImports.length>0),'lazy module chunk');
+const studioHtml=await readFile(join(dist,'studio','index.html'),'utf8');
+assert.match(studioHtml,/SKYSHIFT TUNNEL STUDIO/);
+assert.ok(report.studioGraph.modules.some(m=>m.endsWith('/tunnel/true-shared-tunnel-renderer-v0281.mjs')));
+assert.ok(!report.studioGraph.modules.some(m=>/\/game-v0210\.mjs|\/core\/race-lifecycle\.mjs|\/core\/race-session\.mjs/.test(m)));
+assert.ok(!report.graph.modules.some(m=>m.includes('/studio/')),'game never loads Studio');
+for(const m of studioHtml.matchAll(/(?:src|href)="(\.\/bundles\/[^"]+)"/g))assert.ok((await stat(resolve(dist,'studio',m[1]))).size>0);
 assert.ok(report.graph.modules.every(x=>!/(?:^|\/)(?:tests|docs|previews)\//.test(x)));
 for(const f of report.files){
  const b=await readFile(join(dist,f.path));assert.equal(b.length,f.bytes);assert.equal(createHash('sha256').update(b).digest('hex'),f.sha256);

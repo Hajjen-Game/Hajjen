@@ -4,6 +4,12 @@ on:
     paths:
       - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
       - 'skyshift/game-v0210.mjs'
+      - 'skyshift/studio/**'
+      - 'skyshift/build/build.mjs'
+      - 'skyshift/build/verify-build.mjs'
+      - 'skyshift/tunnel/pmrem-reflection-pipeline-v0284.mjs'
+      - 'skyshift/tests/unit/tunnel-studio.test.mjs'
+      - 'skyshift/tests/browser/browser-tunnel-studio.mjs'
       - 'skyshift/flight/flight-physics.mjs'
       - 'skyshift/flight/safe-jump-recovery-v0312.mjs'
       - 'skyshift/core/pilot-medals-v0312.mjs'
@@ -23,13 +29,13 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs skyshift/tests/unit/tunnel-studio.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
@@ -37,10 +43,17 @@ jobs:
       - run: npm ci --no-audit --no-fund && npm run build && npm run verify
         working-directory: skyshift/build
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
+      - run: node skyshift/tests/browser/browser-tunnel-studio.mjs
       - run: node skyshift/tests/browser/browser-satin-comfort-v0310.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: skyshift-soft-satin-standard-comparison
           path: skyshift-soft-satin-standard-proof/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skyshift-tunnel-studio-proof
+          path: skyshift-tunnel-studio-proof/
           if-no-files-found: warn

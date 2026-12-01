@@ -17,7 +17,9 @@ const report=JSON.parse(await readFile(join(dist,'build-report.json'),'utf8'));
 await rm(site,{recursive:true,force:true});await mkdir(site,{recursive:true});
 const tracked=git('ls-files','-z').split('\0').filter(Boolean),kept=[],excluded=[];
 for(const path of tracked){
- if(path.startsWith('.github/')||path==='.gitignore'||path.startsWith('skyshift/build/')){excluded.push(path);continue;}
+ // Studio is a bundled-only application, unlike historical raw game comparisons.
+ // Do not publish its unbundled entry or bare-import source next to its artifact.
+ if(path.startsWith('.github/')||path==='.gitignore'||path.startsWith('skyshift/build/')||path.startsWith('skyshift/studio/')){excluded.push(path);continue;}
  assert.ok(!path.startsWith('/')&&!path.split('/').includes('..'),path);
  const from=join(repo,path),to=join(site,path);
  assert.ok((await lstat(from)).isFile(),path);
@@ -33,6 +35,11 @@ for(const f of report.files){
  }
  const dest=join(site,path);await mkdir(dirname(dest),{recursive:true});await cp(join(dist,f.path),dest);
  assert.equal(sha(await readFile(dest)),f.sha256,path+' copy integrity');
+}
+assert.ok(report.files.some(f=>f.path==='studio/index.html'),'bundled Studio entry required');
+for(const path of tracked.filter(p=>p.startsWith('skyshift/studio/'))){
+ assert.ok(excluded.includes(path)&&!kept.includes(path),path+' raw Studio source must not publish');
+ if(path!=='skyshift/studio/index.html')await assert.rejects(lstat(join(site,path)),{code:'ENOENT'});
 }
 await cp(join(dist,'build-report.json'),join(site,'skyshift/build-report.json'));
 const otherEntries=kept.filter(p=>p==='index.html'||/^[^/]+\/index\.html$/.test(p)&&p!=='skyshift/index.html');

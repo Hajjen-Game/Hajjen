@@ -1,0 +1,36 @@
+import {spawn} from "node:child_process";import {existsSync,mkdirSync,writeFileSync} from "node:fs";import {setTimeout as sleep} from "node:timers/promises";import {chromium} from "playwright-core";import {PNG} from "pngjs";
+const exe=[process.env.CHROME_PATH,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/usr/bin/chromium"].filter(Boolean).find(existsSync);if(!exe)throw Error("Chrome required");
+const server=spawn("python3",["-m","http.server","8883","--bind","127.0.0.1","--directory","skyshift/build/dist"],{stdio:"ignore"});
+const dir="skyshift-tunnel-studio-proof";mkdirSync(dir,{recursive:true});let browser;const report=[];
+try{await sleep(600);browser=await chromium.launch({executablePath:exe,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+for(const [quality,section,width,height] of [["high","entry",1280,720],["low","bend",768,345],["low","jump",768,345]]){
+ const page=await browser.newPage({viewport:{width,height},acceptDownloads:true});const errors=[],requests=[];
+ console.log("Studio WebGL",quality,section,width,height);
+ page.on("pageerror",e=>errors.push(e.stack??e.message));
+ page.on("console",m=>{if(m.type()==="error"){const loc=m.location();errors.push(m.text()+" | "+(loc.url||"unknown URL")+":"+loc.lineNumber);}});
+ page.on("request",r=>requests.push(r.url()));
+ page.on("response",r=>{if(r.status()>=400)errors.push("HTTP "+r.status()+" "+r.url());});
+ page.on("requestfailed",r=>errors.push("Request failed "+r.url()+" "+r.failure()?.errorText));
+ await page.goto("http://127.0.0.1:8883/studio/?studioSmoke=1&quality="+quality+"&section="+section);
+ await page.waitForFunction(()=>window.__skyshiftStudioProbe||document.querySelector("#status").textContent.includes("kunde inte"),null,{timeout:180000});
+ const probe=()=>page.evaluate(()=>window.__skyshiftStudioProbe?.());
+ const baseline=await probe();if(!baseline?.satin?.active||!baseline.pmrem.active||baseline.pmrem.shipMaterials!==0||baseline.modules!==1||!baseline.satin.compiled.tunnel||!baseline.satin.compiled.road||!baseline.satin.compiled.source||!baseline.lighting.compiled.fixture||!baseline.lighting.compiled["arch-guide"])throw Error("Studio actual shared rendering failed "+JSON.stringify({baseline,errors,status:await page.locator("#status").textContent()}));
+ if(requests.some(r=>/\/bundles\/(?:game-v0210|boot-v0210)/.test(r)))throw Error("Studio requested race boot");
+ const screenshot=async name=>PNG.sync.read(await page.locator("#canvas").screenshot({path:dir+"/"+quality+"-"+section+"-"+name+".png"}));
+ const before=await screenshot("soft-satin");
+ await page.locator("#light-roof").uncheck();await page.locator("#light-wall").uncheck();await page.waitForTimeout(300);
+ const off=await screenshot("fixtures-off");let delta=0;for(let i=0;i<before.data.length;i+=4)delta+=Math.abs(before.data[i]-off.data[i])+Math.abs(before.data[i+1]-off.data[i+1])+Math.abs(before.data[i+2]-off.data[i+2]);
+ if(delta===0||(await probe()).lighting.uniforms.uStudioRoof!==0)throw Error("Fixture switch did not change real WebGL");
+ await page.locator("[data-tab=materials]").click();await page.locator("#material-tunnelRoughness").evaluate(el=>{el.value=".45";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});await page.waitForTimeout(300);
+ if((await probe()).satin.profile.tunnelRoughness!==.45)throw Error("material setting not applied");
+ await screenshot("material");await page.locator("#classic").click();if(!(await probe()).classic)throw Error("Classic unavailable");await page.locator("#classic").click();
+ await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("1");await page.waitForTimeout(200);if((await probe()).zone!==1)throw Error("zone not applied");await screenshot("violet");
+ await page.locator("#forward").click();if((await probe()).station<=baseline.station)throw Error("camera did not move");
+ await page.locator("#save").click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("skyshift-tunnel-studio-1-design")));if(saved.zone!==1||saved.lights.roof!==false)throw Error("save failed");
+ const dl=page.waitForEvent("download");await page.locator("#export").click();if((await dl).suggestedFilename()!=="skyshift-tunnel-design.json")throw Error("export failed");
+ await page.locator("#reset").click();await page.waitForTimeout(200);const reset=await probe();if(reset.zone!==0||reset.satin.profile.tunnelRoughness!==.8||reset.lighting.uniforms.uStudioRoof!==1)throw Error("reset failed");
+ report.push({quality,section,baseline,delta,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
+ if(errors.length)throw Error(errors.join("\n"));
+ console.log("Studio WebGL passed",quality,section,"pixel delta",delta);await page.close();
+}
+}finally{await browser?.close();server.kill("SIGTERM");}

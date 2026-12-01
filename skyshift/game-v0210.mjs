@@ -150,7 +150,7 @@ import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
 import {emissiveTunnelMode} from "./tunnel/emissive-tunnel-experiment-v0309.mjs";
 import {satinComfortEnabled0310,satinComfortMode0310,zoneGeometryEnabled0311,sourceClarityEnabled03111,installSatinComfort0310} from "./rendering/cinematic-satin-comfort-v0310.mjs";
-import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast} from "./tracks/shared/production-catalog.mjs";
+import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {VAULT_LIGHT_SEAL_0270,vaultLightLevels0270}
@@ -252,9 +252,11 @@ import {FIDELITY_0121,readFidelityChoice,saveFidelityChoice,chooseFidelity0121}
  from "./core/fidelity-settings-v0121.mjs";
 import * as timeTrialAPI from "./core/time-trial-v0160.mjs";
 import {createTimeTrialAPI} from "./core/time-trial.mjs";
-const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift())):timeTrialAPI;
+import {readPilotMedal0312,recordPilotMedal0312,pilotMedalText0312} from "./core/pilot-medals-v0312.mjs";
+const raceProgress0312=raceProgressEnabled0312(location.search);
+const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift(),raceProgress0312)):timeTrialAPI;
 const {formatTrialTime,formatTrialDelta,updateGhostDelta,ghostAudit}=raceTimeTrialAPI;
-const raceBestKey=SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
+const raceBestKey=raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
 import {createRaceSession,readLegacyRaceBest,updateLegacyRaceBest} from "./core/race-session.mjs";
 import {GHOST_VISUAL_0130,createPersonalGhostVisual}
  from "./ui/ghost-visual-v0130.mjs";
@@ -882,6 +884,9 @@ function refreshTrialMenu(){
  UI.trialStatus.textContent=best?
   "PERSONAL BEST · "+formatTrialTime(best.duration)+" · "+best.ship.toUpperCase():"";
  UI.trialStatus.classList.toggle("hidden",!best);
+ const medalStatus=$("pilot-medal-status");
+ medalStatus.classList.toggle("hidden",!raceProgress0312);
+ if(raceProgress0312)medalStatus.textContent="PILOT BEST · "+pilotMedalText0312(readPilotMedal0312(fleetStorage(),isRift()));
  UI.pauseGhostToggle.textContent="GHOST "+(raceSession.ghostEnabled?"ON":"OFF");
  UI.pauseGhostToggle.setAttribute("aria-pressed",String(raceSession.ghostEnabled));
  UI.pauseGhostToggle.setAttribute("aria-label",
@@ -3962,7 +3967,7 @@ function enterPlaying(challenge=null){
 }
 function recordCountdownProof(label){
  if(new URLSearchParams(location.search).get("vaultJumpSmoke")!=="1")return;
- countdownProofFrames.push({label,atMs:performance.now(),elapsed:flight.elapsed,distance:flight.s,worldX:flight.worldX,worldZ:flight.worldZ,y:flight.y});
+ countdownProofFrames.push({label,atMs:performance.now(),elapsed:flight.elapsed,distance:flight.s,worldX:flight.worldX,worldZ:flight.worldZ,y:flight.y,...(raceProgress0312?{speedKmh:flight.currentSpeed*3.6}:{})});
 }
 function tickRaceCountdown(dt){
  if(!countdownEnabled||!raceCountdown.label)return;
@@ -3989,6 +3994,12 @@ function endRun(won){
  completedSparkStats=railSparks?.stats()??null;
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
+ const medalResult=$("pilot-medal-result");
+ medalResult.classList.toggle("hidden",!raceProgress0312);
+ if(raceProgress0312){
+  const rating=recordPilotMedal0312(fleetStorage(),isRift(),{won,shield:flight.shield,laps:flight.lapsCompleted});
+  medalResult.textContent=rating.medal?"PILOT · "+pilotMedalText0312({medal:rating.medal,shield:flight.shield})+(rating.improved?" · NEW PILOT BEST":""):"PILOT · NO MEDAL — FINISH ALL 3 LAPS";
+ }
  if(timeTrialState.mode==="time-trial")
   event("time_trial_finish",{saved:ttResult?.saved??false,
    newPersonalBest:ttResult?.improved??false,

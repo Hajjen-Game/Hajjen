@@ -4,6 +4,10 @@ on:
     paths:
       - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
       - 'skyshift/game-v0210.mjs'
+      - 'skyshift/flight/flight-physics.mjs'
+      - 'skyshift/flight/safe-jump-recovery-v0312.mjs'
+      - 'skyshift/core/pilot-medals-v0312.mjs'
+      - 'skyshift/tests/unit/race-progress-v0312.test.mjs'
       - 'skyshift/tracks/shared/production-catalog.mjs'
       - 'skyshift/tests/unit/build-version-v02204.test.mjs'
       - 'skyshift/tunnel/structural-tunnel-v0213.mjs'
@@ -25,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897

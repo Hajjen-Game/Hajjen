@@ -64,7 +64,7 @@ function applyApprovedDelta(source,before,after){
  assert.equal(source.split(before).length-1,1,'approved delta must match exactly once: '+before);
  return source.replace(before,after);
 }
-test('EF04 flight body retains original formulas plus explicit rail damage and 0.29.7 surface-relative impact',()=>{
+test('EF04 flight body retains original formulas plus explicitly approved deltas through 0.30.12',()=>{
  const original=readHistoricalTrialMigrationSource();
  const engine=readFileSync(new URL('../../flight/flight-physics.mjs',import.meta.url),'utf8');
  const start=original.indexOf('export function newFlightState(){');
@@ -111,6 +111,10 @@ test('EF04 flight body retains original formulas plus explicit rail damage and 0
  expected=applyApprovedDelta(expected,"  gripPreArmTicks:0,gripYawSuppressedTicks:0,","  gripPreArmTicks:0,gripYawSuppressedTicks:0,\n  ...(TRIAL.jumpEdgeValidation?{jumpEdgeDiagnostics:[]}:{}),");
  expected=applyApprovedDelta(expected,"  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale});","  actual:st.currentSpeed,reference:ungrippedSpeed*grip.speedScale,\n  ...(TRIAL.jumpEdgeValidation?{arcDelta:st.s-beforeS,steer,preArming,headingError:Math.atan2(Math.sin(st.heading-headingAt(st.s)),Math.cos(st.heading-headingAt(st.s)))}:{})});");
  expected=applyApprovedDelta(expected,"   Math.abs(st.lateral)<guardrailLateralLimit(st.s);\n if(takeoff){","   (TRIAL.jumpEdgeValidation?Math.abs(st.lateral)<=guardrailLateralLimit(st.s)+1e-6:\n    Math.abs(st.lateral)<guardrailLateralLimit(st.s));\n // The rail clamp accepts equality; the lip used to reject that same\n // valid position. Tolerance only covers numerical projection roundoff.\n // Log every actual crossing, including denied launches and pre-arm state.\n if(TRIAL.jumpEdgeValidation&&wasGrounded&&beforeS<lipS&&st.s>=lipS){\n  const limit=guardrailLateralLimit(st.s);\n  const reason=takeoff?\"launched\":st.s-beforeS>=5?\"invalid-step\":\n   st.currentSpeed<takeoffJump.minTakeoffSpeed?\"below-minimum-speed\":\"outside-rail-limit\";\n  if(st.jumpEdgeDiagnostics.length>=32)st.jumpEdgeDiagnostics.shift();\n  st.jumpEdgeDiagnostics.push({id:takeoffJump.id,lap:lipLap,t:+st.elapsed.toFixed(3),\n   lipS,s:st.s,beforeS,lateralBefore:beforeLateral,lateralAtLip:st.lateral,limit,\n   clearance:limit-Math.abs(st.lateral),speedKmh:st.currentSpeed*3.6,\n   requiredSpeedKmh:takeoffJump.minTakeoffSpeed*3.6,steer,gripHeld:control.grip===true,\n   preArming,railContact:contacted,headingErrorDegrees:Math.atan2(Math.sin(st.heading-headingAt(st.s)),Math.cos(st.heading-headingAt(st.s)))*180/Math.PI,\n   result:reason});\n }\n if(takeoff){");
+ // 0.30.12 owner-approved standing launch and safe Vault jump retry only.
+ // Keep exact historical formulas when the respective configured rule is off.
+ expected=applyApprovedDelta(expected,"zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.startSpeed,zoneSpeedEvents:[]\n }),TRIAL.startSpeed));","zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.standingRaceLaunch?0:TRIAL.startSpeed,zoneSpeedEvents:[]\n }),TRIAL.standingRaceLaunch?0:TRIAL.startSpeed));");
+ expected=applyApprovedDelta(expected,"   const recover=Math.min(TRIAL.raceLength-.5,st.checkpoint+8),\n      p=positionAt(recover,0,0);","   const recover=TRIAL.safeVaultJumpRecovery?safeVaultRecovery0312({crashS:st.s,checkpoint:st.checkpoint,lapLength:CIRCUIT.lapLength,raceLength:TRIAL.raceLength,jump:SKYLINE_LEAP,cruiseSpeed:st.zoneCruiseSpeed,maxCruiseSpeed:TRIAL.endSpeed,onRoad}):Math.min(TRIAL.raceLength-.5,st.checkpoint+8),\n      p=positionAt(recover,0,0);");
  assert.ok(engine.includes(expected),'Unapproved change to original physics body');
  const adapter=readFileSync(new URL('../../tracks/trials/trial-v0165.mjs',import.meta.url),'utf8');
  assert.match(adapter,/export const \{newFlightState,stepFlight\}=createFlightPhysics\(/);

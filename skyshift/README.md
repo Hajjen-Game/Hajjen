@@ -24,6 +24,10 @@ Release candidate: [0.30.8 — Manta Fleet Cleanup](docs/releases/0308-manta-fle
 
 Soft Satin (0.30.10.1) is the owner-approved standard for continued development. Preserve its exact original panel geometry, materials, lights, wave and motion blur. Luminous Zone (0.30.11) and Satin Light (0.30.11.1) were rejected by the owner; do not carry either forward. Keep Classic available for comparison. Rejected experimental URLs remain explicit rollback/QA references for now, not selectable defaults. No more lighting experiments unless requested. This is a visual baseline promotion, not a new physics release.
 
+## Active gameplay candidate — 0.30.12
+
+Safe Vault jump recovery, standing race launch and independent pilot medals. Ordinary Soft Satin entry selects `gameplay=0.30.12`; old explicit URLs remain pinned. Underlying flight release identifier stays 0.30.8 for feature parity. New clean time-trial records/ghosts use separate keys because the start/retry rules change. See [release notes](docs/releases/0312-safe-jump-recovery.md). Owner testing and CI required.
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

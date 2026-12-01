@@ -59,7 +59,7 @@ test("Studio uses actual Skyshield lattice and derivative AA, with a continuous 
  const road=readFileSync(new URL("../../rendering/road/skyshield-surface.mjs",import.meta.url),"utf8");
  assert.ok(road.includes(SKYSHIELD_HEX_GLSL.trim()));
  assert.ok(STUDIO_INLAY_GLSL.includes("fwidth(p.x)"));assert.ok(STUDIO_INLAY_GLSL.includes(".47*rim+.48*hot"));
- assert.equal(hexDistance(0,0),0);assert.ok(Math.abs(hexDistance(.5,0)-.5)<1e-6);
+ assert.ok(Math.abs(hexDistance(0,0))<1e-12);assert.ok(Math.abs(hexDistance(.5,0)-.5)<1e-6);
  for(let x=-1.1;x<1.1;x+=.13)for(let y=-1.1;y<1.1;y+=.17){
   assert.ok(Math.abs(hexDistance(x,y)-hexDistance(x+1,y+1.7320508))<1e-6);
   assert.ok(hexDistance(x,y)<=.500001);

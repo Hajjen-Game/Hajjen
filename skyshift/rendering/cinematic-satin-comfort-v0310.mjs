@@ -22,6 +22,10 @@ export function satinComfortEnabled0310(search=""){return satinComfortMode0310(s
 export function zoneGeometryEnabled0311(search=""){
  return satinComfortMode0310(search)==="soft-satin"&&new URLSearchParams(search).get("zoneGeometry")==="1";
 }
+// A final source-only refinement: never inherit the rejected broad-panel geometry.
+export function sourceClarityEnabled03111(search=""){
+ return satinComfortMode0310(search)==="soft-satin"&&!zoneGeometryEnabled0311(search)&&new URLSearchParams(search).get("sourceClarity")==="1";
+}
 function profileFor(mode){
  if(mode==="satin")return SATIN_0310;
  if(mode==="soft-satin")return SOFT_SATIN_03101;

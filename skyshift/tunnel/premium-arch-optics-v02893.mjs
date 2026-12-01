@@ -110,7 +110,7 @@ export function buildArchHaloFeather02893(THREE,oldGeo){
  return {geometry,quads:pos.count/6,triangles:points.length/9,
   originalTriangles:pos.count/3};
 }
-export function patchArchSource02893(vertex,fragment,{kind="core"}={}){
+export function patchArchSource02893(vertex,fragment,{kind="core",sourceClarity=false}={}){
  if(!["core","halo"].includes(kind)||
   !vertex.includes("#include <common>")||
   !vertex.includes("#include <begin_vertex>")||
@@ -123,7 +123,7 @@ export function patchArchSource02893(vertex,fragment,{kind="core"}={}){
  .replace("#include <begin_vertex>","#include <begin_vertex>\n"+
   "vA93Shape="+attr+";");
  const after=kind==="core"?
-  "diffuseColor.rgb*=1.0+uArchOptics02893*0.34*vA93Shape;":
+  "diffuseColor.rgb*=1.0+uArchOptics02893*0.34*vA93Shape;"+(sourceClarity?"\ndiffuseColor.rgb*=mix(.48,1.0,vA93Shape);":""):
   "diffuseColor.rgb*=1.0+uArchOptics02893*0.28;"+
   "\ndiffuseColor.a*=mix(1.0,vA93Shape,uArchOptics02893);";
  const f=fragment.replace("#include <common>","#include <common>\n"+
@@ -133,7 +133,7 @@ export function patchArchSource02893(vertex,fragment,{kind="core"}={}){
  return {vertexShader:v,fragmentShader:f};
 }
 export function installArchSourceOptics02893(THREE,section,{enabled=false,
- lowMemory=false}={}){
+ lowMemory=false,sourceClarity=false}={}){
  const inactive=reason=>({active:false,reason,setComparison(){},
   stats:()=>({active:false,reason}),dispose(){}});
  if(!enabled)return inactive("historic or classic");
@@ -157,12 +157,12 @@ export function installArchSourceOptics02893(THREE,section,{enabled=false,
    const before=mat.onBeforeCompile,key=mat.customProgramCacheKey;
    mat.onBeforeCompile=function(shader,renderer){
     before.call(this,shader,renderer);
-    const next=patchArchSource02893(shader.vertexShader,shader.fragmentShader,{kind});
+    const next=patchArchSource02893(shader.vertexShader,shader.fragmentShader,{kind,sourceClarity});
     shader.vertexShader=next.vertexShader;shader.fragmentShader=next.fragmentShader;
     shader.uniforms.uArchOptics02893=power;
    };
    mat.customProgramCacheKey=function(){
-    return key.call(this)+"-premium-arch-02893-"+kind;
+    return key.call(this)+"-premium-arch-02893-"+kind+(sourceClarity?"-satin-light-03111":"");
    };
    mat.needsUpdate=true;
    undo.push(()=>{mat.onBeforeCompile=before;mat.customProgramCacheKey=key;
@@ -179,7 +179,7 @@ export function installArchSourceOptics02893(THREE,section,{enabled=false,
   stats:()=>({active:true,version:"0.28.9.3",
    originalArchSegments:TUNNEL_PORTALS_0211.length,
    archVertices:archCoreVertices02893(),
-   originalCoreAndGuideBatch:true,guidePreserved:true,
+   originalCoreAndGuideBatch:true,guidePreserved:true,...(sourceClarity?{guideGain:.48}:{}),
    haloFeathered:!!halo,haloBatchesAdded:0,
    haloTriangles:generated?.triangles??0,drawCallsAdded:0,
    noExtraLights:true,lowMemory,sourceStrength:power.value}),

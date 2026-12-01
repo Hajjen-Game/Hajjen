@@ -150,3 +150,19 @@ test("non-Vault / historic path touches no source or shader",()=>{
  assert.equal(off.stats().active,false);
  off.updateWave(null);off.dispose();
 });
+
+test("Satin Light widens and extends the original fixtures moderately without the Zone geometry",()=>{
+ for(const lowMemory of [false,true]){
+  const old=buildCeilingFixtureGeometry02892(THREE,point,{lowMemory});
+  const refined=buildCeilingFixtureGeometry02892(THREE,point,{lowMemory,sourceClarity:true});
+  const zone=buildCeilingFixtureGeometry02892(THREE,point,{lowMemory,zoneGeometry:true});
+  assert.equal(refined.cyanStrips,old.cyanStrips);assert.equal(refined.warmStrips,old.warmStrips);
+  assert.ok(refined.coreMeters>old.coreMeters&&refined.coreMeters<zone.coreMeters);
+  assert.equal(refined.zoneGeometry,false);
+  assert.ok(refined.triangles<11000);
+  assert.ok([...refined.geometry.getAttribute("position").array].every(Number.isFinite));
+ }
+ const v="#include <common>\n#include <begin_vertex>",f="#include <common>\n#include <color_fragment>";
+ assert.match(patchCeilingFixtureShader02892(v,f,{sourceClarity:true}).fragmentShader,/\.94\+\.28\*f92Core/);
+ assert.match(patchCeilingFixtureShader02892(v,f).fragmentShader,/1\.10\+\.34\*f92Core/);
+});

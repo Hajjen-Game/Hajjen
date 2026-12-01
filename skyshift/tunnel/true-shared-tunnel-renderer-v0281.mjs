@@ -294,7 +294,7 @@ export function installTrueSharedTunnelRenderer0281(THREE,world,{
   policy:legacyTunnelPolicy0281(lowMemory)});
 }
 export function installConfiguredSharedTunnel(THREE,world,{
- track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false,emissiveMode="classic",zoneGeometry=false
+ track,positionAt,trackLength,sections,policy,lowMemory=false,omitLegacyRoadResponse=false,emissiveMode="classic",zoneGeometry=false,sourceClarity=false
 }={}){
  const modules=planConfiguredTunnelModules0281(trackLength,sections);
  const style=validateSharedTunnelPolicy(policy,trackLength);
@@ -405,14 +405,14 @@ export function installConfiguredSharedTunnel(THREE,world,{
    // banked 368m Skyline authoring, remapped to Vault global zone-wave arc.
    item.ceiling=installCeilingFixtureCohesion02892(THREE,section,
     frameSampler,module,{
-     enabled:ceilingFixtures02892,lowMemory,trackLength,emissiveMode,zoneGeometry
+     enabled:ceilingFixtures02892,lowMemory,trackLength,emissiveMode,zoneGeometry,sourceClarity
     });
    if(ceilingFixtures02892&&!item.ceiling.active)
     throw Error("0.28.9.2 seam fixtures unavailable in module "+module.index);
    // 0.28.9.3: original arch and halo meshes, shared in all ten source
    // modules. Upgrades the curve emitters only, leaving wall guides intact.
    item.archOptics=installArchSourceOptics02893(THREE,section,{
-    enabled:premiumArch02893,lowMemory
+    enabled:premiumArch02893,lowMemory,sourceClarity
    });
    if(premiumArch02893&&!item.archOptics.active)
     throw Error("0.28.9.3 source arch optics failed "+module.index);
@@ -461,7 +461,7 @@ export function installConfiguredSharedTunnel(THREE,world,{
  return Object.freeze({
   active:true,modules,policy:style,root,
   colorWaveStats:()=>installed.flatMap(x=>(x.colorWave??[]).map(y=>y.stats())),
-  zoneGeometryStats:()=>({active:zoneGeometry,modules:installed.map(item=>({plates:item.source.stats().structuralPlates,triangles:item.source.stats().structureTriangles,panelVertices:item.source.stats().surfaceCraft0241Vertices,craftsmanship:item.source.stats().surfaceCraft0241GeometryDetail,fixture:item.ceiling?.stats?.()}))}),
+  zoneGeometryStats:()=>({active:zoneGeometry,sourceClarity,modules:installed.map(item=>({plates:item.source.stats().structuralPlates,triangles:item.source.stats().structureTriangles,panelVertices:item.source.stats().surfaceCraft0241Vertices,craftsmanship:item.source.stats().surfaceCraft0241GeometryDetail,fixture:item.ceiling?.stats?.(),arch:item.archOptics?.stats?.()}))}),
   emissiveExperimentStats:()=>({mode:emissiveMode,modules:installed.map(x=>x.emissive?.stats?.())}),
   updateWave(wave){for(const item of installed){
    item.source.updateWave?.(wave);

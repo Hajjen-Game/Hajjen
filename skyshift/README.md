@@ -4,9 +4,11 @@ A futuristic browser racing game built with Three.js/WebGL. **Neon Vault and Neo
 
 ## Play
 
-[Vault — 0.30.8](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.8&vaultJump=1) · [Rift — 0.30.8](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.8)
+[Play SKYSHIFT — Soft Satin](https://hajjen-game.github.io/Hajjen/skyshift/) · [Vault](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.8&vaultJump=1&visualComfort=soft-satin) · [Rift](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.8&visualComfort=soft-satin)
 
-The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. **Current owner-approved stable baseline:** [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md), merged in [PR #276](https://github.com/Hajjen-Game/Hajjen/pull/276) at `b97de09f2e75f47234bf29dd255284189d36a5f2`. Exact-head CI passed all four workflows; owner confirmed the Rift nose behavior is now good on 2026-11-29. No independent post-merge Pages or new physical-device performance measurement is asserted here. Use versioned links; the historical unversioned fallback remains unchanged. CI, main publication and player visual acceptance are separate gates.
+Classic preserved: [Vault](https://hajjen-game.github.io/Hajjen/skyshift/?track=vault&v=0.30.8&vaultJump=1) · [Rift](https://hajjen-game.github.io/Hajjen/skyshift/?track=rift&v=0.30.8).
+
+The production catalog in `tracks/shared/production-catalog.mjs` defines the current release. GitHub Pages must finish deploying the corresponding main commit before a release is considered available. **Current owner-approved stable baseline:** [0.30.3 — Terrain Pitch Stability](docs/releases/0303-terrain-pitch.md), merged in [PR #276](https://github.com/Hajjen-Game/Hajjen/pull/276) at `b97de09f2e75f47234bf29dd255284189d36a5f2`. Exact-head CI passed all four workflows; owner confirmed the Rift nose behavior is now good on 2026-11-29. No independent post-merge Pages or new physical-device performance measurement is asserted here. Use versioned links for comparisons. Owner decision 2026-12-01: ordinary unversioned Vault/Rift entries now select 0.30.10.1 Soft Satin on the 0.30.8 gameplay release. Explicit historical versions and retired-track rollback routes are preserved. Previously shared 0.30.8 links without a visual profile remain Classic. CI, main publication and player visual acceptance are separate gates.
 
 Release candidate: [0.30.8 — Manta Fleet Cleanup](docs/releases/0308-manta-fleet-cleanup.md). 0.30.7.1 is the pre-retirement Git rollback (old selectable hull is not supported in the current deployment). Explicit older releases remain available; 0.30.3 is the accepted flight baseline. See [potential ideas](docs/POTENTIAL-IDEAS.md) for parked experiments (not an implementation backlog).
 
@@ -17,6 +19,10 @@ Release candidate: [0.30.8 — Manta Fleet Cleanup](docs/releases/0308-manta-fle
 - Retain the current shared palette wave, PMREM, velocity blur, performance options and graphics quality. No new FPS/thermal claim without physical measurement.
 - The 0.29.8.2 root lift and 0.30.1 adaptive bank are **rejected for current gameplay**, retained only as explicit historical comparison and regression dependencies. Do not silently restore them or delete their tests/URLs without a separate retirement audit. Restore the accepted baseline from Git if future changes regress feel.
 - Current release identity remains 0.30.3 for maintenance-only changes. Feature introduction order is centralized in `tracks/shared/production-catalog.mjs`; known version allowlists stay explicit. Synchronous classic boot retains its independently verified literal allowlist.
+
+## Accepted visual baseline — 2026-12-01
+
+Soft Satin (0.30.10.1) is the owner-approved standard for continued development. Preserve its exact original panel geometry, materials, lights, wave and motion blur. Luminous Zone (0.30.11) and Satin Light (0.30.11.1) were rejected by the owner; do not carry either forward. Keep Classic available for comparison. Rejected experimental URLs remain explicit rollback/QA references for now, not selectable defaults. No more lighting experiments unless requested. This is a visual baseline promotion, not a new physics release.
 
 ## Active development
 

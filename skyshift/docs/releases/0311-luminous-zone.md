@@ -5,3 +5,7 @@ Actual original panel sculptor: bay pitch 22→36m, span 20.8→34.8m, aligned s
 
 Extend existing WebGL comparison to include Zone next to Classic/Satin/Soft Satin, verify actual fewer panel/triangle counts, longer source geometry, same fixture mesh, PMREM isolation, violet capture and actual image delta. CI and owner visual acceptance pending.
 CI correction: the legacy 0.24.1 High-only craftsmanship stage requires a vertex count increase over 0.23.3. Zone intentionally uses identical simplified three-face geometry at both stages, so reuse the already built unified panel geometry, validate position and all per-vertex lighting attributes, and still install the original craftsmanship shader. Preserve the exact historic increase gate for non-Zone modes. Browser check also verifies final rendered panel vertex reduction (not just structural build counts). The first run passed unit/build and the Classic/Satin/Soft Satin High comparisons before Zone startup failed; full Zone rendering remains pending.
+
+
+## Owner decision — 2026-12-01
+Rejected by owner after real play: loss of premium visual quality. Retained only as an explicit historical comparison; not standard or a development baseline.

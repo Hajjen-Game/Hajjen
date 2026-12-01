@@ -4,6 +4,8 @@ on:
     paths:
       - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
       - 'skyshift/game-v0210.mjs'
+      - 'skyshift/tracks/shared/production-catalog.mjs'
+      - 'skyshift/tests/unit/build-version-v02204.test.mjs'
       - 'skyshift/tunnel/structural-tunnel-v0213.mjs'
       - 'skyshift/tunnel/ceiling-fixture-cohesion-v02892.mjs'
       - 'skyshift/tunnel/premium-arch-optics-v02893.mjs'
@@ -17,13 +19,13 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
@@ -35,6 +37,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skyshift-03111-real-game-comparison
-          path: skyshift-03111-proof/
+          name: skyshift-soft-satin-standard-comparison
+          path: skyshift-soft-satin-standard-proof/
           if-no-files-found: warn

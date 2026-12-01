@@ -170,9 +170,29 @@ const assetRoot=join(source,'assets');
 const assetEntries=await readdir(assetRoot).catch(e=>{if(e.code==='ENOENT')return null;throw e;});
 if(assetEntries!==null)await cp(assetRoot,join(dist,'assets'),{recursive:true,
  filter:p=>!isRetiredShipAsset(p)&&!comparisonOnlyWorldAssets.includes(relative(source,p).replaceAll('\\','/'))});
+// Independent authoring entry. Build after the game so its graph, menu and
+// historical ownership inventory remain exactly separate; do not share chunks.
+let studioGraph;
+const studioAudit={name:'skyshift-studio-graph',generateBundle(_options,bundle){
+ const chunks=Object.values(bundle).filter(x=>x.type==='chunk');
+ const modules=[...new Set(chunks.flatMap(x=>Object.keys(x.modules)))].map(x=>x.replaceAll('\\\\','/').replace(stage.replaceAll('\\\\','/')+'/','source/')).sort();
+ assert.ok(modules.some(m=>m.endsWith('/tunnel/true-shared-tunnel-renderer-v0281.mjs')),'Studio actual shared renderer');
+ assert.ok(!modules.some(m=>/\/game-v0210\.mjs|\/boot-v0210\.js|\/core\/race-lifecycle\.mjs|\/core\/race-session\.mjs|\/ui\/instant-menu\.mjs/.test(m)),'Studio must never load game lifecycle');
+ studioGraph={modules,chunks:chunks.map(x=>({file:x.fileName,bytes:Buffer.byteLength(x.code)}))};
+}};
+await build({configFile:false,root:stage,base:'./',publicDir:false,plugins:[studioAudit],
+ build:{outDir:join(dist,'studio'),emptyOutDir:true,assetsDir:'bundles',target:'es2020',minify:'esbuild',
+ rollupOptions:{input:join(stage,'studio/index.html')}}});
+assert.ok(studioGraph,'independent Studio build audited');
+// Vite preserves the nested HTML input relative to its root. Publish it
+// as studio/index.html, retaining relative references to the local bundles.
+const nestedStudio=join(dist,'studio','studio','index.html');
+const studioHtml=await read(nestedStudio);
+await writeFile(join(dist,'studio','index.html'),studioHtml.replaceAll('../bundles/','./bundles/'));
+await rm(join(dist,'studio','studio'),{recursive:true,force:true});
 const files=[];
 async function walk(dir){for(const e of await readdir(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())await walk(p);else{const b=await readFile(p);files.push({path:relative(dist,p).replaceAll('\\','/'),bytes:b.length,sha256:createHash('sha256').update(b).digest('hex')});}}}
 await walk(dist);
 files.sort((a,b)=>a.path.localeCompare(b.path));
-await writeFile(join(dist,'build-report.json'),JSON.stringify({schema:1,sourceVersion:version,productionCatalog:[PRODUCTION_TRACK,PRODUCTION_RIFT],retiredProductionModules,comparisonAssets,ef05Owners,cssOrder:styles,three:'0.180.0',graph,files},null,2)+'\n');
+await writeFile(join(dist,'build-report.json'),JSON.stringify({schema:1,sourceVersion:version,productionCatalog:[PRODUCTION_TRACK,PRODUCTION_RIFT],retiredProductionModules,comparisonAssets,ef05Owners,cssOrder:styles,three:'0.180.0',graph,studioGraph,files},null,2)+'\n');
 console.log('SKYSHIFT_EF03_BUILD '+JSON.stringify({version,styles,modules:graph.modules.length,chunks:graph.chunks,outputBytes:files.reduce((n,x)=>n+x.bytes,0),files:files.length}));

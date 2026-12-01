@@ -41,8 +41,8 @@ function exact(s,anchor,code){
 function chroma(name,gain){
  return "float satinLuma"+name+"=dot("+name+",vec3(.2126,.7152,.0722));\n"+name+"=max(vec3(0.0),mix(vec3(satinLuma"+name+"),"+name+","+num(gain)+"));";
 }
-export function patchSatin0310(fragment,kind,mode="satin"){
- const p=profileFor(mode);
+export function patchSatin0310(fragment,kind,mode="satin",profileOverride=null){
+ const p=profileOverride??profileFor(mode);
  if(kind==="source")return exact(fragment,OUT,chroma("outgoingLight",p.sourceSaturation)+"\n"+OUT);
  if(!["tunnel","road"].includes(kind))throw Error("invalid satin role");
  const tunnel=kind==="tunnel",rough=tunnel?p.tunnelRoughness:p.roadRoughness,metal=tunnel?p.tunnelMetalness:p.roadMetalness;
@@ -64,10 +64,10 @@ export function patchSatin0310(fragment,kind,mode="satin"){
  ];
  return exact(f,SPEC,lines.join("\n"));
 }
-export function installSatinComfort0310({enabled=false,mode="satin",tunnel,road,pmrem,pipeline}={}){
+export function installSatinComfort0310({enabled=false,mode="satin",tunnel,road,pmrem,pipeline,profileOverride=null}={}){
  if(!enabled)return {active:false,stats:()=>({active:false,mode:"classic"}),dispose(){}};
  if(!tunnel?.root?.traverse||!road?.isMeshStandardMaterial||!pmrem?.active||!pipeline?.bloom)throw Error("0.30.10 existing shared optics required");
- const p=profileFor(mode),bloom=pipeline.bloom,oldBloom={strength:bloom.strength,radius:bloom.radius,threshold:bloom.threshold};
+ const p=profileOverride??profileFor(mode),bloom=pipeline.bloom,oldBloom={strength:bloom.strength,radius:bloom.radius,threshold:bloom.threshold};
  const seen=new Set(),entries=[],undo=[];
  const counts={tunnel:0,road:0,source:0},compiled={tunnel:0,road:0,source:0};
  function add(m,kind){if(!m||seen.has(m))return;seen.add(m);entries.push({m,kind});counts[kind]++;}
@@ -85,9 +85,9 @@ export function installSatinComfort0310({enabled=false,mode="satin",tunnel,road,
    const before=m.onBeforeCompile,key=m.customProgramCacheKey,oldClear=m.clearcoatRoughness;
    m.onBeforeCompile=function(shader,renderer){
     before.call(this,shader,renderer);
-    shader.fragmentShader=patchSatin0310(shader.fragmentShader,kind,mode);compiled[kind]++;
+    shader.fragmentShader=patchSatin0310(shader.fragmentShader,kind,mode,profileOverride);compiled[kind]++;
    };
-   m.customProgramCacheKey=function(){return key.call(this)+"|cinematic-satin-"+(mode==="soft-satin"?"03101":"0310")+"-"+kind;};
+   m.customProgramCacheKey=function(){return key.call(this)+"|cinematic-satin-"+(mode==="soft-satin"?"03101":"0310")+"-"+kind+(profileOverride?"|studio-"+JSON.stringify(profileOverride):"");};
    if(kind==="tunnel"&&Number.isFinite(oldClear))m.clearcoatRoughness=Math.max(oldClear,p.clearcoatRoughness??.65);
    m.needsUpdate=true;
    undo.push(()=>{m.onBeforeCompile=before;m.customProgramCacheKey=key;if(Number.isFinite(oldClear))m.clearcoatRoughness=oldClear;m.needsUpdate=true;});

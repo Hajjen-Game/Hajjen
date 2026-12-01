@@ -84,7 +84,7 @@ const inactive=reason=>({
 });
 export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
  enabled=false,track="vault",lowMemory=false,trackLength=3400,
- positionAt,ship=null,tunnel=null
+ positionAt,ship=null,tunnel=null,requireShip=true
 }={}){
  if(!enabled)return inactive("release disabled");
  if(tunnel&&!tunnel.active)return inactive("configured shared tunnel inactive");
@@ -180,7 +180,7 @@ export function installPmremReflectionPipeline0284(THREE,renderer,scene,world,{
    bind(material,"tunnel");
   });
   attachShip(ship);
-  if(physicalTunnel<(plan.minimumTunnelMaterials??10)||physicalShip<1)
+  if(physicalTunnel<(plan.minimumTunnelMaterials??10)||(requireShip&&physicalShip<1))
    throw Error("PMREM did not bind the expected real tunnel + PBR hull");
  }catch(error){
   for(const {material,previous} of restores.reverse()){

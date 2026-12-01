@@ -262,3 +262,39 @@ test("rail diagnostic reports contact minimum and 99% recovery without changing 
  assert.equal(interrupted.recoveryStatus,"next-contact");assert.equal(interrupted.recoverySeconds,null);
  step(false,false,79.5,80);assert.equal(st.railSpeedTrace,null);
 });
+
+test("accepted Soft Satin is the default for new production entries, old links keep Classic",async()=>{
+ const {CURRENT_VISUAL_PROFILE,productionRouteUrl,selectProductionCourse}=await import("../../tracks/shared/production-catalog.mjs");
+ const {satinComfortMode0310,zoneGeometryEnabled0311,sourceClarityEnabled03111}=await import("../../rendering/cinematic-satin-comfort-v0310.mjs");
+ const base="https://example.test/skyshift/";
+ assert.equal(CURRENT_VISUAL_PROFILE.version,"0.30.10.1");
+ for(const q of ["","?track=vault","?track=rift","?track=vault&course=rift"]){
+  const route=new URL(productionRouteUrl(base+q));
+  assert.equal(route.searchParams.get("v"),"0.30.8");
+  assert.equal(route.searchParams.get("vaultJump"),"1");
+  assert.equal(satinComfortMode0310(route.search),"soft-satin");
+  assert.equal(route.searchParams.get("course"),q.includes("rift")?"rift":null);
+  assert.equal(zoneGeometryEnabled0311(route.search),false);
+  assert.equal(sourceClarityEnabled03111(route.search),false);
+  assert.equal(productionRouteUrl(route.href),route.href);
+  for(const id of ["vault","rift"])assert.equal(satinComfortMode0310(new URL(selectProductionCourse(route.href,id)).search),"soft-satin");
+ }
+ for(const track of ["vault","rift"]){
+  const old=new URL(productionRouteUrl(base+"?track="+track+"&v=0.30.8"));
+  assert.equal(satinComfortMode0310(old.search),"classic");
+  for(const id of ["vault","rift"])assert.equal(satinComfortMode0310(new URL(selectProductionCourse(old.href,id)).search),"classic");
+  for(const mode of ["classic","satin","soft-satin"]){
+   const explicit=new URL(productionRouteUrl(base+"?track="+track+"&visualComfort="+mode));
+   assert.equal(satinComfortMode0310(explicit.search),mode);
+  }
+  for(const key of ["zoneGeometry","sourceClarity"]){
+   const explicit=new URL(productionRouteUrl(base+"?track="+track+"&v=0.30.8&visualComfort=soft-satin&"+key+"=1"));
+   assert.equal(explicit.searchParams.get(key),"1");
+  }
+ }
+ const old=new URL(productionRouteUrl(base+"?track=vault&v=0.28.9.11"));
+ assert.equal(old.searchParams.get("v"),"0.28.9.11");
+ assert.equal(satinComfortMode0310(old.search),"classic");
+ assert.equal(satinComfortMode0310(new URL(selectProductionCourse(old.href,"rift")).search),"soft-satin");
+ assert.equal(new URL(productionRouteUrl(base+"?track=vault&vaultJump=0")).searchParams.get("v"),"0.28.9.11");
+});

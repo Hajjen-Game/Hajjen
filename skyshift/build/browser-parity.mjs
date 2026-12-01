@@ -199,10 +199,10 @@ try{
    const phases=[];
    for(const phase of ['cold','warm']){
     transferred=0;completed=0;requests.length=0;const started=performance.now();
-    // Real cold/warm production navigations cover default, retired Skyline,
+    // Real cold/warm legacy parity navigations cover the pinned historical Vault, retired Skyline,
     // retired Aurora, and canonical Vault while preserving the original QA source.
     const route=mode==='source'?'track=vault&v='+PRODUCTION_TRACK.version:
-     memory===8?(phase==='cold'?'':'track=skyline&v=0.26.5'):
+     memory===8?(phase==='cold'?'track=vault&v='+PRODUCTION_TRACK.version:'track=skyline&v=0.26.5'):
       (phase==='cold'?'track=aurora&v=0.26.5':'track=vault&v=0.28.9.7&sharedTunnel=classic&trueSharedRenderer=classic');
     await page.goto(url+'?'+(route?route+'&':'')+'startupAudit=1&trackRepairSmoke=1',{waitUntil:'domcontentloaded',timeout:80000});
     await page.waitForFunction(()=>['ready','failed'].includes(window.__skyshiftBoot?.phase),null,{timeout:220000});

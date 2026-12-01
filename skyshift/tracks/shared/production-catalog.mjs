@@ -3,6 +3,12 @@
 // accept arbitrary future/unknown versions merely because their number is high.
 export const JUMP_RELEASES=Object.freeze(["0.29.0","0.29.1","0.29.2","0.29.3","0.29.3.1","0.29.4","0.29.4.1","0.29.4.2","0.29.5","0.29.5.1","0.29.5.2","0.29.6","0.29.7","0.29.8","0.29.8.1","0.29.8.2","0.30.0","0.30.1","0.30.2","0.30.3","0.30.4","0.30.4.1","0.30.5","0.30.5.1","0.30.6","0.30.6.1","0.30.7","0.30.7.1","0.30.8"]);
 export const SHARED_FLIGHT_RELEASE=JUMP_RELEASES.at(-1);
+// Owner-approved production visual baseline, independent of flight release.
+export const CURRENT_VISUAL_PROFILE=Object.freeze({version:"0.30.10.1",mode:"soft-satin",name:"Cinematic Soft Satin"});
+function setDefaultVisualProfile(url){
+ const q=url.searchParams;
+ if(!q.has("visualComfort")&&!q.has("emissiveTunnel")&&!q.has("zoneGeometry")&&!q.has("sourceClarity"))q.set("visualComfort",CURRENT_VISUAL_PROFILE.mode);
+}
 export function jumpReleaseAtLeast(release,first){
  const index=JUMP_RELEASES.indexOf(release),start=JUMP_RELEASES.indexOf(first);
  return start>=0&&index>=start;
@@ -19,9 +25,12 @@ export function isRiftCourse(search=typeof location==="undefined"?"":location.se
 }
 export function selectProductionCourse(href,id,release=SHARED_FLIGHT_RELEASE){
  const url=new URL(href);
+ const previousRelease=url.searchParams.get("v");
  url.searchParams.set("track","vault");url.searchParams.set("vaultJump","1");
  if(id==="rift"){url.searchParams.set("course","rift");url.searchParams.set("v",jumpReleaseAtLeast(release,"0.30.0")?release:SHARED_FLIGHT_RELEASE);}
  else{url.searchParams.delete("course");url.searchParams.set("v",SHARED_FLIGHT_RELEASE);}
+ // Preserve old version-pinned Classic, and any explicit visual profile.
+ if(previousRelease!==SHARED_FLIGHT_RELEASE&&url.searchParams.get("v")===SHARED_FLIGHT_RELEASE)setDefaultVisualProfile(url);
  return url.href;
 }
 export function hyperRecordConfig(base,rift=false){
@@ -33,7 +42,16 @@ export const VAULT_JUMP_RELEASE='0.29.0';
 export const VAULT_POLISH_RELEASE='0.29.1';
 export const VAULT_COMPACT_RELEASE='0.29.2';
 export function productionRouteUrl(href){
- const url=new URL(href);
+ const url=new URL(href),q=url.searchParams;
+ // New ordinary entry uses the current gameplay release and accepted art.
+ // Explicit versions (including the shared Classic URL), rollback flags and
+ // retired track links preserve their old meaning. No test-only routing.
+ if(!q.has("v")&&[null,"vault","rift"].includes(q.get("track"))&&q.get("vaultJump")!=="0"&&
+  !["sharedTunnel","trueSharedRenderer","curveDeck"].some(k=>q.get(k)==="classic")){
+  q.set("v",SHARED_FLIGHT_RELEASE);q.set("vaultJump","1");
+  setDefaultVisualProfile(url);
+  if(!q.has("track"))q.set("track","vault");
+ }
  if(isRiftCourse(url.search)){
   const next=new URL(selectProductionCourse(url.href,"rift",url.searchParams.get("v")));
   for(const key of ['sharedTunnel','trueSharedRenderer','curveDeck'])next.searchParams.delete(key);

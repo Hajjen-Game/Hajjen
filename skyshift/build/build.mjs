@@ -60,7 +60,7 @@ await writeFile(join(stage,'index.html'),html);
 // Canonicalize before the dynamic game import resolves any track/version flags.
 await writeFile(join(stage,'boot-v0210.js'),
  'import {applyProductionCatalog} from "./tracks/shared/production-catalog.mjs";\napplyProductionCatalog(location,history);\n'+originalBoot);
-for(const query of ['', '?track=skyline&v=0.26.5','?track=aurora&v=0.26.5','?track=vault&v=0.27.0','?track=unknown','?track=vault&sharedTunnel=classic&trueSharedRenderer=classic']){
+for(const query of ['?track=skyline&v=0.26.5','?track=aurora&v=0.26.5','?track=vault&v=0.27.0','?track=unknown','?track=vault&sharedTunnel=classic&trueSharedRenderer=classic']){
  const old=new URL('https://example.invalid/skyshift/'+query);old.searchParams.set('startupAudit','1');old.hash='anchor';
  const canonical=new URL(productionRouteUrl(old.href));
  assert.equal(canonical.searchParams.get('track'),PRODUCTION_TRACK.id);
@@ -69,6 +69,17 @@ for(const query of ['', '?track=skyline&v=0.26.5','?track=aurora&v=0.26.5','?tra
  assert.notEqual(canonical.searchParams.get('sharedTunnel'),'classic');
  assert.notEqual(canonical.searchParams.get('trueSharedRenderer'),'classic');
  assert.equal(canonical.hash,'#anchor');assert.equal(productionRouteUrl(canonical.href),canonical.href);
+}
+// New ordinary entry selects the accepted visual profile; explicit old
+// versions and legacy renderer comparisons above remain pinned.
+for(const query of ['', '?track=vault','?track=rift','?track=vault&course=rift']){
+ const canonical=new URL(productionRouteUrl('https://example.invalid/skyshift/'+query));
+ assert.equal(canonical.searchParams.get('track'),'vault');
+ assert.equal(canonical.searchParams.get('v'),'0.30.8');
+ assert.equal(canonical.searchParams.get('vaultJump'),'1');
+ assert.equal(canonical.searchParams.get('visualComfort'),'soft-satin');
+ assert.equal(canonical.searchParams.get('course'),query.includes('rift')?'rift':null);
+ assert.equal(productionRouteUrl(canonical.href),canonical.href);
 }
 // Explicit jump links must retain their own release identity through the production boot.
 for(const query of ['?track=vault&v=0.28.9.11&vaultJump=1','?track=vault&v=0.29.0']){

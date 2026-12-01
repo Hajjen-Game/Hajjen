@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.1"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
  if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
@@ -79,6 +79,12 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#concept-six").click();await page.locator("#concept-focus").click();
  const twin=(await probe()).concept;
  if(!twin.active||!twin.originalHidden||twin.fields!==2||twin.cellsPerSide<5||twin.spineSegments<9||twin.meshes!==3)throw Error("Twin Hex geometry unavailable "+JSON.stringify(twin));
+ const preset=await probe();
+ for(const role of ["guide","roof","wall","practical","roofBounce","wallBounce","portalBounce","coveBounce","coldGGX","warmGGX","pmrem","roadNative","roadCeiling","roadCinematic","other"]){
+  const uniform="uStudio"+role[0].toUpperCase()+role.slice(1);
+  if(preset.design.lights[role]!==false||preset.lighting.uniforms[uniform]!==0||await page.locator("#light-"+role).isChecked())throw Error("Concept preset did not uncheck/gate "+role);
+ }
+ if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.43)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("7");
  const prism=await screenshot("concept6-prism");
@@ -88,8 +94,11 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("[data-tab=lights]").click();await page.locator("#all-off").click();
  if(peak(await screenshot("concept6-blackout"))>3)throw Error("Concept isolation blackout failed");
  await page.locator("#normal-lights").click();
+ await page.locator("#light-guide").check();if((await probe()).lighting.uniforms.uStudioGuide!==1)throw Error("Concept lights not editable");
+ await page.locator("[data-tab=design]").click();await page.locator("#concept-reset").click();if((await probe()).lighting.uniforms.uStudioGuide!==0)throw Error("Concept preset reset failed");
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("0");
  await page.locator("[data-tab=design]").click();await page.locator("#concept-original").click();
+ const restored=await probe();if(restored.design.sourceGain!==baseline.design.sourceGain||JSON.stringify(restored.design.lights)!==JSON.stringify(baseline.design.lights)||JSON.stringify(restored.design.material)!==JSON.stringify(baseline.design.material))throw Error("Original optics changed by concept");
  const classicFrame=await screenshot("concept6-original");
  if(!diffPixels(twinFrame,classicFrame)||(await probe()).concept.active||!(await probe()).concept.originalRestored)throw Error("Concept original restoration failed");
  await page.locator("#camera-reset").click();await page.locator("[data-tab=lights]").click();

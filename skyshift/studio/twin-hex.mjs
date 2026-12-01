@@ -3,8 +3,8 @@
 import {TUNNEL_PORTALS_0211,tunnelProfilePoint0211} from "../tunnel/tunnel-megastructure-v0211.mjs";
 import {adaptSourcePosition0281,createSourceFrameSampler02897} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {zoneRolePair} from "../core/zone-wave.mjs";
-export const HEX_RADIUS=2.35;
-export const CONCEPT_HEX_SPAN=Object.freeze([159.4,195.8]);
+export const HEX_RADIUS=3.10;
+export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
 const mix=(a,b,t)=>a+(b-a)*t;
 const empty=()=>({p:[],c:[],arc:[]});
@@ -39,11 +39,11 @@ export function buildTwinHexData(sample){
  }
  const panelColor=(s,u)=>{
   const d=Math.min(...portals.map(p=>Math.abs(p+.6-s)));
-  const arch=Math.exp(-((d/7)**2));
+  const arch=Math.exp(-((d/6.5)**2));
   const crown=Math.exp(-(((u-15)/3.2)**2));
   // Linear RGB weights, not a baked fixed color: dark satin face + local
   // primary arch wash, secondary overhead wash. No high-frequency noise.
-  return [1+.06*Math.cos(u*1.7),.025+.16*arch,.018+.035*crown];
+  return [1+.025*Math.cos(u*1.7),.005+.082*arch,.005+.022*crown];
  };
  let spineSegments=0;
  for(let i=0;i<portals.length-1;i++){
@@ -51,20 +51,32 @@ export function buildTwinHexData(sample){
   if(b<=a)continue;
   for(const [lo,hi] of groups){
    // The two feature windows replace these actual broad panels.
-   if(portals[i]===156&&(lo===7||lo===21))continue;
+   if(portals[i]===156&&(lo===7||lo===21)){
+    surface(panels,a,CONCEPT_HEX_SPAN[0]-.12,lo+.026,hi-.026,.39,panelColor);
+    surface(panels,CONCEPT_HEX_SPAN[1]+.12,b,lo+.026,hi-.026,.39,panelColor);continue;
+   }
    const n=Math.ceil((b-a)/22);
    for(let k=0;k<n;k++){
     const start=mix(a,b,k/n)+.13,end=mix(a,b,(k+1)/n)-.13;
-    if(end>start)surface(panels,start,end,lo+.026,hi-.026,.24,panelColor);
+    if(end>start)surface(panels,start,end,lo+.026,hi-.026,.39,panelColor);
    }
   }
   // Dark recessed crown backing with a moderate broad cyan diffuser and
   // thin flanking rails; stop at existing arch joints.
-  surface(panels,a,b,14.01,15.99,.09,[.35,.007,.008]);
-  surface(spine,a+.25,b-.25,14.70,15.30,.16,[.03,0,1.10]);
-  surface(spine,a+.25,b-.25,14.34,14.40,.17,[0,0,.92]);
-  surface(spine,a+.25,b-.25,15.60,15.66,.17,[0,0,.92]);
-  spineSegments++;
+  surface(panels,a,b,14.01,15.99,.20,[.21,.002,.003]);
+  // Two shorter frosted inserts per bay, a quiet central channel instead
+  // of a continuous bright slab; keep the two thin edge lines subdued.
+  for(let k=0;k<2;k++){
+   const start=mix(a,b,k/2)+.55,end=mix(a,b,(k+1)/2)-.55;
+   surface(spine,start,end,14.81,15.19,.47,[.015,0,.72]);
+   surface(spine,start,end,14.48,14.52,.46,[0,0,.34]);
+   surface(spine,start,end,15.48,15.52,.46,[0,0,.34]);
+   spineSegments++;
+  }
+  // Restrained upper wall markers belong to the concept, not the old
+  // floating guide/fixture family; no crossing lines over the hex fields.
+  const c=(a+b)/2;
+  for(const u of [11.25,18.75])surface(spine,c-3.4,c+3.4,u-.038,u+.038,.55,[0,0,.62]);
  }
  // The profile is mirrored about vertex 15. Use a 2-facet tall inset,
  // with large clipped hexes that follow the swept wall, not a flat card.
@@ -77,7 +89,7 @@ export function buildTwinHexData(sample){
  for(const side of [-1,1]){
   const facet=y=>{const u=y<=h0?7+y/h0:8+(y-h0)/(height-h0);return side<0?u:30-u;};
   const u0=facet(bottom),u1=facet(top);
-  surface(panels,a,b,Math.min(u0,u1),Math.max(u0,u1),.18,[.31,.012,.009]);
+  surface(panels,a,b,Math.min(u0,u1),Math.max(u0,u1),.32,[.24,.006,.003]);
   const seen=new Set();let cells=0;
   // Clip each honeycomb edge to the inset bounds. Deduplicate shared edges.
   function clip(p,q){
@@ -92,9 +104,18 @@ export function buildTwinHexData(sample){
    const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);
    if(len<.02)return;
    const nx=-dy/len*width/2,ny=dx/len*width/2;
-   const n=Math.ceil(len/.8);
+   const n=Math.ceil(len/.35);
    const v=(t,sign)=>[clamp(mix(p[0],q[0],t)+nx*sign,xlo,xhi),facet(clamp(mix(p[1],q[1],t)+ny*sign,bottom,top))];
-   for(let i=0;i<n;i++)quad(hex,[v(i/n,1),v((i+1)/n,1),v((i+1)/n,-1),v(i/n,-1)],depth,[weight,0,0]);
+   // A single coplanar ribbon, with a bright core and interpolated
+   // shoulders instead of overlapping thin strips at competing depths.
+   const cross=(t,f)=>v(t,f);
+   for(let i=0;i<n;i++){
+    const a=i/n,b=(i+1)/n;
+    for(const [l,r,wl,wr] of [[-1,-.28,0,weight],[-.28,.28,weight,weight],[.28,1,weight,0]]){
+     const coords=[cross(a,l),cross(b,l),cross(b,r),cross(a,r)];
+     for(const j of [0,1,2,0,2,3])add(hex,...coords[j],depth,[j<2?wl:wr,0,0]);
+    }
+   }
   }
   for(let col=0;a+1+col*1.5*r<b+r;col++){
    const x=a+1+col*1.5*r;
@@ -107,7 +128,7 @@ export function buildTwinHexData(sample){
      visible=true;
      const key=[p,q].map(v=>v.map(n=>n.toFixed(4)).join(",")).sort().join("|");
      if(seen.has(key))continue;seen.add(key);
-     line(...clipped,.26,.245,.21);line(...clipped,.085,.275,2.25);
+     line(...clipped,.36,.66,1.80);
     }
     if(visible)cells++;
    }
@@ -148,11 +169,11 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
     "vec3 twinSecondary=mix(uTwinSecondaryFrom,uTwinSecondaryTo,twinMix);",
     "vec3 twinHighlight=mix(uTwinHighlightFrom,uTwinHighlightTo,twinMix);",
     "vec3 twinW=diffuseColor.rgb;",
-    i===0?"diffuseColor.rgb=vec3(.013,.019,.032)*twinW.r+twinPrimary*twinW.g+twinSecondary*twinW.b;":i===1?"diffuseColor.rgb=vec3(.15,.23,.27)*twinW.r+twinSecondary*twinW.b;":"diffuseColor.rgb=mix(twinHighlight,vec3(1.0),.10)*twinW.r;"
+    i===0?"diffuseColor.rgb=vec3(.007,.010,.019)*twinW.r+twinPrimary*twinW.g+twinSecondary*twinW.b;":i===1?"diffuseColor.rgb=vec3(.10,.16,.19)*twinW.r+twinSecondary*twinW.b;":"diffuseColor.rgb=mix(twinHighlight,vec3(1.0),.08)*twinW.r;"
    ];
    shader.fragmentShader=shader.fragmentShader.replace(color,color+"\n"+terms.join("\n"));Object.assign(shader.uniforms,U);
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-13-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-131-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  let active=false,stage=0;
@@ -164,7 +185,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    U.uTwinFront.value=p.front;U.uTwinActive.value=p.active;
   }
  };
- return {focusStation:module.start+112*module.meters/module.sourceMeters,updateWave,
+ return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,
   apply(on,design){
    active=on;
    for(const o of original)o.m.visible=on?false:o.visible;

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,4);assert.equal(d.studio,"1.3");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.1");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -33,8 +33,22 @@ test("concept selection migrates and survives isolation and export",()=>{
 });
 test("Twin Hex uses bounded batched surface data, two mirrored large fields and a crown",()=>{
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
- assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>25);
- assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=32);assert.ok(data.spineSegments>=9);
+ assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>20&&CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]<30);
+ assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=20);assert.ok(data.spineSegments>=9);
  for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
  assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
+});
+
+import {selectConcept,CONCEPT_OFF,CONCEPT_GAIN,CONCEPT_MATERIAL} from "../../studio/design.mjs";
+test("1.3.1 curated preset, migration, persistence and exact original optics restoration",()=>{
+ const d=normalizeDesign({lights:{wall:false,roof:true},sourceGain:1.25,material:{tunnelRoughness:.65}});
+ const old=JSON.stringify({lights:d.lights,sourceGain:d.sourceGain,material:d.material});
+ selectConcept(d,"twin-hex");for(const k of CONCEPT_OFF)assert.equal(d.lights[k],false,k);
+ for(const k of ["arch","crown","edge","foot","roadArch","roadSpill","conceptSurface","conceptSpine","conceptHex","roadBase","roadEmission","bloom"])assert.equal(d.lights[k],true,k);
+ assert.equal(d.sourceGain,CONCEPT_GAIN);assert.equal(d.material.bloomStrength,CONCEPT_MATERIAL.bloomStrength);
+ d.lights.guide=true;d.sourceGain=.91;
+ const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));assert.deepEqual(saved,d);assert.equal(isolatedDesign(saved,"off").originalOptics.sourceGain,1.25);
+ selectConcept(saved,"original");assert.equal(JSON.stringify({lights:saved.lights,sourceGain:saved.sourceGain,material:saved.material}),old);
+ const migrated=normalizeDesign({schema:4,concept:"twin-hex",sourceGain:1.1});assert.equal(migrated.lights.guide,false);assert.equal(migrated.originalOptics.sourceGain,1.1);
+ selectConcept(migrated,"twin-hex",{reset:true});assert.equal(migrated.originalOptics.sourceGain,1.1);
 });

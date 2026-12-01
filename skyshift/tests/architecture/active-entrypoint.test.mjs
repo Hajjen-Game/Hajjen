@@ -121,9 +121,11 @@ test('active game wires default Time Trial, settings and safe ghost abandonment'
   assert.match(session,/trial\.ghostEnabled=ghostEnabled/);
   assert.match(session,/api\.saveGhostEnabled\(storage\(\),ghostEnabled\)/);
   assert.match(app,/runtimeLifetime\.listenActive\(UI\.pauseMenu,"click",returnToMainMenu\)/);
+  assert.match(html,/<button id="end-menu-btn"[^>]*>MAIN MENU<\/button>/);
+  assert.match(app,/runtimeLifetime\.listenActive\(\$\("end-menu-btn"\),"click",returnToMainMenu\)/);
   assert.match(body('returnToMainMenu','pause'),/raceLifecycle\.returnToMainMenu\(\)/);
   const leave=lifecycle.slice(lifecycle.indexOf('function returnToMainMenu('),lifecycle.indexOf('function pause('));
-  for(const pattern of [/if\(uiState\.mode!=="paused"\)return/,/uiState\.mode="menu"/,/ctx\.hideGhost\(\)/,/UI\.trialHud\.classList\.add\("hidden"\)/,/UI\.settingsOpen\.classList\.remove\("hidden"\)/,/resetFlight\(\)/])assert.match(leave,pattern);
+  for(const pattern of [/if\(!\["paused","ended"\]\.includes\(uiState\.mode\)\)return/,/uiState\.mode="menu"/,/ctx\.hideGhost\(\)/,/UI\.trialHud\.classList\.add\("hidden"\)/,/UI\.settingsOpen\.classList\.remove\("hidden"\)/,/resetFlight\(\)/])assert.match(leave,pattern);
   assert.doesNotMatch(leave,/\b(?:finishTimeTrial|savePersonalGhost|clearPersonalGhost|raceSession\.finish)\s*\(/);
 });
 

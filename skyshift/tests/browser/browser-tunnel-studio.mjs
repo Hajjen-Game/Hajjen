@@ -17,7 +17,23 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  const baseline=await probe();if(!baseline?.satin?.active||!baseline.pmrem.active||baseline.pmrem.shipMaterials!==0||baseline.modules!==1||!baseline.satin.compiled.tunnel||!baseline.satin.compiled.road||!baseline.satin.compiled.source||!baseline.lighting.compiled.fixture||!baseline.lighting.compiled["arch-guide"])throw Error("Studio actual shared rendering failed "+JSON.stringify({baseline,errors,status:await page.locator("#status").textContent()}));
  if(requests.some(r=>/\/bundles\/(?:game-v0210|boot-v0210)/.test(r)))throw Error("Studio requested race boot");
  const screenshot=async name=>PNG.sync.read(await page.locator("#canvas").screenshot({path:dir+"/"+quality+"-"+section+"-"+name+".png"}));
+ if(baseline.version!=="1.1"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
+ // Confirm actual dark output, not merely checkbox states, then restore.
+ await page.locator("#all-off").click();await page.waitForTimeout(300);
+ const black=await screenshot("all-off");let max=0;for(let i=0;i<black.data.length;i+=4)max=Math.max(max,black.data[i],black.data[i+1],black.data[i+2]);
+ if(max>3||(await probe()).isolation!=="off")throw Error("All Lights Off is not dark "+max);
+ await page.locator("[data-solo=crown]").click();await page.waitForTimeout(300);
+ const crown=await screenshot("solo-crown");const isolated=await probe();
+ let crownMax=0;for(let i=0;i<crown.data.length;i+=4)crownMax=Math.max(crownMax,crown.data[i],crown.data[i+1],crown.data[i+2]);
+ if(crownMax<=3||isolated.isolation!=="crown"||isolated.lighting.uniforms.uStudioCrown!==1||isolated.lighting.uniforms.uStudioArch!==0||isolated.pmrem.strength!==0)throw Error("crown isolation not verified "+JSON.stringify(isolated.lighting.uniforms));
+ await page.locator("#normal-lights").click();await page.waitForTimeout(200);
+ const normal=await probe();if(normal.isolation!=="normal"||normal.lighting.uniforms.uStudioArch!==1||normal.pmrem.strength!==1)throw Error("normal restoration failed");
+ await page.locator("#inspect-toggle").click();
+ const canvasBox=await page.locator("#canvas").boundingBox();await page.mouse.click(canvasBox.x+canvasBox.width*.5,canvasBox.y+canvasBox.height*.65);
+ if(!(await probe()).lastInspection||!(await page.locator("#inspect-result").textContent()).includes("Material")&&!(await page.locator("#inspect-result").textContent()).includes("Mesh"))throw Error("surface inspection failed");
+ await page.locator("#inspect-close").click();
+
  await page.locator("#light-roof").uncheck();await page.locator("#light-wall").uncheck();await page.waitForTimeout(300);
  const off=await screenshot("fixtures-off");let delta=0;for(let i=0;i<before.data.length;i+=4)delta+=Math.abs(before.data[i]-off.data[i])+Math.abs(before.data[i+1]-off.data[i+1])+Math.abs(before.data[i+2]-off.data[i+2]);
  if(delta===0||(await probe()).lighting.uniforms.uStudioRoof!==0)throw Error("Fixture switch did not change real WebGL");
@@ -29,7 +45,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#save").click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("skyshift-tunnel-studio-1-design")));if(saved.zone!==1||saved.lights.roof!==false)throw Error("save failed");
  const dl=page.waitForEvent("download");await page.locator("#export").click();if((await dl).suggestedFilename()!=="skyshift-tunnel-design.json")throw Error("export failed");
  await page.locator("#reset").click();await page.waitForTimeout(200);const reset=await probe();if(reset.zone!==0||reset.satin.profile.tunnelRoughness!==.8||reset.lighting.uniforms.uStudioRoof!==1)throw Error("reset failed");
- report.push({quality,section,baseline,delta,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
+ report.push({quality,section,baseline,delta,allOffMax:max,crownMax,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
  if(errors.length)throw Error(errors.join("\n"));
  console.log("Studio WebGL passed",quality,section,"pixel delta",delta);await page.close();
 }

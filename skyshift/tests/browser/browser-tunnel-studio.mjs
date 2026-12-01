@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.1"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.2"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
  if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
@@ -60,6 +60,22 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#inspect-close").click();
  if((await probe()).inspecting)throw Error("inspection mode did not close");
 
+ await page.locator("[data-tab=design]").click();
+ await page.locator("#open-roof").check();
+ const roofLayout=(await probe()).layout;
+ if(!roofLayout.openRoof||roofLayout.roofRemoved<=0||roofLayout.hexRemoved!==0||!roofLayout.sharedCoat)throw Error("roof geometry not removed from shared mesh "+JSON.stringify(roofLayout));
+ await screenshot("open-roof");
+ await page.locator("#hex-wall").check();
+ const hexLayout=(await probe()).layout;
+ if(hexLayout.hexRemoved<=0||!hexLayout.hexVisible||hexLayout.hexCells<8)throw Error("hex geometry not installed "+JSON.stringify(hexLayout));
+ await page.locator("#layout-focus").click();const hexImage=await screenshot("hex-wall");
+ await page.locator("#hex-wall").uncheck();const originalWall=await screenshot("hex-wall-off");
+ let hexDelta=0;for(let i=0;i<hexImage.data.length;i+=4)hexDelta+=Math.abs(hexImage.data[i]-originalWall.data[i])+Math.abs(hexImage.data[i+1]-originalWall.data[i+1])+Math.abs(hexImage.data[i+2]-originalWall.data[i+2]);
+ if(hexDelta===0)throw Error("hex toggle did not change focused WebGL pixels");
+ await page.locator("#layout-original").click();
+ const restoredLayout=(await probe()).layout;
+ if(restoredLayout.roofRemoved||restoredLayout.hexRemoved||restoredLayout.hexVisible||!restoredLayout.originalIndex)throw Error("layout did not restore original geometry");
+ await page.locator("#camera-reset").click();await page.locator("[data-tab=lights]").click();
  await page.locator("#light-roof").uncheck();await page.locator("#light-wall").uncheck();await page.waitForTimeout(300);
  const off=await screenshot("fixtures-off");let delta=0;for(let i=0;i<before.data.length;i+=4)delta+=Math.abs(before.data[i]-off.data[i])+Math.abs(before.data[i+1]-off.data[i+1])+Math.abs(before.data[i+2]-off.data[i+2]);
  if(delta===0||(await probe()).lighting.uniforms.uStudioRoof!==0)throw Error("Fixture switch did not change real WebGL");

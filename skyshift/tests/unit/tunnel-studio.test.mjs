@@ -9,6 +9,20 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,2);assert.equal(d.studio,"1.1");
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,3);assert.equal(d.studio,"1.2");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
+});
+
+import {nearestFacet,makePanelIndices,HEX_SPAN,roofRows} from "../../studio/layout.mjs";
+import {sampleStructuralFacet} from "../../tunnel/structural-tunnel-v0213.mjs";
+test("layout options migrate safely and keep isolation transient",()=>{
+ const d=normalizeDesign({layout:{openRoof:true,hexWall:"yes"}});assert.deepEqual(d.layout,{openRoof:true,hexWall:false});assert.deepEqual(isolatedDesign(d,"off").layout,d.layout);
+});
+test("panel triangle filtering is intrinsic, bounded and reversible by index",()=>{
+ const tris=[[13,50],[16,80],[7,165],[7,80],[8,165],[14,50]];
+ const coords=tris.flatMap(([j,s])=>[.15,.5,.85].map(t=>sampleStructuralFacet(s,j,t,.35)));
+ const a={count:coords.length,getX:i=>coords[i][1],getY:i=>coords[i][2]},s={count:coords.length,getX:i=>coords[i][0]};
+ for(let i=0;i<tris.length;i++){const [j,arc]=tris[i];const [,x,y]=coords[i*3+1];assert.equal(nearestFacet(arc,x,y),j);}
+ const index=makePanelIndices(a,s,roofRows(false),true,true);assert.equal(index.roofRemoved,2);assert.equal(index.hexRemoved,1);assert.deepEqual(Array.from(index.indices),[9,10,11,12,13,14,15,16,17]);
+ assert.ok(HEX_SPAN[0]<165&&HEX_SPAN[1]>165);assert.equal(roofRows(true).length,2);
 });

@@ -16,8 +16,50 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  const probe=()=>page.evaluate(()=>window.__skyshiftStudioProbe?.());
  const baseline=await probe();if(!baseline?.satin?.active||!baseline.pmrem.active||baseline.pmrem.shipMaterials!==0||baseline.modules!==1||!baseline.satin.compiled.tunnel||!baseline.satin.compiled.road||!baseline.satin.compiled.source||!baseline.lighting.compiled.fixture||!baseline.lighting.compiled["arch-guide"])throw Error("Studio actual shared rendering failed "+JSON.stringify({baseline,errors,status:await page.locator("#status").textContent()}));
  if(requests.some(r=>/\/bundles\/(?:game-v0210|boot-v0210)/.test(r)))throw Error("Studio requested race boot");
- const screenshot=async name=>PNG.sync.read(await page.locator("#canvas").screenshot({path:dir+"/"+quality+"-"+section+"-"+name+".png"}));
+ const screenshot=async name=>{
+  const data=await page.evaluate(()=>window.__skyshiftStudioFrame());
+  if(!data.startsWith("data:image/png;base64,"))throw Error("WebGL capture not available");
+  const bytes=Buffer.from(data.slice("data:image/png;base64,".length),"base64");
+  writeFileSync(dir+"/"+quality+"-"+section+"-"+name+".png",bytes);
+  const png=PNG.sync.read(bytes);
+  if(png.width<1||png.height<1)throw Error("Empty WebGL output");
+  return png;
+ };
+ if(baseline.version!=="1.1"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
+ const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
+ if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
+ // Confirm actual dark output, not merely checkbox states, then restore.
+ await page.locator("#all-off").click();await page.waitForTimeout(300);
+ const black=await screenshot("all-off"),max=peak(black),offState=await probe();
+ console.log("Studio blackout",quality,section,max,"errors",JSON.stringify(errors));
+ if(max>3||offState.isolation!=="off"||Object.entries(offState.lighting.uniforms).some(([k,v])=>k!=="uStudioGain"&&v!==0)||offState.pmrem.strength!==0)throw Error("All Lights Off is not dark "+max+" "+JSON.stringify({offState,errors}));
+ await page.locator("[data-solo=crown]").click();await page.waitForTimeout(300);
+ const crown=await screenshot("solo-crown");const isolated=await probe();
+ const crownMax=peak(crown);
+ if(crownMax<=3||isolated.isolation!=="crown"||isolated.lighting.uniforms.uStudioCrown!==1||isolated.lighting.uniforms.uStudioArch!==0||isolated.pmrem.strength!==0)throw Error("crown isolation not verified "+JSON.stringify(isolated.lighting.uniforms));
+ await page.locator("#normal-lights").click();await page.waitForTimeout(200);
+ const normal=await probe();if(normal.isolation!=="normal"||normal.lighting.uniforms.uStudioArch!==1||normal.pmrem.strength!==1||peak(await screenshot("restored"))<=3)throw Error("normal restoration failed");
+ await page.locator("#inspect-toggle").click();
+ // Use real pointer events. A fixed lower-center ray can legitimately miss
+ // the road at the Vault jump gap. Inspect roof and side-wall rays too.
+ const canvasBox=await page.locator("#canvas").boundingBox(),inspections=[];
+ if(!(await probe()).inspecting)throw Error("inspection mode not active");
+ for(const [x,y] of [[.5,.20],[.25,.4],[.75,.4],[.5,.65],[.5,.35],[.15,.5],[.85,.5]]){
+  const beforeClick=await probe();
+  await page.mouse.click(canvasBox.x+canvasBox.width*x,canvasBox.y+canvasBox.height*y);
+  const state=await probe(),label=await page.locator("#inspect-result").textContent(),hit=state.lastInspection;
+  if(state.inspectionAttempts!==beforeClick.inspectionAttempts+1)throw Error("Canvas pointer did not reach inspector "+JSON.stringify({quality,section,x,y,state:state.inspecting}));
+  inspections.push({x,y,hit,label});
+  if(hit){
+   if(!hit.name||!hit.role||!Number.isFinite(hit.distance)||hit.distance<0||!baseline.lighting.inventory.some(m=>m.name===hit.name&&m.type===hit.type)||!label.includes(hit.name)||!label.includes(hit.type))throw Error("Invalid actual geometry inspection "+JSON.stringify(inspections));
+  }else if(!label.includes("Ingen tunnelgeometri"))throw Error("Empty ray must report no hit "+label);
+ }
+ console.log("Studio inspection",quality,section,JSON.stringify(inspections));
+ if(!inspections.some(i=>i.hit))throw Error("Inspector did not identify any real geometry "+JSON.stringify({quality,section,inspections}));
+ await page.locator("#inspect-close").click();
+ if((await probe()).inspecting)throw Error("inspection mode did not close");
+
  await page.locator("#light-roof").uncheck();await page.locator("#light-wall").uncheck();await page.waitForTimeout(300);
  const off=await screenshot("fixtures-off");let delta=0;for(let i=0;i<before.data.length;i+=4)delta+=Math.abs(before.data[i]-off.data[i])+Math.abs(before.data[i+1]-off.data[i+1])+Math.abs(before.data[i+2]-off.data[i+2]);
  if(delta===0||(await probe()).lighting.uniforms.uStudioRoof!==0)throw Error("Fixture switch did not change real WebGL");
@@ -29,7 +71,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#save").click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("skyshift-tunnel-studio-1-design")));if(saved.zone!==1||saved.lights.roof!==false)throw Error("save failed");
  const dl=page.waitForEvent("download");await page.locator("#export").click();if((await dl).suggestedFilename()!=="skyshift-tunnel-design.json")throw Error("export failed");
  await page.locator("#reset").click();await page.waitForTimeout(200);const reset=await probe();if(reset.zone!==0||reset.satin.profile.tunnelRoughness!==.8||reset.lighting.uniforms.uStudioRoof!==1)throw Error("reset failed");
- report.push({quality,section,baseline,delta,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
+ report.push({quality,section,baseline,delta,allOffMax:max,crownMax,inspections,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
  if(errors.length)throw Error(errors.join("\n"));
  console.log("Studio WebGL passed",quality,section,"pixel delta",delta);await page.close();
 }

@@ -14,11 +14,15 @@ import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade
 import {installSatinComfort0310} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,MATERIAL_FIELDS} from "./design.mjs";
-import {installStudioLighting} from "./lighting.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,isolatedDesign,STUDIO_VERSION} from "./design.mjs";
+import {installStudioLighting,hitLayer} from "./lighting.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
-const labels={arch:"Bågbelysning",guide:"Längsgående ljuslinjer",roof:"Takbelysning",wall:"Väggarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus"};
+const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
+ base:"Grafitbas / materialfinish",roofBounce:"Takpanelernas shaderljus",wallBounce:"Väggpanelernas shaderljus",portalBounce:"Portalernas shaderljus",coveBounce:"Övre cove / shaderljus",
+ coldGGX:"Metall · kall lokal GGX",warmGGX:"Metall · varm lokal GGX",pmrem:"Miljöreflektion (PMREM)",roadNative:"Väg · lokal metallrespons",roadArch:"Väg · bågreflektion",roadCeiling:"Väg · tak-/väggreflektion",roadSpill:"Väg · kantspill",roadCinematic:"Väg · cinematic glints",
+ roadBase:"Väg · diffus bas",roadEmission:"Väg · guide/boost/våg-emission",other:"Övriga meshlager",bloom:"Bloom",grade:"Cinematic grade"};
+const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
 const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel"};
 export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
@@ -60,13 +64,31 @@ export async function startStudio(){
  tunnel.setCinematicMetalComparison({contrast:1,strips:1});roadOptics.finish?.setComparison?.({road:1});
  // Apply light wrapper before Satin so changing material profiles doesn't
  // discard or duplicate the independent per-fixture uniform controls.
- lightControl=installStudioLighting(tunnel.root,d);
+ lightControl=installStudioLighting(THREE,world,d);
+ let isolation="normal",inspecting=false,lastInspection=null,inspectionAttempts=0;
  function invalidate(){dirty=true;}
+ function applyIsolation(){
+  const active=isolatedDesign(d,isolation);
+  lightControl.apply(active);
+  pmrem.setComparison(active.lights.pmrem?1:0);
+  roadOptics.native?.setComparison?.(active.lights.roadNative?1:0);
+  roadOptics.arch?.setComparison?.(active.lights.roadArch?1:0);
+  roadOptics.cove?.setComparison?.(active.lights.roadCeiling?1:0);
+  roadOptics.spill?.setComparison?.(active.lights.roadSpill?1:0);
+  roadOptics.finish?.setComparison?.({road:active.lights.roadCinematic?1:0});
+  pipeline.bloom.enabled=active.lights.bloom;
+  if(grade.pass)grade.pass.enabled=active.lights.grade;
+  scene.background.setHex(isolation==="normal"?0x02060d:0x000000);
+  $("isolation-status").textContent=isolation==="normal"?"Normal design":isolation==="off"?"ALL LIGHTS OFF":"SOLO · "+labels[isolation];
+  $("all-off").setAttribute("aria-pressed",String(isolation==="off"));
+  $("normal-lights").setAttribute("aria-pressed",String(isolation==="normal"));
+  for(const btn of document.querySelectorAll("[data-solo]"))btn.setAttribute("aria-pressed",String(btn.dataset.solo===isolation));
+  invalidate();
+ }
  function applyMaterial(){
   comfort?.dispose();comfort=null;
   if(!classic)comfort=installSatinComfort0310({enabled:true,mode:"soft-satin",tunnel,road:surface.material,pmrem,pipeline,profileOverride:materialProfile(d)});
-  pipeline.bloom.enabled=true;
-  invalidate();
+  applyIsolation();
  }
  function applyWave(front=null){
   wave.shaderBaseStage=d.zone;wave.playerStage=d.zone;wave.activeCount=front===null?0:1;wave.fronts[0]=front??-10000;
@@ -83,10 +105,48 @@ export async function startStudio(){
  function resize(){const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pipeline.resize(w,h);grade.resize?.(w,h,pipeline.internalPixelRatio);invalidate();}
  const observer=new ResizeObserver(resize);observer.observe(view);controls.addEventListener("change",invalidate);
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{for(const t of document.querySelectorAll("[data-tab]"))t.setAttribute("aria-pressed",String(t===tab));for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab.dataset.tab;};
- const uiLights={};for(const role of LIGHT_ROLES){const label=document.createElement("label");label.className="toggle";label.textContent=labels[role];const input=document.createElement("input");input.type="checkbox";input.id="light-"+role;input.checked=d.lights[role];input.disabled=!lightControl.counts[role]||(role==="edge"&&!tunnel.policy.straightRanges.some(r=>r.to>section.start&&r.from<section.end));if(input.disabled)label.title="Ingen sådan armatur i valt avsnitt";label.append(input);$("lights").append(label);uiLights[role]=input;input.onchange=()=>{d.lights[role]=input.checked;lightControl.apply(d);invalidate();};}
+ const uiLights={};
+ for(const [heading,roles] of groups){
+  const title=document.createElement("h3");title.textContent=heading;$("lights").append(title);
+  for(const role of roles){
+   const row=document.createElement("div");row.className="layer-row";
+   const label=document.createElement("label");label.className="toggle";label.textContent=labels[role];
+   const input=document.createElement("input");input.type="checkbox";input.id="light-"+role;input.checked=d.lights[role];
+   input.disabled=!lightControl.counts[role]||(role==="edge"&&!tunnel.policy.straightRanges.some(r=>r.to>section.start&&r.from<section.end))||(role==="grade"&&!grade.pass);
+   if(input.disabled)label.title="Inget sådant aktivt lager i valt avsnitt";
+   label.append(input);row.append(label);
+   const solo=document.createElement("button");solo.type="button";solo.textContent="Solo";solo.dataset.solo=role;solo.setAttribute("aria-pressed","false");solo.disabled=input.disabled;row.append(solo);
+   $("lights").append(row);uiLights[role]=input;
+   input.onchange=()=>{d.lights[role]=input.checked;isolation="normal";applyIsolation();};
+   solo.onclick=()=>{isolation=isolation===role?"normal":role;applyIsolation();};
+  }
+ }
+ $("normal-lights").onclick=()=>{isolation="normal";applyIsolation();};
+ $("all-off").onclick=()=>{isolation=isolation==="off"?"normal":"off";applyIsolation();};
+ $("all-on").onclick=()=>{isolation="normal";for(const role of LIGHT_ROLES){d.lights[role]=true;uiLights[role].checked=true;}applyIsolation();};
+ const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
+ const visible=o=>{for(let node=o;node;node=node.parent)if(!node.visible)return false;return true;};
+ function inspect(x,y){
+  inspectionAttempts++;
+  const rect=canvas.getBoundingClientRect();ndc.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
+  scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);raycaster.setFromCamera(ndc,camera);
+  const hits=raycaster.intersectObject(world,true).filter(h=>h.object.isMesh&&visible(h.object));
+  const distinct=new Map();
+  for(const hit of hits){
+   const role=hitLayer(hit),name=hit.object.name||"(namnlös mesh)",key=name+"|"+role;
+   if(!distinct.has(key))distinct.set(key,{name,role,type:hit.object.material.type,distance:Math.round(hit.distance*10)/10});
+   if(distinct.size>=6)break;
+  }
+  const candidates=[...distinct.values()];lastInspection=candidates[0]??null;
+  $("inspect-result").textContent=candidates.length?candidates.map((h,i)=>(i+1)+". "+(labels[h.role]??({substrate:"Material / shaderljus",physical:"Metall / GGX",road:"Vägmaterial"}[h.role]??h.role))+" · "+h.name+" · "+h.type+" · "+h.distance+" m").join("\n"):"Ingen tunnelgeometri träffad.";
+  $("inspect-panel").hidden=false;
+ }
+ $("inspect-toggle").onclick=()=>{inspecting=!inspecting;controls.enabled=!inspecting;$("inspect-toggle").setAttribute("aria-pressed",String(inspecting));$("inspect-panel").hidden=!inspecting;canvas.style.cursor=inspecting?"crosshair":"";if(inspecting){$("inspect-result").textContent="Tryck på en lampa eller panel. Ett tomt område, till exempel hoppgapet, kan sakna geometri.";lastInspection=null;$("inspect-panel").closest("aside").scrollTop=0;}};
+ $("inspect-close").onclick=()=>{if(inspecting)$("inspect-toggle").click();};
+ canvas.addEventListener("pointerup",e=>{if(inspecting)inspect(e.clientX,e.clientY);});
  const materialInputs={};for(const [k,[min,max]] of Object.entries(MATERIAL_FIELDS)){const label=document.createElement("label");label.className="range";label.textContent=fields[k];const out=document.createElement("output"),input=document.createElement("input");input.id="material-"+k;input.type="range";input.min=min;input.max=max;input.step=".01";input.value=d.material[k];out.textContent=d.material[k].toFixed(2);label.append(out,input);$("materials").append(label);materialInputs[k]={input,out};input.oninput=()=>out.textContent=Number(input.value).toFixed(2);input.onchange=()=>{d.material[k]=Number(input.value);classic=false;$("classic").setAttribute("aria-pressed","false");applyMaterial();};}
  $("gain").value=d.sourceGain;$("gain-value").textContent=d.sourceGain.toFixed(2);
- $("gain").oninput=()=>{d.sourceGain=Number($("gain").value);$("gain-value").textContent=d.sourceGain.toFixed(2);lightControl.apply(d);invalidate();};
+ $("gain").oninput=()=>{d.sourceGain=Number($("gain").value);$("gain-value").textContent=d.sourceGain.toFixed(2);applyIsolation();};
  for(const x of SECTIONS)$("section").add(new Option(x.label,x.id));$("section").value=d.section;
  for(let i=0;i<ZONE_PALETTES.length;i++)$("zone").add(new Option("Z"+String(i+1).padStart(2,"0")+" · "+ZONE_PALETTES[i].name,i));$("zone").value=d.zone;
  $("zone").onchange=()=>{d.zone=Number($("zone").value);waveStart=performance.now();applyWave();};
@@ -98,7 +158,7 @@ export async function startStudio(){
  $("classic").onclick=()=>{classic=!classic;$("classic").setAttribute("aria-pressed",String(classic));$("classic").textContent=classic?"Återgå till design":"Jämför Classic";applyMaterial();};
  $("save").onclick=()=>$("feedback").textContent=saveDesign(storage,d)?"Sparad lokalt i webbläsaren.":"Kunde inte spara lokalt.";
  $("export").onclick=()=>{const blob=new Blob([JSON.stringify(normalizeDesign(d),null,2)+"\n"],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="skyshift-tunnel-design.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("feedback").textContent="Designprofil exporterad.";};
- $("reset").onclick=()=>{Object.assign(d,defaultDesign(),{section:section.id});for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];for(const [k,{input,out}] of Object.entries(materialInputs)){input.value=d.material[k];out.textContent=d.material[k].toFixed(2);}$("gain").value=1;$("gain-value").textContent="1.00";$("zone").value=0;$("wave").checked=false;waveEnabled=false;classic=false;$("classic").textContent="Jämför Classic";$("classic").setAttribute("aria-pressed","false");lightControl.apply(d);applyMaterial();applyWave();place(section.start+100,true);$("feedback").textContent="Soft Satin återställd."};
+ $("reset").onclick=()=>{isolation="normal";Object.assign(d,defaultDesign(),{section:section.id});for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];for(const [k,{input,out}] of Object.entries(materialInputs)){input.value=d.material[k];out.textContent=d.material[k].toFixed(2);}$("gain").value=1;$("gain-value").textContent="1.00";$("zone").value=0;$("wave").checked=false;waveEnabled=false;classic=false;$("classic").textContent="Jämför Classic";$("classic").setAttribute("aria-pressed","false");applyMaterial();applyWave();place(section.start+100,true);$("feedback").textContent="Soft Satin återställd."};
  const keydown=e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLButtonElement)return;if(["w","ArrowUp","s","ArrowDown","a","ArrowLeft","d","ArrowRight"].includes(e.key)){e.preventDefault();if(["w","ArrowUp","s","ArrowDown"].includes(e.key))place(station+(["w","ArrowUp"].includes(e.key)?5:-5));else{const shift=vec(positionAt(station,["a","ArrowLeft"].includes(e.key)?-1:1,0)).sub(vec(positionAt(station,0,0)));camera.position.add(shift);controls.target.add(shift);controls.update();invalidate();}}};
  window.addEventListener("keydown",keydown);
  applyMaterial();applyWave();place(section.start+100,true);resize();
@@ -106,6 +166,9 @@ export async function startStudio(){
  function tick(now){if(disposed)return;frame=requestAnimationFrame(tick);if(document.hidden)return;if(waveEnabled){const t=((now-waveStart)/1000)%5;applyWave(section.start-80+t*(span+160)/5);}if(dirty){dirty=false;pipeline.render(0);}}
  // Verify actual first rendered shader chain before revealing the canvas.
  pipeline.render(0);$("status").hidden=true;frame=requestAnimationFrame(tick);
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:"1.0",section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
+ // QA captures the actual WebGL output synchronously after a real composer render.
+ // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
  window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

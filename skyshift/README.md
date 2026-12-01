@@ -36,6 +36,10 @@ Owner reported missing medal and scrolling results on an older Samsung. The scre
 
 Independent [Tunnel Studio](https://hajjen-game.github.io/Hajjen/skyshift/studio/) entry, built alongside (not imported by) the game. One actual mounted Vault source module, shared indexed deck and optical shader chain, static tunnel-only PMREM, Soft Satin profile. Inspect three Vault intervals, move/orbit camera, toggle visible fixture families, edit material/bloom and zones, animate spatial front, compare Classic (same scene with Satin grading off), save locally/export JSON. Studio never modifies game records, physics or active graphics. Native local GGX responses and cached PMREM can remain visible when emitters are hidden; controls are emission isolation, not a fully relit physical scene. Separate preview context does not include hull, telemetry, complete course/road sides, world/camera FX or motion blur; visual parity is not claimed pixel-exact. No panel editing or speed simulation yet. See [Studio design notes](docs/releases/tunnel-studio-1.md).
 
+## Tunnel Studio 1.1 — Complete Lighting Isolation
+
+Studio-only diagnostic upgrade. Eight source controls including the previously unclassified warm portal practicals and separate crown facets of the real arch core/halo. Graphite, roof/wall/portal/cove substrate masks, cold/warm native metal GGX, PMREM, named road optics, road base/emission, other geometry, bloom and grade are independently exposed. All Off blacks out the scene; Solo is a temporary override, Normal restores the saved design. Inspector reports actual intersected geometry, triangle role, material type and overlapping candidate layers (not a per-pixel attribution). Original v1.0 storage migrates in place. Legacy coupled shader math is not fully decomposed into independent physically rebaked per-lamp transport; no promise of exact individual lighting contributions. No game code changed. See [1.1 notes](docs/releases/tunnel-studio-1-1.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

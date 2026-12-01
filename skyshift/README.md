@@ -40,6 +40,10 @@ Independent [Tunnel Studio](https://hajjen-game.github.io/Hajjen/skyshift/studio
 
 Studio-only diagnostic upgrade. Eight source controls including the previously unclassified warm portal practicals and separate crown facets of the real arch core/halo. Graphite, roof/wall/portal/cove substrate masks, cold/warm native metal GGX, PMREM, named road optics, road base/emission, other geometry, bloom and grade are independently exposed. All Off blacks out the scene; Solo is a temporary override, Normal restores the saved design. Inspector reports actual intersected geometry, triangle role, material type and overlapping candidate layers (not a per-pixel attribution). Original v1.0 storage migrates in place. Legacy coupled shader math is not fully decomposed into independent physically rebaked per-lamp transport; no promise of exact individual lighting contributions. No game code changed. See [1.1 notes](docs/releases/tunnel-studio-1-1.md).
 
+## Tunnel Studio 1.2 — Open Crown & Hex Wall Lab
+
+Studio-only reversible panel layout experiment. Design tab opens two native roof rows and replaces one bounded left-wall panel bay with a pink emissive hex insert. Base panels and native GGX coat share the filtered geometry; the closed shell, sources, road and game remain unchanged. Original is the default and is immediately restorable. Low quality uses its nearest existing roof rows. Static PMREM is retained for comparison. [1.2 notes](docs/releases/tunnel-studio-1-2.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

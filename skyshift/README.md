@@ -48,6 +48,10 @@ Studio-only reversible panel layout experiment. Design tab opens two native roof
 
 Independent alternative Studio profile: broad dark satin panel replacement, recessed segmented ceiling spine, two mirrored oversized hex fields. Uses the same real banked module/profile, original arches, road and spatial zone front. Studio-only batched preview geometry and inexpensive authored color falloff, not new physical lamps. Original 1.2 is retained, no production game changes. See [1.3 notes](docs/releases/tunnel-studio-1-3.md).
 
+## Tunnel Studio 1.3.1 — Twin Hex Spine Refinement
+
+Owner requested darker, cleaner Concept 6 inspired by concepts 5 and 7. Selecting Concept 6 applies a curated light and material preset, unchecks 15 redundant layers, and preserves original optics for restoration. Narrower segmented crown, shorter mirrored windows with larger continuous hex outlines and restrained side markers. Studio-only; see [1.3.1 notes](docs/releases/tunnel-studio-1-3-1.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

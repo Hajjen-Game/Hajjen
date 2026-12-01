@@ -5,7 +5,12 @@ const dir="skyshift-tunnel-studio-proof";mkdirSync(dir,{recursive:true});let bro
 try{await sleep(600);browser=await chromium.launch({executablePath:exe,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 for(const [quality,section,width,height] of [["high","entry",1280,720],["low","bend",768,345],["low","jump",768,345]]){
  const page=await browser.newPage({viewport:{width,height},acceptDownloads:true});const errors=[],requests=[];
- page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error")errors.push(m.text());});page.on("request",r=>requests.push(r.url()));
+ console.log("Studio WebGL",quality,section,width,height);
+ page.on("pageerror",e=>errors.push(e.stack??e.message));
+ page.on("console",m=>{if(m.type()==="error"){const loc=m.location();errors.push(m.text()+" | "+(loc.url||"unknown URL")+":"+loc.lineNumber);}});
+ page.on("request",r=>requests.push(r.url()));
+ page.on("response",r=>{if(r.status()>=400)errors.push("HTTP "+r.status()+" "+r.url());});
+ page.on("requestfailed",r=>errors.push("Request failed "+r.url()+" "+r.failure()?.errorText));
  await page.goto("http://127.0.0.1:8883/studio/?studioSmoke=1&quality="+quality+"&section="+section);
  await page.waitForFunction(()=>window.__skyshiftStudioProbe||document.querySelector("#status").textContent.includes("kunde inte"),null,{timeout:180000});
  const probe=()=>page.evaluate(()=>window.__skyshiftStudioProbe?.());
@@ -24,6 +29,8 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#save").click();const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("skyshift-tunnel-studio-1-design")));if(saved.zone!==1||saved.lights.roof!==false)throw Error("save failed");
  const dl=page.waitForEvent("download");await page.locator("#export").click();if((await dl).suggestedFilename()!=="skyshift-tunnel-design.json")throw Error("export failed");
  await page.locator("#reset").click();await page.waitForTimeout(200);const reset=await probe();if(reset.zone!==0||reset.satin.profile.tunnelRoughness!==.8||reset.lighting.uniforms.uStudioRoof!==1)throw Error("reset failed");
- if(errors.length)throw Error(errors.join("\n"));report.push({quality,section,baseline,delta,reset});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));await page.close();
+ report.push({quality,section,baseline,delta,reset,errors,requests});writeFileSync(dir+"/proof.json",JSON.stringify(report,null,2));
+ if(errors.length)throw Error(errors.join("\n"));
+ console.log("Studio WebGL passed",quality,section,"pixel delta",delta);await page.close();
 }
 }finally{await browser?.close();server.kill("SIGTERM");}

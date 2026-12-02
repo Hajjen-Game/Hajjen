@@ -63,6 +63,21 @@ vec3 studioArchInlay(float s,vec3 tint,float hybrid){
  vec3 hybridHot=mix(e,vec3(1.0),.46)*3.95*hot;
  return uTwinCore*(e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim)+mix(originalHot,hybridHot,hybrid))+e*${ARCH_GLOW.haloEnergy.toFixed(2)}*halo*uTwinHalo;
 }
+// Five separate forward-slanted strokes, same coverage-based HDR inlay
+// treatment as hex. Use continuous phase derivatives before fract.
+vec3 studioSlashInlay(vec2 p,vec3 tint){
+ float q=5.0*(p.x-.10)/.80-.65*(p.y-.5);
+ float aa=clamp(fwidth(q)*.5,.0025,.50);
+ float d=fract(q)-.5;
+ float region=smoothstep(0.0,.12,q)*(1.0-smoothstep(4.88,5.0,q));
+ float ends=smoothstep(.12,.22,p.y)*(1.0-smoothstep(.78,.88,p.y));
+ float lod=smoothstep(.25,1.0,fwidth(q));
+ float hot=mix(studioCoverage(d,.035,aa),.07,lod);
+ float rim=mix(studioCoverage(d,.085,aa),.17,lod);
+ float halo=mix(exp(-pow(d/.16,2.0)),.28,lod);
+ vec3 e=studioEnergy(tint);
+ return vec3(.004,.006,.011)+region*ends*(uTwinCore*(e*rim*.85+mix(e,vec3(1.0),.24)*hot*1.65)+uTwinHalo*e*halo*.24);
+}
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not
  // make the whole thin transverse light blurry.

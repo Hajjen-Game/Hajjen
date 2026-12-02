@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.12"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.13"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -163,6 +163,14 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#concept-hybrid").click();const preWide=await screenshot("wide-reference-hybrid"),reference=await probe();
   await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
   await verifySeams("wide-vault");
+  if(w.concept.cadence.mode!=="half"||w.concept.cadence.drawnArches*2!==w.concept.cadence.sourceArches||!w.concept.slash.active||w.concept.slash.fields!==2||w.concept.slash.gain<=0)throw Error("Wide arch/slash defaults missing");
+  await page.locator("#arch-cadence").selectOption("full");const allArches=await screenshot("wide-all-arches"),full=await probe();
+  if(full.concept.cadence.indexCount!==w.concept.cadence.indexCount*2||full.lighting.uniforms.uStudioFoot!==w.lighting.uniforms.uStudioFoot||!diffPixels(wideFrame,allArches))throw Error("Real cadence or foot parity failed");
+  await page.locator("#arch-cadence").selectOption("half");
+  await page.locator("[data-tab=lights]").click();await page.locator("#light-conceptSlash").uncheck();const slashOff=await screenshot("wide-slash-off");
+  if((await probe()).concept.slash.gain!==0||!diffPixels(wideFrame,slashOff))throw Error("Slash isolation failed");
+  await page.locator("#light-conceptSlash").check();await page.locator("#light-conceptHex").uncheck();const slashOnly=await screenshot("wide-slash-only");if((await probe()).concept.spillGates.hex!==0||!(await probe()).concept.slash.gain||!diffPixels(wideFrame,slashOnly))throw Error("Independent hex/slash failed");await page.locator("#light-conceptHex").check();
+  await page.locator("[data-tab=design]").click();await page.locator("#slash-panels").uncheck();const oldWall=await screenshot("wide-no-slash-panels");if((await probe()).concept.slash.active||!diffPixels(wideFrame,oldWall))throw Error("Slash geometry comparison failed");await page.locator("#slash-panels").check();
   if(!w.wide.active||w.wide.profile.width!==110||w.wide.maxShift<1||w.wide.vertices<100||w.roadVertices!==reference.roadVertices||w.station!==reference.station||w.zone!==reference.zone||!diffPixels(preWide,wideFrame))throw Error("Wide Vault real geometry failed "+JSON.stringify(w.wide));
   await page.locator("#wide-width").evaluate(el=>{el.value="120";el.dispatchEvent(new Event("change",{bubbles:true}));});
   const wider=await screenshot("wide-vault-120");await verifySeams("wide-vault-120");if((await probe()).wide.profile.width!==120||!diffPixels(wideFrame,wider))throw Error("Wide slider did not alter geometry");

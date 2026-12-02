@@ -78,8 +78,8 @@ export function patchRoadIsolation(fragment){
  const anchor=/vec3 outgoingLight\s*=\s*totalDiffuse\s*\+\s*totalSpecular\s*\+\s*totalEmissiveRadiance\s*;/;
  return exact(fragment,anchor,match=>"totalEmissiveRadiance*="+u("roadEmission")+";\ntotalDiffuse*="+u("roadBase")+";\n"+match,"road radiance");
 }
-export function installStudioLighting(THREE,root,design){
- const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}]]);
+export function installStudioLighting(THREE,root,design,module){
+ const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}],["uStudioHalf",{value:0}]]);
  const materialUniforms={uLabNativeCore:{value:1},uLabNativeHalo:{value:1}};
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
  const entries=[],seen=new Map(),depthBias=[];
@@ -116,12 +116,21 @@ export function installStudioLighting(THREE,root,design){
    if(source)output="float studioVisible="+mask+";\nif(studioVisible<.5||uStudioGain<.001)discard;\noutgoingLight*=uStudioGain;";
    else if(role==="substrate"){
     f=patchSubstrateIsolation(f);
+    if(f.includes("varying float vRebirthTrack;")){
+     const kept=TUNNEL_PORTALS_0211.filter((_,i)=>i%2===0).map(p=>"studioKept=min(studioKept,abs(vRebirthTrack-"+(p+1.08).toFixed(2)+"));").join("\n");
+     const removed=TUNNEL_PORTALS_0211.filter((_,i)=>i%2===1).map(p=>"studioRemoved=min(studioRemoved,abs(vRebirthTrack-"+(p+1.08).toFixed(2)+"));").join("\n");
+     f=exact(f,/(float m25Portal=[^;]+;)/,match=>match+"\nfloat studioKept=1000.0,studioRemoved=1000.0;\n"+kept+"\n"+removed+"\nm25Portal*=mix(1.0,1.0-smoothstep(-1.0,1.0,studioKept-studioRemoved),uStudioHalf);","half portal substrate");
+    }
     output="if("+any(SUBSTRATE_ROLES)+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="physical"){
     f=patchPhysicalIsolation(f);
     output="if("+any(["coldGGX","warmGGX","pmrem"])+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="road"){
     f=patchRoadIsolation(f);
+    if(module&&f.includes("float a93Window=clamp(vA93Window,0.0,1.0);")){
+     const dist=(i,name)=>TUNNEL_PORTALS_0211.filter((_,j)=>j%2===i).map(p=>name+"=min("+name+",abs(vTrackCoord.x-"+(module.start+(p+.61)*module.meters/module.sourceMeters).toFixed(3)+"));").join("\n");
+     f=f.replace("float a93Window=clamp(vA93Window,0.0,1.0);","float a93Window=clamp(vA93Window,0.0,1.0);\nfloat studioRoadKept=10000.0,studioRoadRemoved=10000.0;\n"+dist(0,"studioRoadKept")+"\n"+dist(1,"studioRoadRemoved")+"\na93Window*=mix(1.0,1.0-smoothstep(-1.0,1.0,studioRoadKept-studioRoadRemoved),uStudioHalf);");
+    }
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="conceptSurface")output="outgoingLight*=uStudioConceptSurface;";
    else output="outgoingLight*=uStudioOther;";
@@ -135,7 +144,7 @@ export function installStudioLighting(THREE,root,design){
    if(role==="edge")output+="\nif(uStudioTwin>.5){float p=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));float k=smoothstep(.12,.65,p);vec3 hue=outgoingLight/max(p,.001);outgoingLight=outgoingLight*1.38*mix(uLabNativeHalo,uLabNativeCore,k)+k*mix(hue,vec3(1.0),.24)*1.20*uStudioGain*uLabNativeCore;}";
    if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
     if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
-    const nearest=TUNNEL_PORTALS_0211.map(p=>"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
+    const nearest=TUNNEL_PORTALS_0211.map((p,i)=>(i%2?"if(uStudioHalf<.5)":"")+"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
     output+="\nif(uStudioTwin>.5&&uStudioRoadSpill>.5&&uStudioFoot>.5){float studioFootD=1000.0;\n"+nearest+"\nfloat side=abs(vNeonLocalSection.x);float floorMask=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,side);float footPool=exp(-pow(studioFootD/4.7,2.0))*exp(-pow(abs(side-22.0)/4.2,2.0))*floorMask;vec3 floorTint=max(rebirthPalette(),vec3(0.0));floorTint/=max(.001,max(floorTint.r,max(floorTint.g,floorTint.b)));outgoingLight+=floorTint*footPool*.145*uStudioGain;}";
    }
    if(role==="arch-halo")output+="\noutgoingLight*=uLabNativeHalo;";
@@ -144,7 +153,7 @@ export function installStudioLighting(THREE,root,design){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms,materialUniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1313-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1314-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;
@@ -152,6 +161,7 @@ export function installStudioLighting(THREE,root,design){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
   uniforms.uStudioGain.value=d.sourceGain;materialUniforms.uLabNativeCore.value=d.material.neonCore;materialUniforms.uLabNativeHalo.value=d.material.neonHalo;
   uniforms.uStudioTwin.value=isConcept(d.concept)?1:0;
+  uniforms.uStudioHalf.value=d.concept==="wide-vault"&&d.archCadence==="half"?1:0;
   for(const {m,saved} of depthBias)Object.assign(m,isConcept(d.concept)?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }
  apply(design);

@@ -82,7 +82,7 @@ export async function startStudio(){
  // discard or duplicate the independent per-fixture uniform controls.
  const layout=installStudioLayout(THREE,tunnel,sourcePositionAt,{lowMemory});
  const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength);
- lightControl=installStudioLighting(THREE,world,d);
+ lightControl=installStudioLighting(THREE,world,d,tunnel.modules[0]);
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed
  // extra clearance remains intact. No changes to the production sampler.
@@ -165,7 +165,7 @@ export async function startStudio(){
   input.oninput=()=>out.textContent=input.value+"%";
   input.onchange=()=>{d.wide=normalizeWide({...d.wide,[k]:Number(input.value)});velocity.reset();applyIsolation();};
  }
- $("arch-cadence").onchange=()=>{d.archCadence=$("arch-cadence").value==="half"?"half":"full";velocity.reset();applyIsolation();};
+ $("arch-cadence").onchange=()=>{wide.restore();d.archCadence=$("arch-cadence").value==="half"?"half":"full";velocity.reset();applyIsolation();};
  $("slash-panels").onchange=()=>{wide.restore();d.slashPanels=$("slash-panels").checked;d.lights.conceptSlash=d.slashPanels;uiLights.conceptSlash.checked=d.slashPanels;isolation="normal";velocity.reset();syncLayout();};
  $("wide-reset").onclick=()=>{d.wide={...WIDE_DEFAULT};velocity.reset();syncLayout();};
  $("concept-original").onclick=()=>switchConcept("original");

@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.13"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.14"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -164,8 +164,11 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
   await verifySeams("wide-vault");
   if(w.concept.cadence.mode!=="half"||w.concept.cadence.drawnArches*2!==w.concept.cadence.sourceArches||!w.concept.slash.active||w.concept.slash.fields!==2||w.concept.slash.gain<=0)throw Error("Wide arch/slash defaults missing");
+  if(w.concept.cadence.nativeBatches.length!==3||w.concept.cadence.nativeBatches.some(x=>x.drawn*2!==x.full)||w.lighting.uniforms.uStudioHalf!==1||w.concept.cadence.footUnchanged)throw Error("Incomplete half portal cleanup");
+  if(JSON.stringify(w.concept.slash.spans)!==JSON.stringify({left:[207,231.5],right:[165,189.5]}))throw Error("Slash fields are not opposite the hexes");
   await page.locator("#arch-cadence").selectOption("full");const allArches=await screenshot("wide-all-arches"),full=await probe();
   if(full.concept.cadence.indexCount!==w.concept.cadence.indexCount*2||full.lighting.uniforms.uStudioFoot!==w.lighting.uniforms.uStudioFoot||!diffPixels(wideFrame,allArches))throw Error("Real cadence or foot parity failed");
+  if(full.concept.cadence.nativeBatches.some(x=>x.drawn!==x.full)||full.lighting.uniforms.uStudioHalf!==0||!full.concept.cadence.footUnchanged)throw Error("Full portal restoration failed");
   await page.locator("#arch-cadence").selectOption("half");
   await page.locator("[data-tab=lights]").click();await page.locator("#light-conceptSlash").uncheck();const slashOff=await screenshot("wide-slash-off");
   if((await probe()).concept.slash.gain!==0||!diffPixels(wideFrame,slashOff))throw Error("Slash isolation failed");

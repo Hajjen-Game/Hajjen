@@ -100,6 +100,10 @@ Fifth Studio-only art profile with a genuinely angular swept shell, broad flat r
 
 Wide Vault experiment: alternating illuminated arches with all original foot sources preserved; two lower-wall recessed five-stroke diagonal inlays with independently switched hex/slash lighting and optional old geometry. Existing shader batch and banked deformation reused. [1.3.13 notes](docs/releases/tunnel-studio-1-3-13.md).
 
+## Tunnel Studio 1.3.14 — Complete Arch Removal & Opposite Wall Inlays
+
+Wide-only correction: lower slash fields occupy the opposite wall at exactly the corresponding hex stations. Half cadence filters complete native rib, foot mount and emitter groups, fills exposed panel slots and gates local portal/road response. Full restores original batches. Static PMREM remains a shared approximation. [1.3.14 notes](docs/releases/tunnel-studio-1-3-14.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

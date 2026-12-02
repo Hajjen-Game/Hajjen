@@ -3,7 +3,7 @@ import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {installConfiguredSharedTunnel} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {installPmremReflectionPipeline0284} from "../tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {createTunnelProfileSampler} from "../tunnel/profile-sampler.mjs";
-import {chamberProfileAt} from "../tracks/vault/vault-mega-jump.mjs";
+import {chamberProfileAt,chamberBlend} from "../tracks/vault/vault-mega-jump.mjs";
 import {positionAt,widthAt,gapAt,TRIAL,CIRCUIT} from "../tracks/trials/trial-v0165.mjs";
 import {vaultStraightRanges02891} from "../tunnel/shared-straight-edge-parity-v02891.mjs";
 import {createPremiumDeckGeometry} from "../rendering/road/premium-track-v0160.mjs";
@@ -14,11 +14,12 @@ import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade
 import {installSatinComfort0310} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,HYBRID_ROAD,STUDIO_VERSION} from "./design.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,HYBRID_ROAD,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
+import {installWideVault,WIDE_DEFAULT,WIDE_FIELDS,normalizeWide} from "./wide-vault.mjs";
 import {installVelocityLab,advancePreview,previewDelta} from "./velocity-lab.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
@@ -82,14 +83,19 @@ export async function startStudio(){
  const layout=installStudioLayout(THREE,tunnel,sourcePositionAt,{lowMemory});
  const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength);
  lightControl=installStudioLighting(THREE,world,d);
+ // Fade form changes out inside the existing jump chamber: its designed
+ // extra clearance remains intact. No changes to the production sampler.
+ const wide=installWideVault(tunnel.root,positionAt,tunnel.modules[0],{sectionWeight:s=>1-chamberBlend(s)});
  let isolation="normal",inspecting=false,lastInspection=null,inspectionAttempts=0;
  function invalidate(){dirty=true;}
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
   lightControl.apply(active);
-  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin";
+  const twin=isConcept(d.concept),hybrid=isHybrid(d.concept);
+  if(d.concept!=="wide-vault")wide.apply(false,d.wide);
   layout.apply(twin?{openRoof:false,hexWall:false}:d.layout,active.lights.other);
   concept.apply(twin,active);
+  wide.apply(d.concept==="wide-vault",d.wide);
   pmrem.setComparison(active.lights.pmrem?1:0);
   roadOptics.native?.setComparison?.(active.lights.roadNative?(hybrid?HYBRID_ROAD.native:1):0);
   roadOptics.arch?.setComparison?.(active.lights.roadArch?1:0);
@@ -124,14 +130,17 @@ export async function startStudio(){
  }
  function syncLayout(){
   $("open-roof").checked=d.layout.openRoof;$("hex-wall").checked=d.layout.hexWall;
-  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin";
+  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin",isWide=d.concept==="wide-vault";
+  $("concept-wide").setAttribute("aria-pressed",String(isWide));$("wide-controls").hidden=!isWide;
+  for(const k of Object.keys(WIDE_FIELDS)){$("wide-"+k).value=d.wide[k];$("wide-"+k+"-value").textContent=d.wide[k]+"%";}
   $("concept-six").setAttribute("aria-pressed",String(d.concept==="twin-hex"));$("concept-hybrid").setAttribute("aria-pressed",String(hybrid));$("concept-original").setAttribute("aria-pressed",String(!twin));
-  $("view-label").textContent=hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
+  $("view-label").textContent=isWide?"WIDE VAULT · GEOMETRY LAB":hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
   for(const id of ["open-roof","hex-wall","layout-preview","layout-original","layout-focus"])$(id).disabled=twin;
-  $("layout-status").textContent=hybrid?"Hybrid Satin · profilerad metall och selektiva reflektioner":twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
+  $("layout-status").textContent=isWide?"Wide Vault · justerbara proportioner":hybrid?"Hybrid Satin · profilerad metall och selektiva reflektioner":twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
   applyIsolation();
  }
  function switchConcept(id,reset=false){
+  if(d.concept!==id)wide.restore();
   selectConcept(d,id,{reset});isolation="normal";classic=false;
   $("classic").setAttribute("aria-pressed","false");$("classic").textContent="Jämför Classic";
   for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];
@@ -141,6 +150,13 @@ export async function startStudio(){
  }
  $("concept-six").onclick=()=>switchConcept("twin-hex");
  $("concept-hybrid").onclick=()=>switchConcept("hybrid-satin");
+ $("concept-wide").onclick=()=>switchConcept("wide-vault");
+ for(const k of Object.keys(WIDE_FIELDS)){
+  const input=$("wide-"+k),out=$("wide-"+k+"-value");
+  input.oninput=()=>out.textContent=input.value+"%";
+  input.onchange=()=>{d.wide=normalizeWide({...d.wide,[k]:Number(input.value)});velocity.reset();applyIsolation();};
+ }
+ $("wide-reset").onclick=()=>{d.wide={...WIDE_DEFAULT};velocity.reset();syncLayout();};
  $("concept-original").onclick=()=>switchConcept("original");
  $("concept-focus").onclick=()=>{if(!isConcept(d.concept))switchConcept("twin-hex");place(concept.focusStation,true);};
  $("concept-reset").onclick=()=>switchConcept(isConcept(d.concept)?d.concept:"twin-hex",true);
@@ -255,6 +271,6 @@ export async function startStudio(){
   window.__skyshiftStudioFrame=()=>capture().image;
   window.__skyshiftStudioMotionFrame=capture;
  }
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,motion:velocity.stats(),isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
- window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener("visibilitychange",resetMotionClock);window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,motion:velocity.stats(),isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),wide:wide.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
+ window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener("visibilitychange",resetMotionClock);window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();wide.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

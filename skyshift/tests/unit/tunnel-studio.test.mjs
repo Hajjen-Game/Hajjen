@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.8");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.9");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -181,4 +181,29 @@ test("Hybrid chromatic core retains HDR bloom energy while the original expressi
   assert.ok(c[0]*.2126+c[1]*.7152+c[2]*.0722>1.38*CONCEPT_MATERIAL.bloomThreshold);
   assert.ok(c.every(v=>Number.isFinite(v)&&v>=0&&v<6));
  }
+});
+
+import {WIDE_DEFAULT,normalizeWide,widePoint,createWideFrameLookup} from "../../studio/wide-vault.mjs";
+test("Wide Vault nominal width, crown, road anchors, symmetry and chamber protection",()=>{
+ assert.deepEqual(normalizeWide({width:200,height:1,flat:-1}),{width:120,height:85,flat:0});
+ assert.deepEqual(normalizeWide({}),WIDE_DEFAULT);
+ const p=WIDE_DEFAULT;
+ for(const x of [-12.2,0,12.2])assert.deepEqual(widePoint(x,.8,p),[x,.8]);
+ const [x,y]=widePoint(26.5,6.4,p);assert.ok(Math.abs(x-29.15)<1e-9);
+ const crown=widePoint(0,34.15,p)[1];assert.ok(crown<30&&crown>29);
+ assert.deepEqual(widePoint(-26.5,6.4,p),[-x,y]);
+ assert.ok(widePoint(13.55,29.5,p)[1]>widePoint(13.55,29.5,{...p,flat:0})[1]);
+ for(const x of [-26,0,26])for(const y of [0,5,30,55])assert.deepEqual(widePoint(x,y,p,0),[x,y]);
+ assert.deepEqual(widePoint(20,25,{width:100,height:100,flat:0}),[20,25]);
+ const sample=(s,x,y)=>({x:100+x*.8-y*.6,y:x*.6+y*.8,z:s});
+ const lookup=createWideFrameLookup(sample,{start:20,end:360,meters:340,sourceMeters:368});
+ const f=lookup.frame(120),v=sample(120,25,11),local=lookup.local(f,v.x,v.y,v.z);
+ assert.ok(Math.abs(local[0]-25)<1e-8&&Math.abs(local[1]-11)<1e-8);
+});
+test("Wide profile optics and form survive switching and save migration",()=>{
+ const d=defaultDesign();selectConcept(d,"hybrid-satin");d.material.tunnelRoughness=.63;
+ selectConcept(d,"wide-vault");d.wide.width=117;d.material.tunnelRoughness=.71;
+ selectConcept(d,"hybrid-satin");assert.equal(d.material.tunnelRoughness,.63);
+ const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"wide-vault");
+ assert.equal(saved.wide.width,117);assert.equal(saved.material.tunnelRoughness,.71);assert.equal(saved.lights.pmrem,true);
 });

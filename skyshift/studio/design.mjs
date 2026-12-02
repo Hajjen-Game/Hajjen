@@ -1,5 +1,6 @@
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
-export const STUDIO_VERSION="1.3.8";
+import {WIDE_DEFAULT,normalizeWide} from "./wide-vault.mjs";
+export const STUDIO_VERSION="1.3.9";
 export const SOURCE_ROLES=Object.freeze(["arch","crown","guide","roof","wall","practical","edge","foot"]);
 export const SUBSTRATE_ROLES=Object.freeze(["base","roofBounce","wallBounce","portalBounce","coveBounce"]);
 export const REFLECTION_ROLES=Object.freeze(["coldGGX","warmGGX","pmrem","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]);
@@ -17,13 +18,14 @@ export function isolatedDesign(design,mode="normal"){
 export const SECTIONS=Object.freeze([{id:"entry",label:"Vault · 0–340 m",start:0,end:340},{id:"bend",label:"Vault · 340–680 m",start:340,end:680},{id:"jump",label:"Vault · jump chamber",start:1020,end:1360}]);
 export const MATERIAL_FIELDS=Object.freeze({tunnelRoughness:[.1,1],tunnelMetalness:[0,1],tunnelDirectSpecular:[0,1],tunnelPmrem:[0,1],tunnelSaturation:[.5,1.8],sourceSaturation:[.5,1.8],bloomStrength:[0,1.5],bloomRadius:[.5,2],bloomThreshold:[.5,1.6]});
 const bound=(n,min,max,fallback)=>typeof n==="number"&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
-export function defaultDesign(){return {schema:5,studio:STUDIO_VERSION,base:"soft-satin-0.30.10.1",section:"entry",zone:0,concept:"original",originalOptics:null,variantOptics:{},layout:{openRoof:false,hexWall:false},lights:Object.fromEntries(LIGHT_ROLES.map(k=>[k,true])),sourceGain:1,material:Object.fromEntries(Object.keys(MATERIAL_FIELDS).map(k=>[k,SOFT_SATIN_03101[k]]))};}
+export function defaultDesign(){return {schema:5,studio:STUDIO_VERSION,base:"soft-satin-0.30.10.1",section:"entry",zone:0,concept:"original",originalOptics:null,variantOptics:{},wide:{...WIDE_DEFAULT},layout:{openRoof:false,hexWall:false},lights:Object.fromEntries(LIGHT_ROLES.map(k=>[k,true])),sourceGain:1,material:Object.fromEntries(Object.keys(MATERIAL_FIELDS).map(k=>[k,SOFT_SATIN_03101[k]]))};}
 export const CONCEPT_OFF=Object.freeze(["guide","roof","wall","practical","roofBounce","wallBounce","portalBounce","coveBounce","coldGGX","warmGGX","pmrem","roadNative","roadCeiling","roadCinematic","other"]);
 export const CONCEPT_GAIN=.76;
 export const CONCEPT_MATERIAL=Object.freeze({tunnelRoughness:.82,tunnelMetalness:.42,tunnelDirectSpecular:.40,tunnelPmrem:.22,tunnelSaturation:1.12,sourceSaturation:1.12,bloomStrength:.50,bloomRadius:1.0,bloomThreshold:1.08});
 export const HYBRID_MATERIAL=Object.freeze({...CONCEPT_MATERIAL,tunnelRoughness:.69,tunnelMetalness:.56,tunnelDirectSpecular:.55,tunnelPmrem:.48,sourceSaturation:1.20});
 export const HYBRID_ROAD=Object.freeze({native:.32,ceiling:.28,cinematic:.22,arch:1,spill:1});
-export const isConcept=id=>id==="twin-hex"||id==="hybrid-satin";
+export const isHybrid=id=>id==="hybrid-satin"||id==="wide-vault";
+export const isConcept=id=>id==="twin-hex"||isHybrid(id);
 function optics(raw={},fallback=defaultDesign()){
  const lights=Object.fromEntries(LIGHT_ROLES.map(k=>[k,typeof raw?.lights?.[k]==="boolean"?raw.lights[k]:fallback.lights[k]]));
  if(typeof raw?.lights?.crown!=="boolean"&&typeof raw?.lights?.arch==="boolean")lights.crown=raw.lights.arch;
@@ -38,7 +40,7 @@ export function hybridPreset(){
  const p=conceptPreset();for(const k of ["pmrem","coldGGX","warmGGX","roadNative","roadCeiling","roadCinematic"])p.lights[k]=true;
  Object.assign(p.material,HYBRID_MATERIAL);return p;
 }
-const preset=id=>id==="hybrid-satin"?hybridPreset():conceptPreset();
+const preset=id=>isHybrid(id)?hybridPreset():conceptPreset();
 // Original optics and both alternatives remain independent. Switching
 // retains edits; explicit reset resets only the selected alternative.
 export function selectConcept(design,id,{reset=false}={}){
@@ -61,7 +63,8 @@ export function normalizeDesign(raw={}){
  if(SECTIONS.some(s=>s.id===raw.section))d.section=raw.section;
  d.zone=Math.round(bound(raw.zone,0,8,0));
  if(isConcept(raw.concept))d.concept=raw.concept;
- for(const id of ["twin-hex","hybrid-satin"])if(id!==d.concept&&raw.variantOptics?.[id])d.variantOptics[id]=optics(raw.variantOptics[id],preset(id));
+ d.wide=normalizeWide(raw.wide);
+ for(const id of ["twin-hex","hybrid-satin","wide-vault"])if(id!==d.concept&&raw.variantOptics?.[id])d.variantOptics[id]=optics(raw.variantOptics[id],preset(id));
  for(const k of Object.keys(d.layout))if(typeof raw.layout?.[k]==="boolean")d.layout[k]=raw.layout[k];
  Object.assign(d,optics(raw));
  if(isConcept(d.concept)){
@@ -70,7 +73,7 @@ export function normalizeDesign(raw={}){
  }
  return d;
 }
-export function materialProfile(design){const d=normalizeDesign(design);return {...SOFT_SATIN_03101,...d.material,...(d.concept==="hybrid-satin"?{roadRoughness:.55,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.70}: {})};}
+export function materialProfile(design){const d=normalizeDesign(design);return {...SOFT_SATIN_03101,...d.material,...(isHybrid(d.concept)?{roadRoughness:.55,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.70}: {})};}
 export const STORAGE_KEY="skyshift-tunnel-studio-1-design";
 export function readDesign(storage){try{return normalizeDesign(JSON.parse(storage?.getItem(STORAGE_KEY)??"null"));}catch{return defaultDesign();}}
 export function saveDesign(storage,design){try{if(!storage)return false;storage.setItem(STORAGE_KEY,JSON.stringify(normalizeDesign(design)));return true;}catch{return false;}}

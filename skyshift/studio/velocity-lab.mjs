@@ -3,6 +3,8 @@ import {installTrueVelocityMotionBlur,TRUE_VELOCITY} from "../rendering/true-vel
 export const MAX_PREVIEW_KMH=1200;
 export const clampSpeed=v=>Math.max(0,Math.min(MAX_PREVIEW_KMH,Number.isFinite(v)?v:0));
 export const previewMeters=(kmh,dt)=>clampSpeed(kmh)/3.6*Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0));
+// Bound effective simulation step below the production camera cut distance (24 m).
+export const previewDelta=(kmh,dt)=>Math.min(.1,18/Math.max(1,clampSpeed(kmh)/3.6),Math.max(.001,Number.isFinite(dt)?dt:1/60));
 export function advancePreview(station,kmh,dt,start,end){
  const next=station+previewMeters(kmh,dt);
  return next>=end?{station:start,wrapped:true}:{station:next,wrapped:false};

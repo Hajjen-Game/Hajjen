@@ -19,7 +19,7 @@ import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
-import {installVelocityLab,advancePreview} from "./velocity-lab.mjs";
+import {installVelocityLab,advancePreview,previewDelta} from "./velocity-lab.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
 const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
@@ -228,8 +228,10 @@ export async function startStudio(){
  function tick(now){
   if(disposed)return;frame=requestAnimationFrame(tick);
   if(document.hidden){lastTick=0;velocity.reset();return;}
-  const dt=lastTick?Math.min(.1,Math.max(.001,(now-lastTick)/1000)):1/60;
-  const stalled=lastTick&&now-lastTick>120;lastTick=now;if(stalled)velocity.reset();
+  // Simulation deliberately slows under GPU stalls, keeping the actual
+  // camera step and blur exposure on the same bounded time interval.
+  const dt=previewDelta(motionSpeed,lastTick?(now-lastTick)/1000:1/60);
+  lastTick=now;
   if(motionMode==="drive"&&motionSpeed>0){
    const next=advancePreview(station,motionSpeed,dt,section.start+12,section.end-28);
    if(next.wrapped)velocity.reset();place(next.station,true);
@@ -237,11 +239,13 @@ export async function startStudio(){
   if(waveEnabled){const t=((now-waveStart)/1000)%5;applyWave(section.start-80+t*(span+160)/5);}
   if(dirty){dirty=false;velocity.update(station,dt);pipeline.render(dt);}
  }
+ const resetMotionClock=()=>{lastTick=0;velocity.reset();invalidate();};
+ document.addEventListener("visibilitychange",resetMotionClock);
  // Verify actual first rendered shader chain before revealing the canvas.
  pipeline.render(0);$("status").hidden=true;frame=requestAnimationFrame(tick);
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{if(motionMode!=="drive")velocity.update(station,1/60);pipeline.render(0);return canvas.toDataURL("image/png");};
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,motion:velocity.stats(),isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
- window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
+ window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener("visibilitychange",resetMotionClock);window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

@@ -139,11 +139,12 @@ test("1.3.6 local HDR core drives the existing bloom threshold without widening 
  assert.ok(STUDIO_INLAY_GLSL.includes("3.60*hot"));
 });
 
-import {clampSpeed,previewMeters,advancePreview,MAX_PREVIEW_KMH} from "../../studio/velocity-lab.mjs";
+import {clampSpeed,previewMeters,advancePreview,MAX_PREVIEW_KMH,previewDelta} from "../../studio/velocity-lab.mjs";
 test("Studio 1.3.7 preview uses real speed units, bounded delta and safe loop",()=>{
  assert.equal(MAX_PREVIEW_KMH,1200);assert.equal(clampSpeed(-20),0);assert.equal(clampSpeed(2000),1200);
  assert.equal(previewMeters(360,.1),10);assert.equal(previewMeters(360,2),10);
  assert.deepEqual(advancePreview(20,360,.1,12,100),{station:30,wrapped:false});
  assert.deepEqual(advancePreview(95,360,.1,12,100),{station:12,wrapped:true});
+ assert.ok(previewMeters(1200,previewDelta(1200,1))<=18.000001);assert.equal(previewDelta(360,1),.1);
  assert.equal(HEX_RADIUS,2.40);assert.equal(ARCH_PROFILE.coreWidth,.52);
 });

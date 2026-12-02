@@ -173,3 +173,12 @@ test("Hybrid reuses the same source layout and only changes panel relief",()=>{
  assert.ok(h.panels.p.every(Number.isFinite));
  assert.ok(HYBRID_DEPTH.face>PANEL_DEPTH.face&&HYBRID_DEPTH.edge===PANEL_DEPTH.edge);
 });
+
+test("Hybrid chromatic core retains HDR bloom energy while the original expression remains",()=>{
+ assert.ok(STUDIO_INLAY_GLSL.includes("3.60*hot"));assert.ok(STUDIO_INLAY_GLSL.includes("3.95*hot"));
+ for(const tint of [[1,0,0],[0,0,1],[1,0,1],[0,1,1],[0,1,0]]){
+  const c=resolvedArchCenter(tint,CONCEPT_GAIN,true);
+  assert.ok(c[0]*.2126+c[1]*.7152+c[2]*.0722>1.38*CONCEPT_MATERIAL.bloomThreshold);
+  assert.ok(c.every(v=>Number.isFinite(v)&&v>=0&&v<6));
+ }
+});

@@ -10,20 +10,22 @@ const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
 const mix=(a,b,t)=>a+(b-a)*t;
 const empty=()=>({p:[],c:[],arc:[],uv:[],local:[]});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+export const RIGHT_HEX_SPAN=Object.freeze([207.0,231.5]);
+export const PANEL_DEPTH=Object.freeze({edge:.43,face:.78,hex:.55,back:.40});
 const portals=TUNNEL_PORTALS_0211;
 export const LIGHT_HIERARCHY=Object.freeze({archGain:1.68,spineGain:2.55,hexGain:1.42,sideGain:.48});
 // Source-local distances are evaluated once per vertex in the actual tunnel
 // coordinates; no world-axis lighting and no zone colors baked into geometry.
 export function satinSpillWeights(s,u){
  const distance=Math.min(...portals.map(p=>Math.abs(p+.6-s)));
- const arch=Math.exp(-((distance/6.2)**2))*.135+Math.exp(-((distance/13.5)**2))*.030;
- const crown=Math.exp(-(((u-15)/2.75)**2))*.073;
+ const arch=Math.exp(-((distance/4.7)**2))*.079+Math.exp(-((distance/10.0)**2))*.011;
+ const crown=Math.exp(-(((u-15)/2.2)**2))*.024;
  const bay=portals.findIndex((p,i)=>i<portals.length-1&&s>=p&&s<portals[i+1]);
  const center=bay<0?portals.at(-1):(portals[bay]+2.9+portals[bay+1]-1.15)/2;
- const marker=Math.exp(-((Math.max(0,Math.abs(s-center)-5.8)/4.2)**2))*Math.exp(-((Math.min(Math.abs(u-11.25),Math.abs(u-18.75))/1.25)**2))*.078;
- const [lo,hi]=CONCEPT_HEX_SPAN;
- const ds=Math.max(lo-s,0,s-hi),du=Math.min(Math.max(7-u,0,u-9),Math.max(21-u,0,u-23));
- const hex=Math.exp(-((ds/3.5)**2)-((du/.78)**2))*.055;
+ const marker=Math.exp(-((Math.max(0,Math.abs(s-center)-5.8)/3.2)**2))*Math.exp(-((Math.min(Math.abs(u-11.25),Math.abs(u-18.75))/.83)**2))*.024;
+ const [lo,hi]=u<15?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN;
+ const ds=Math.max(lo-s,0,s-hi),du=u<15?Math.max(7-u,0,u-9):Math.max(21-u,0,u-23);
+ const hex=Math.exp(-((ds/2.6)**2)-((du/.60)**2))*.029;
  return {arch,spine:crown+marker,hex};
 }
 // Interpolate the canonical profile continuously across adjacent facets;
@@ -37,7 +39,7 @@ function localPoint(s,u,depth){
 export function buildTwinHexData(sample){
  const panels=empty(),spine=empty(),hex=empty();
  const add=(dest,s,u,depth,color,uv=[0,0])=>{
-  const [x,y]=localPoint(s,u,depth),p=sample(s,x,y);
+  const [x,y]=localPoint(s,u,typeof depth==="function"?depth(s,u):depth),p=sample(s,x,y);
   dest.p.push(p.x,p.y,p.z);dest.c.push(...(typeof color==="function"?color(s,u):color));dest.arc.push(s);dest.uv.push(...uv);dest.local.push(u,s);
  };
  const quad=(dest,coords,depth,color,uv)=>{
@@ -53,6 +55,18 @@ export function buildTwinHexData(sample){
    }
   }
  }
+ // Actual beveled face: the broad center sits inward of the edge, with
+ // explicit tessellation at bevel boundaries and a common face UV.
+ function panelFace(a,b,lo,hi){
+  if(b-a<.8||hi-lo<.15)return;
+  const ds=Math.min(.38,(b-a)*.15),du=Math.min(.065,(hi-lo)*.15);
+  const ss=[a,a+ds,b-ds,b],us=[lo,lo+du,hi-du,hi];
+  const depth=(s,u)=>mix(PANEL_DEPTH.edge,PANEL_DEPTH.face,
+   clamp(Math.min((s-a)/ds,(b-s)/ds,(u-lo)/du,(hi-u)/du),0,1));
+  const uv=(s,u)=>[(s-a)/(b-a),(u-lo)/(hi-lo)];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+   surface(panels,ss[i],ss[i+1],us[j],us[j+1],depth,panelColor,uv);
+ }
  const panelColor=(s,u)=>{
   const {arch,spine}=satinSpillWeights(s,u);
   return [1+.025*Math.cos(u*1.7),arch,spine];
@@ -63,51 +77,52 @@ export function buildTwinHexData(sample){
   if(b<=a)continue;
   for(const [lo,hi] of groups){
    // The two feature windows replace these actual broad panels.
-   if(portals[i]===156&&(lo===7||lo===21)){
-    surface(panels,a,CONCEPT_HEX_SPAN[0]-.12,lo+.026,hi-.026,.39,panelColor);
-    surface(panels,CONCEPT_HEX_SPAN[1]+.12,b,lo+.026,hi-.026,.39,panelColor);continue;
+   const window=lo===7&&portals[i]===156?CONCEPT_HEX_SPAN:lo===21&&portals[i]===198?RIGHT_HEX_SPAN:null;
+   if(window){
+    panelFace(a,window[0]-.15,lo+.035,hi-.035);
+    panelFace(window[1]+.15,b,lo+.035,hi-.035);continue;
    }
    const n=Math.ceil((b-a)/22);
    for(let k=0;k<n;k++){
     const start=mix(a,b,k/n)+.13,end=mix(a,b,(k+1)/n)-.13;
-    if(end>start)surface(panels,start,end,lo+.026,hi-.026,.39,panelColor);
+    if(end>start)panelFace(start,end,lo+.035,hi-.035);
    }
   }
   // Dark recessed crown backing with a moderate broad cyan diffuser and
   // thin flanking rails; stop at existing arch joints.
-  surface(panels,a,b,14.01,15.99,.20,[.28,.006,.009]);
+  surface(panels,a,b,14.01,15.99,.20,[.22,.002,.003]);
   // Two shorter frosted inserts per bay, a quiet central channel instead
   // of a continuous bright slab; keep the two thin edge lines subdued.
   for(let k=0;k<2;k++){
    const start=mix(a,b,k/2)+.55,end=mix(a,b,(k+1)/2)-.55;
    surface(spine,start,end,14.77,15.23,.47,[.015,0,.82]);
-   surface(spine,start,end,14.48,14.52,.46,[0,0,.22]);
-   surface(spine,start,end,15.48,15.52,.46,[0,0,.22]);
+   surface(spine,start,end,14.46,14.54,.46,[0,0,.16]);
+   surface(spine,start,end,15.46,15.54,.46,[0,0,.16]);
    spineSegments++;
   }
   // Restrained upper wall markers belong to the concept, not the old
   // floating guide/fixture family; no crossing lines over the hex fields.
   const c=(a+b)/2;
-  for(const u of [11.25,18.75])surface(spine,c-5.8,c+5.8,u-.045,u+.045,.55,[0,0,LIGHT_HIERARCHY.sideGain]);
+  for(const u of [11.25,18.75])surface(spine,c-5.8,c+5.8,u-.060,u+.060,.90,[0,0,LIGHT_HIERARCHY.sideGain*.80]);
  }
  // The profile is mirrored about vertex 15. Use a 2-facet tall inset,
  // with large clipped hexes that follow the swept wall, not a flat card.
- const [a,b]=CONCEPT_HEX_SPAN,mid=(a+b)/2;
+ let cellsPerSide=0;
+ for(const side of [-1,1]){
+ const [a,b]=side<0?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN,mid=(a+b)/2;
  const p0=localPoint(mid,7,0),p1=localPoint(mid,8,0),p2=localPoint(mid,9,0);
  const h0=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),height=h0+Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
  const bottom=.15,top=height-.15,r=HEX_RADIUS,h=Math.sqrt(3)*r;
  const xlo=a+.18,xhi=b-.18;
- let cellsPerSide=0;
- for(const side of [-1,1]){
   const facet=y=>{const u=y<=h0?7+y/h0:8+(y-h0)/(height-h0);return side<0?u:30-u;};
   const u0=facet(bottom),u1=facet(top);
-  surface(panels,a,b,Math.min(u0,u1),Math.max(u0,u1),.32,[.18,.004,.002]);
+  surface(panels,a,b,Math.min(u0,u1),Math.max(u0,u1),PANEL_DEPTH.back,[.12,.001,.001]);
   // One continuous swept material surface per window. Pattern coordinates
   // are physical source-space metres, shared across every facet/triangle.
   // No thin edge meshes or overlapping cores can alias or z-fight.
   const meters=u=>{const f=side<0?u:30-u;return f<=8?(f-7)*h0:h0+(f-8)*(height-h0);};
   const pitch=Math.sqrt(3)*r;
-  surface(hex,xlo,xhi,Math.min(u0,u1),Math.max(u0,u1),.66,[1,0,0],
+  surface(hex,xlo,xhi,Math.min(u0,u1),Math.max(u0,u1),PANEL_DEPTH.hex,[1,0,0],
    (s,u)=>[(meters(u)-height*.5)/pitch,(s-mid)/pitch]);
   const cells=Math.ceil((xhi-xlo)/(1.5*r))*Math.ceil((top-bottom)/pitch);
   cellsPerSide=cells;
@@ -151,7 +166,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
     "vec3 twinSecondary=mix(uTwinSecondaryFrom,uTwinSecondaryTo,twinMix);",
     "vec3 twinHighlight=mix(uTwinHighlightFrom,uTwinHighlightTo,twinMix);",
     "vec3 twinW=diffuseColor.rgb;",
-    i===0?"diffuseColor.rgb=vec3(.016,.022,.035)*twinW.r;":i===1?"diffuseColor.rgb=studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.55);":"diffuseColor.rgb=studioHexInlay(vTwinUV,twinHighlight);"
+    i===0?"diffuseColor.rgb=vec3(.008,.011,.019)*twinW.r;":i===1?"diffuseColor.rgb=studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.55);":"diffuseColor.rgb=studioHexInlay(vTwinUV,twinHighlight);"
    ];
    shader.fragmentShader=shader.fragmentShader.replace(color,color+"\n"+terms.join("\n"));
    if(i===0){
@@ -160,29 +175,34 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
     // edge shadow and normal/view-dependent soft metallic sheen.
     shader.fragmentShader=shader.fragmentShader.replace(out,`
      vec2 edgeDist=min(vTwinUV,1.0-vTwinUV);
-     float bevel=smoothstep(0.0,.045,min(edgeDist.x,edgeDist.y));
+     float edgeWidth=min(edgeDist.x,edgeDist.y);
+     float edgeAA=max(fwidth(edgeWidth),.002);
+     float bevel=smoothstep(0.0,.045+edgeAA,edgeWidth);
+     float resolved=1.0-smoothstep(.018,.075,edgeAA);
      float facing=clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
      float grazing=pow(1.0-facing,2.0);
      float satinLobe=pow(max(facing,.001),mix(8.0,1.3,uTwinRough));
      float crownMask=step(12.0,vTwinLocal.x)*step(vTwinLocal.x,18.0);
-     float hexDS=max(max(165.0-vTwinLocal.y,0.0),vTwinLocal.y-189.5);
+     float hexLo=mix(165.0,207.0,step(15.0,vTwinLocal.x));
+     float hexHi=mix(189.5,231.5,step(15.0,vTwinLocal.x));
+     float hexDS=max(max(hexLo-vTwinLocal.y,0.0),vTwinLocal.y-hexHi);
      float hexDU=min(max(max(7.0-vTwinLocal.x,0.0),vTwinLocal.x-9.0),max(max(21.0-vTwinLocal.x,0.0),vTwinLocal.x-23.0));
-     float hexFalloff=exp(-pow(hexDS/3.5,2.0)-pow(hexDU/.78,2.0));
+     float hexFalloff=exp(-pow(hexDS/2.6,2.0)-pow(hexDU/.60,2.0));
      // Palette-normalized but bounded soft surface response from each
      // enabled fixture family. No global colored ambient or extra lights.
      vec3 archWash=studioEnergy(twinPrimary)*twinW.g*mix(uTwinArch,uTwinCrown,crownMask);
      vec3 spineWash=studioEnergy(twinSecondary)*twinW.b*uTwinSpine;
-     vec3 hexWash=studioEnergy(twinHighlight)*hexFalloff*.055*uTwinHex;
+     vec3 hexWash=studioEnergy(twinHighlight)*hexFalloff*.029*uTwinHex;
      vec3 wash=archWash+spineWash+hexWash;
      vec3 satinBase=diffuseColor.rgb*(.72+.28*facing);
      vec3 softSpec=wash*(.22+.65*uTwinSpec)*(.30+.70*uTwinMetal)*(satinLobe+.48*grazing);
      float edgeSheen=exp(-pow(abs(min(edgeDist.x,edgeDist.y)-.035)/.023,2.0));
-     outgoingLight=(satinBase+wash+softSpec+wash*.10*edgeSheen+outgoingLight*.20)*mix(.46,1.0,bevel);
+     outgoingLight=(satinBase+wash+softSpec+wash*.12*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.32,1.0,bevel),resolved);
     `+"\n"+out);
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-133-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-134-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  let active=false,stage=0;
@@ -205,7 +225,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    meshes[1].visible=on&&design.lights.conceptSpine;
    meshes[2].visible=on&&design.lights.conceptHex;
   },
-  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-133",spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-134",beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){for(const o of original)o.m.visible=o.visible;for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

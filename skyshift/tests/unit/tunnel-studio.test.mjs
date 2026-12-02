@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.3");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.4");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -77,9 +77,24 @@ test("1.3.3 local spill follows the actual source bays, not uniform ambient",()=
  for(let s=0;s<=368;s+=2)for(let f=0;f<=30;f++){
   const w=satinSpillWeights(s,f);
   assert.ok(Object.values(w).every(v=>Number.isFinite(v)&&v>=0&&v<.2));
-  assert.ok(Math.abs(w.hex-satinSpillWeights(s,30-f).hex)<1e-10);
+  if(f<15&&s<=325)assert.ok(Math.abs(w.hex-satinSpillWeights(s+42,30-f).hex)<1e-10);
  }
  assert.ok(LIGHT_HIERARCHY.spineGain>LIGHT_HIERARCHY.sideGain);
  assert.ok(STUDIO_INLAY_GLSL.includes("float edge=max(0.0,.5-dist)"));
  assert.ok(STUDIO_INLAY_GLSL.includes("vec2 aa=clamp(fwidth(p)"));
+});
+
+import {previewPixelRatio} from "../../studio/preview-quality.mjs";
+import {PANEL_DEPTH,RIGHT_HEX_SPAN} from "../../studio/twin-hex.mjs";
+test("Studio 1.3.4 bounded higher DPI and recessed staggered inlays",()=>{
+ assert.equal(previewPixelRatio(3,360,400,true),1.5);
+ assert.equal(previewPixelRatio(3,360,400,false),2);
+ assert.equal(previewPixelRatio(1,360,400,false),1);
+ for(const low of [false,true]){const r=previewPixelRatio(3,1920,1080,low);assert.ok(r*r*1920*1080<=(low?850000:1600000)+.001);}
+ assert.ok(PANEL_DEPTH.back<PANEL_DEPTH.hex&&PANEL_DEPTH.hex<PANEL_DEPTH.face&&PANEL_DEPTH.edge<PANEL_DEPTH.face);
+ assert.equal(RIGHT_HEX_SPAN[0]-CONCEPT_HEX_SPAN[0],42);
+ const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
+ for(let i=0;i<data.hex.arc.length;i++){const span=data.hex.p[i*3]<0?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN;assert.ok(data.hex.arc[i]>=span[0]&&data.hex.arc[i]<=span[1]);}
+ assert.ok(data.panels.p.length/9<50000);
+ assert.ok(STUDIO_INLAY_GLSL.includes("studioCoverage"));assert.ok(STUDIO_INLAY_GLSL.includes("smoothstep(.12,.70,footprint)"));
 });

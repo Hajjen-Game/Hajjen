@@ -4,7 +4,7 @@ const server=spawn("python3",["-m","http.server","8883","--bind","127.0.0.1","--
 const dir="skyshift-tunnel-studio-proof";mkdirSync(dir,{recursive:true});let browser;const report=[];
 try{await sleep(600);browser=await chromium.launch({executablePath:exe,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 for(const [quality,section,width,height] of [["high","entry",1280,720],["low","bend",768,345],["low","jump",768,345]]){
- const page=await browser.newPage({viewport:{width,height},acceptDownloads:true});const errors=[],requests=[];
+ const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:quality==="low"&&section==="bend"?2:1,acceptDownloads:true});const errors=[],requests=[];
  console.log("Studio WebGL",quality,section,width,height);
  page.on("pageerror",e=>errors.push(e.stack??e.message));
  page.on("console",m=>{if(m.type()==="error"){const loc=m.location();errors.push(m.text()+" | "+(loc.url||"unknown URL")+":"+loc.lineNumber);}});
@@ -25,8 +25,11 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.3"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.4"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
+ const pq=baseline.previewQuality;
+ if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
+ if(quality==="low"&&section==="bend"&&pq.ratio<=1)throw Error("High DPI low profile remained at CSS resolution");
  const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
  if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
  // Confirm actual dark output, not merely checkbox states, then restore.
@@ -86,12 +89,14 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  }
  if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.50)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
+ if(!twin.beveledPanels||twin.distanceFiltering!=="coverage-lod"||twin.hexSpans[1][0]<=twin.hexSpans[0][1])throw Error("Concept 5 layout missing");
+ await page.locator("#back").click();await page.locator("#back").click();await screenshot("concept5-distance");await page.locator("#concept-focus").click();
  const transfer=(await probe()).concept;if(transfer.shader!=="skyshield-0305-surface-transfer"||transfer.wallMaterial!=="MeshPhysicalMaterial"||!transfer.compiled.every(n=>n>0)||!transfer.surfaceUV)throw Error("Emissive transfer/satin shaders not compiled "+JSON.stringify(transfer));
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("7");
  const prism=await screenshot("concept6-prism");
  const diffPixels=(a,b)=>a.data.reduce((d,x,i)=>d+(i%4===3?0:Math.abs(x-b.data[i])),0);
  if(!diffPixels(twinFrame,prism))throw Error("Concept zone color did not change");
- const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-133")throw Error("Concept wave/hierarchy state did not update");
+ const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-134")throw Error("Concept wave/hierarchy state did not update");
  await page.locator("[data-tab=lights]").click();
  await page.locator("#light-conceptHex").uncheck();const noHex=await screenshot("concept6-hex-spill-off");
  if((await probe()).concept.spillGates.hex!==0||!diffPixels(prism,noHex))throw Error("Hex source and local spill not isolated");

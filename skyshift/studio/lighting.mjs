@@ -80,7 +80,7 @@ export function patchRoadIsolation(fragment){
 export function installStudioLighting(THREE,root,design){
  const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}]]);
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
- const entries=[],seen=new Map();
+ const entries=[],seen=new Map(),depthBias=[];
  root.traverse(mesh=>{
   if(!mesh.isMesh||!mesh.geometry||!mesh.material)return;
   const role=classifyLayer(mesh),m=mesh.material;
@@ -95,6 +95,10 @@ export function installStudioLighting(THREE,root,design){
   }
   if(seen.has(m)){if(seen.get(m)!==role)throw Error("Studio shared material crosses different roles");return;}
   seen.set(m,role);
+  if(role==="arch-guide"||role==="arch-halo"||role==="conceptSpine"||role==="conceptHex"){
+   const saved={polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,polygonOffsetUnits:m.polygonOffsetUnits};
+   depthBias.push({m,saved});entries.push(()=>Object.assign(m,saved));
+  }
   const old=m.onBeforeCompile,key=m.customProgramCacheKey;
   const arch="mix(uStudioArch,uStudioCrown,vStudioCrown)";
   const mask=role==="fixture"?"mix(uStudioRoof,uStudioWall,vF92Warm)":role==="arch-guide"?"mix(uStudioGuide,"+arch+",vA93Shape)":role==="arch-halo"?arch:u(role);
@@ -129,7 +133,7 @@ export function installStudioLighting(THREE,root,design){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-133-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-134-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;
@@ -137,6 +141,7 @@ export function installStudioLighting(THREE,root,design){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
   uniforms.uStudioGain.value=d.sourceGain;
   uniforms.uStudioTwin.value=d.concept==="twin-hex"?1:0;
+  for(const {m,saved} of depthBias)Object.assign(m,d.concept==="twin-hex"?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }
  apply(design);
  return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};

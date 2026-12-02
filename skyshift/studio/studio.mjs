@@ -18,6 +18,7 @@ import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECT
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
+import {previewPixelRatio} from "./preview-quality.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
 const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
@@ -35,11 +36,11 @@ export async function startStudio(){
  const section=SECTIONS.find(s=>s.id===d.section),lowMemory=q.get("quality")==="low"||(q.get("quality")!=="high"&&Number(navigator.deviceMemory??4)<=4);
  const canvas=$("canvas"),view=$("viewport");
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false,powerPreference:"default"});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,lowMemory?1:1.5));
+ renderer.setPixelRatio(previewPixelRatio(devicePixelRatio||1,view.clientWidth,view.clientHeight,lowMemory));
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=LUMINANCE.exposure;
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x02060d);
  const world=new THREE.Group();scene.add(world);
- const camera=new THREE.PerspectiveCamera(65,1,.15,420);
+ const camera=new THREE.PerspectiveCamera(65,1,.35,420);
  const controls=new OrbitControls(camera,canvas);controls.enableDamping=false;controls.enablePan=true;controls.minDistance=.5;controls.maxDistance=180;
  let station=section.start+100,classic=false,comfort=null,lightControl=null,frame=0,dirty=true,disposed=false,waveEnabled=false,waveStart=0;
  const sourcePositionAt=createTunnelProfileSampler(positionAt,chamberProfileAt);
@@ -136,7 +137,18 @@ export async function startStudio(){
  $("layout-preview").onclick=()=>{d.layout={openRoof:true,hexWall:true};isolation="normal";syncLayout();};
  $("layout-original").onclick=()=>{d.layout={openRoof:false,hexWall:false};syncLayout();};
  $("layout-focus").onclick=()=>{d.layout.hexWall=true;isolation="normal";syncLayout();const f=layout.focus;station=f.station;camera.position.copy(vec(positionAt(station,-4,6)));controls.target.copy(vec(sourcePositionAt(f.targetArc,f.x,f.y)));$("station").value=String(Math.round(station));$("station-value").textContent=Math.round(station)+" m";controls.update();invalidate();};
- function resize(){const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pipeline.resize(w,h);grade.resize?.(w,h,pipeline.internalPixelRatio);invalidate();}
+ function resize(){
+  const w=Math.max(1,view.clientWidth),h=Math.max(1,view.clientHeight);
+  const ratio=previewPixelRatio(devicePixelRatio||1,w,h,lowMemory);
+  if(Math.abs(renderer.getPixelRatio()-ratio)>.001){
+   renderer.setPixelRatio(ratio);
+   // Composer and all existing pass uniforms must use the SAME resolution.
+   pipeline.composer.setPixelRatio(ratio);pipeline.internalPixelRatio=ratio;
+  }
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pipeline.resize(w,h);grade.resize?.(w,h,pipeline.internalPixelRatio);
+  $("preview-resolution").textContent=canvas.width+" × "+canvas.height+" · "+ratio.toFixed(2)+"× · SMAA";
+  invalidate();
+ }
  const observer=new ResizeObserver(resize);observer.observe(view);controls.addEventListener("change",invalidate);
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{for(const t of document.querySelectorAll("[data-tab]"))t.setAttribute("aria-pressed",String(t===tab));for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab.dataset.tab;};
  const uiLights={};
@@ -203,6 +215,6 @@ export async function startStudio(){
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height}});
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
  window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

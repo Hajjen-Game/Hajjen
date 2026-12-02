@@ -60,6 +60,10 @@ Studio-only surface shader transfer from the actual 0.30.5 Skyshield lattice and
 
 Concept 6 only: thinner Skyshield hot rims with restrained halos, clearer crown and arch hierarchy, source-local satin spill from arches/crown/side markers/hex windows, and localized shoulder glow on the existing shell. Curated light switches remain; bloom recalibrated without increasing global source gain. [1.3.3 notes](docs/releases/tunnel-studio-1-3-3.md).
 
+## Tunnel Studio 1.3.4 — Concept 5 Minimalization & Distance Smoothing
+
+Studio-only darker graphite faces, real shallow panel bevels and recessed staggered large hex inserts. Reduced broad wall spill; existing SMAA retained with bounded higher preview DPI and matching composer dimensions. Analytic thin-line coverage and distance filtering, improved depth precision and reversible source depth bias. No race code changes. [1.3.4 notes](docs/releases/tunnel-studio-1-3-4.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

@@ -36,6 +36,17 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
  vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo);
  return glass+e*(.47*rim+.48*hot)*1.42+mix(e,vec3(1.0),.40)*hot*.48;
 }
+// Shared profile for every arch facet. Half-width .26 corresponds to
+// the original 0.28.7 upright foot core; outer halo is 1.56 m wide.
+vec3 studioArchInlay(float s,vec3 tint){
+ float aa=max(fwidth(s)*.5,.0025);
+ float core=studioCoverage(s,.26,aa);
+ float hot=studioCoverage(s,.12,aa);
+ float rim=studioCoverage(s,.40,aa);
+ float halo=exp(-pow(abs(s)/.39,2.0))*studioCoverage(s,.78,aa);
+ vec3 e=studioEnergy(tint);
+ return e*(1.12*core+.28*rim+.25*halo)+mix(e,vec3(1.0),.32)*.65*hot;
+}
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not
  // make the whole thin transverse light blurry.

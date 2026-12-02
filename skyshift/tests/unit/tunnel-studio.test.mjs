@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.4");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.5");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -35,7 +35,7 @@ test("Twin Hex uses bounded batched surface data, two mirrored large fields and 
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
  assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>20&&CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]<30);
  assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=20);assert.ok(data.spineSegments>=9);
- for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.equal(a.uv.length,a.arc.length*2);assert.equal(a.local.length,a.arc.length*2);assert.ok(a.local.every(Number.isFinite));assert.ok(a.uv.every(Number.isFinite));assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
+ for(const a of [data.panels,data.spine,data.hex,data.arch]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.equal(a.uv.length,a.arc.length*2);assert.equal(a.local.length,a.arc.length*2);assert.ok(a.local.every(Number.isFinite));assert.ok(a.uv.every(Number.isFinite));assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
  assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
 });
 
@@ -97,4 +97,25 @@ test("Studio 1.3.4 bounded higher DPI and recessed staggered inlays",()=>{
  for(let i=0;i<data.hex.arc.length;i++){const span=data.hex.p[i*3]<0?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN;assert.ok(data.hex.arc[i]>=span[0]&&data.hex.arc[i]<=span[1]);}
  assert.ok(data.panels.p.length/9<50000);
  assert.ok(STUDIO_INLAY_GLSL.includes("studioCoverage"));assert.ok(STUDIO_INLAY_GLSL.includes("smoothstep(.12,.70,footprint)"));
+});
+
+import {ARCH_PROFILE} from "../../studio/twin-hex.mjs";
+import {ARCH_FOOT_0287} from "../../tunnel/arch-foot-light-assembly-v0287.mjs";
+import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+test("1.3.5 continuous source width matches upright foot without replacing its palette or geometry",()=>{
+ assert.equal(ARCH_PROFILE.coreWidth,ARCH_FOOT_0287.longitudinalEmitterWidth);
+ assert.equal(ARCH_PROFILE.coreWidth,.52);
+ assert.equal(ARCH_PROFILE.haloWidth,1.56);
+ const a=buildTwinHexData((s,x,y)=>({x,y,z:s})).arch;
+ assert.equal(a.arc.length,TUNNEL_PORTALS_0211.length*20*6);
+ let side=0,crown=0;
+ for(let i=0;i<a.arc.length;i+=6){
+  const kind=a.uv[i*2+1];
+  if(kind===1)crown++;else side++;
+  for(let j=0;j<6;j++)assert.equal(a.uv[(i+j)*2+1],kind);
+  assert.ok(Math.max(...a.arc.slice(i,i+6))-Math.min(...a.arc.slice(i,i+6))<=ARCH_PROFILE.haloWidth+1e-8);
+ }
+ assert.equal(crown,TUNNEL_PORTALS_0211.length*6);assert.equal(side,TUNNEL_PORTALS_0211.length*14);
+ assert.ok(STUDIO_INLAY_GLSL.includes("studioCoverage(s,.26,aa)"));
+ assert.ok(PANEL_DEPTH.face-PANEL_DEPTH.hex>.30);
 });

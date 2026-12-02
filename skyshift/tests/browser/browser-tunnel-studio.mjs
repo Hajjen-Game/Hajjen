@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.4"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.5"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -81,7 +81,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#camera-reset").click();
  await page.locator("#concept-six").click();await page.locator("#concept-focus").click();
  const twin=(await probe()).concept;
- if(!twin.active||!twin.originalHidden||twin.fields!==2||twin.cellsPerSide<5||twin.spineSegments<9||twin.meshes!==3)throw Error("Twin Hex geometry unavailable "+JSON.stringify(twin));
+ if(!twin.active||!twin.originalHidden||twin.fields!==2||twin.cellsPerSide<5||twin.spineSegments<9||twin.meshes!==4)throw Error("Twin Hex geometry unavailable "+JSON.stringify(twin));
  const preset=await probe();
  for(const role of ["guide","roof","wall","practical","roofBounce","wallBounce","portalBounce","coveBounce","coldGGX","warmGGX","pmrem","roadNative","roadCeiling","roadCinematic","other"]){
   const uniform="uStudio"+role[0].toUpperCase()+role.slice(1);
@@ -89,6 +89,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  }
  if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.50)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
+ if(!twin.archProfile.active||!twin.archProfile.footUnchanged||twin.archProfile.coreWidth!==.52||!twin.recessedReveal)throw Error("Unified arch/recess unavailable "+JSON.stringify(twin));
  if(!twin.beveledPanels||twin.distanceFiltering!=="coverage-lod"||twin.hexSpans[1][0]<=twin.hexSpans[0][1])throw Error("Concept 5 layout missing");
  await page.locator("#back").click();await page.locator("#back").click();await screenshot("concept5-distance");await page.locator("#concept-focus").click();
  const transfer=(await probe()).concept;if(transfer.shader!=="skyshield-0305-surface-transfer"||transfer.wallMaterial!=="MeshPhysicalMaterial"||!transfer.compiled.every(n=>n>0)||!transfer.surfaceUV)throw Error("Emissive transfer/satin shaders not compiled "+JSON.stringify(transfer));
@@ -96,13 +97,19 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  const prism=await screenshot("concept6-prism");
  const diffPixels=(a,b)=>a.data.reduce((d,x,i)=>d+(i%4===3?0:Math.abs(x-b.data[i])),0);
  if(!diffPixels(twinFrame,prism))throw Error("Concept zone color did not change");
- const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-134")throw Error("Concept wave/hierarchy state did not update");
+ const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-135")throw Error("Concept wave/hierarchy state did not update");
  await page.locator("[data-tab=lights]").click();
  await page.locator("#light-conceptHex").uncheck();const noHex=await screenshot("concept6-hex-spill-off");
  if((await probe()).concept.spillGates.hex!==0||!diffPixels(prism,noHex))throw Error("Hex source and local spill not isolated");
  await page.locator("#light-conceptHex").check();
  await page.locator("#light-crown").uncheck();if((await probe()).concept.spillGates.crown!==0||(await probe()).concept.spillGates.arch<=0)throw Error("Independent crown spill not isolated");
  await page.locator("#light-crown").check();
+ await page.locator("#light-foot").uncheck();const withoutFoot=await screenshot("concept6-foot-off");
+ if(!(await probe()).concept.archProfile.active||!diffPixels(prism,withoutFoot))throw Error("Independent native foot isolation failed");
+ await page.locator("#light-foot").check();
+ await page.locator("#light-arch").uncheck();await page.locator("#light-crown").uncheck();const withoutArch=await screenshot("concept6-arch-off");
+ if((await probe()).concept.archProfile.active||(await probe()).lighting.uniforms.uStudioFoot!==1||!diffPixels(prism,withoutArch))throw Error("Unified arch and separate foot controls failed");
+ await page.locator("#light-arch").check();await page.locator("#light-crown").check();
  await page.locator("#light-roadSpill").uncheck();const noFloor=await screenshot("concept6-floor-spill-off");
  if(!diffPixels(prism,noFloor))throw Error("Floor spill switch did not change WebGL pixels");
  await page.locator("#light-roadSpill").check();

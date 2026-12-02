@@ -227,7 +227,7 @@ export async function startStudio(){
  // Demand rendering when inspecting a still tunnel; animate only during wave.
  function tick(now){
   if(disposed)return;frame=requestAnimationFrame(tick);
-  if(document.hidden){lastTick=0;velocity.reset();return;}
+  if(document.hidden){lastTick=0;return;}
   // Simulation deliberately slows under GPU stalls, keeping the actual
   // camera step and blur exposure on the same bounded time interval.
   const dt=previewDelta(motionSpeed,lastTick?(now-lastTick)/1000:1/60);
@@ -245,7 +245,15 @@ export async function startStudio(){
  pipeline.render(0);$("status").hidden=true;frame=requestAnimationFrame(tick);
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{if(motionMode!=="drive")velocity.update(station,1/60);pipeline.render(0);return canvas.toDataURL("image/png");};
+ if(q.get("studioSmoke")==="1"){
+  const capture=()=>{
+   if(motionMode!=="drive")velocity.update(station,1/60);
+   pipeline.render(0);
+   return {image:canvas.toDataURL("image/png"),motion:velocity.stats(),station};
+  };
+  window.__skyshiftStudioFrame=()=>capture().image;
+  window.__skyshiftStudioMotionFrame=capture;
+ }
  if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,motion:velocity.stats(),isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
  window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener("visibilitychange",resetMotionClock);window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

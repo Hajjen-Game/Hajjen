@@ -107,10 +107,19 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if((await probe()).motion.allocated)throw Error("Still Studio allocated blur");
   await page.locator("[data-tab=motion]").click();
   await page.locator("#motion-speed").evaluate(el=>{el.value="800";el.dispatchEvent(new Event("input",{bubbles:true}));});
-  const blurred=await screenshot("velocity-frozen-800"),motion=(await probe()).motion;
+  // Capture the real frame and its controller stats atomically. Resize and
+  // visibility callbacks may reset the live history between browser RPCs.
+  const motionCapture=async name=>{
+   const frame=await page.evaluate(()=>window.__skyshiftStudioMotionFrame());
+   if(!frame.image.startsWith("data:image/png;base64,"))throw Error("Motion capture unavailable");
+   const bytes=Buffer.from(frame.image.slice("data:image/png;base64,".length),"base64");
+   writeFileSync(dir+"/"+quality+"-"+section+"-"+name+".png",bytes);
+   return {...frame,png:PNG.sync.read(bytes)};
+  };
+  const frozen=await motionCapture("velocity-frozen-800"),blurred=frozen.png,motion=frozen.motion;
   if(motion.mode!=="frozen"||!motion.controller?.enabled||!motion.controller.depthBound||motion.controller.actualHistory||!diffPixels(prism,blurred))throw Error("Frozen real depth blur failed "+JSON.stringify(motion));
-  await page.locator("#motion-blur").selectOption("off");const sharp=await screenshot("velocity-frozen-off");
-  if((await probe()).motion.controller.enabled||!diffPixels(blurred,sharp))throw Error("Blur off failed");
+  await page.locator("#motion-blur").selectOption("off");const stopped=await motionCapture("velocity-frozen-off"),sharp=stopped.png;
+  if(stopped.motion.controller.enabled||stopped.station!==frozen.station||!diffPixels(blurred,sharp))throw Error("Blur off failed");
   await page.locator("#motion-blur").selectOption("high");await page.locator("#motion-mode").selectOption("drive");
   await page.waitForFunction(()=>window.__skyshiftStudioProbe().motion.controller?.actualHistory&&window.__skyshiftStudioProbe().motion.controller?.enabled,null,{timeout:30000});
   await page.locator("#motion-stop").click();await page.locator("[data-tab=design]").click();await page.locator("#concept-focus").click();

@@ -64,6 +64,10 @@ Concept 6 only: thinner Skyshield hot rims with restrained halos, clearer crown 
 
 Studio-only darker graphite faces, real shallow panel bevels and recessed staggered large hex inserts. Reduced broad wall spill; existing SMAA retained with bounded higher preview DPI and matching composer dimensions. Analytic thin-line coverage and distance filtering, improved depth precision and reversible source depth bias. No race code changes. [1.3.4 notes](docs/releases/tunnel-studio-1-3-4.md).
 
+## Tunnel Studio 1.3.5 — Unified Arch Neon & Recessed Hex Integration
+
+Concept-only replacement of the narrow native arch source and halo by one continuous shader band: same .52 m core width as native upright foot, common side/crown glow profile, separate native foot palette and controls unchanged. Darker four-sided hex reveal, slightly deeper panel bevels and restrained spine. No extra dynamic lights or passes; one replacement source batch. [1.3.5 notes](docs/releases/tunnel-studio-1-3-5.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

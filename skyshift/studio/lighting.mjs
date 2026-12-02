@@ -9,6 +9,7 @@ export function classifySource(mesh){
  const n=mesh.name??"",g=mesh.geometry;
  if(n==="Studio 1.3 / Crown spine")return "conceptSpine";
  if(n==="Studio 1.3 / Twin hex cores")return "conceptHex";
+ if(n==="Studio 1.3.5 / Unified arch neon")return "concept-arch";
  if(g?.getAttribute("fixtureWarm02892"))return "fixture";
  if(n==="Tunnel / INTEGRATED_LIGHT"&&g?.getAttribute("archCoreMask02893"))return "arch-guide";
  if(n==="Tunnel / HALO")return "arch-halo";
@@ -85,7 +86,7 @@ export function installStudioLighting(THREE,root,design){
   if(!mesh.isMesh||!mesh.geometry||!mesh.material)return;
   const role=classifyLayer(mesh),m=mesh.material;
   const source=classifySource(mesh);
-  const roles=role==="fixture"?["roof","wall"]:role==="arch-guide"?["arch","crown","guide"]:role==="arch-halo"?["arch","crown"]:role==="substrate"?SUBSTRATE_ROLES:role==="physical"?["coldGGX","warmGGX","pmrem"]:role==="road"?["roadBase","roadEmission","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]:[role];
+  const roles=role==="fixture"?["roof","wall"]:role==="arch-guide"?["arch","crown","guide"]:(role==="arch-halo"||role==="concept-arch")?["arch","crown"]:role==="substrate"?SUBSTRATE_ROLES:role==="physical"?["coldGGX","warmGGX","pmrem"]:role==="road"?["roadBase","roadEmission","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]:[role];
   for(const k of roles)counts[k]++;
   inventory.push({name:mesh.name,type:m.type,role,layers:[...roles],vertices:mesh.geometry.getAttribute("position")?.count??0,visible:mesh.visible});
   if(role==="arch-guide"||role==="arch-halo"){
@@ -95,13 +96,13 @@ export function installStudioLighting(THREE,root,design){
   }
   if(seen.has(m)){if(seen.get(m)!==role)throw Error("Studio shared material crosses different roles");return;}
   seen.set(m,role);
-  if(role==="arch-guide"||role==="arch-halo"||role==="conceptSpine"||role==="conceptHex"){
+  if(role==="arch-guide"||role==="arch-halo"||role==="conceptSpine"||role==="conceptHex"||role==="concept-arch"){
    const saved={polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,polygonOffsetUnits:m.polygonOffsetUnits};
    depthBias.push({m,saved});entries.push(()=>Object.assign(m,saved));
   }
   const old=m.onBeforeCompile,key=m.customProgramCacheKey;
   const arch="mix(uStudioArch,uStudioCrown,vStudioCrown)";
-  const mask=role==="fixture"?"mix(uStudioRoof,uStudioWall,vF92Warm)":role==="arch-guide"?"mix(uStudioGuide,"+arch+",vA93Shape)":role==="arch-halo"?arch:u(role);
+  const mask=role==="fixture"?"mix(uStudioRoof,uStudioWall,vF92Warm)":role==="arch-guide"?"mix(uStudioGuide,"+arch+",vA93Shape)":role==="arch-halo"?arch:role==="concept-arch"?"mix(uStudioArch,uStudioCrown,vTwinUV.y)":u(role);
   m.onBeforeCompile=function(shader,renderer){
    old.call(this,shader,renderer);
    if(!shader.fragmentShader.includes(OUT)||!shader.fragmentShader.includes(COMMON))throw Error("Studio source shader anchors unavailable: "+role);
@@ -123,8 +124,10 @@ export function installStudioLighting(THREE,root,design){
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
    }else if(role==="conceptSurface")output="outgoingLight*=uStudioConceptSurface;";
    else output="outgoingLight*=uStudioOther;";
-   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5){float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));vec3 tint=outgoingLight/max(peak,.001);outgoingLight=mix(outgoingLight,tint*1.68*uStudioGain,.82);}";
-   if(role==="arch-halo")output+="\nif(uStudioTwin>.5)outgoingLight*=1.22;";
+   // The new arch replaces (not overlays) the native narrow core and halo.
+   // The original guide, foot and all their material/color code stay intact.
+   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5)discard;";
+   if(role==="arch-halo")output+="\nif(uStudioTwin>.5)discard;";
    if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
     if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
     const nearest=TUNNEL_PORTALS_0211.map(p=>"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
@@ -133,7 +136,7 @@ export function installStudioLighting(THREE,root,design){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-134-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-135-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;
@@ -154,5 +157,6 @@ export function hitLayer(hit){
  if(role==="fixture")return attr("fixtureWarm02892")>.5?"wall":"roof";
  if(role==="arch-guide"&&attr("archCoreMask02893")<.5)return "guide";
  if(role==="arch-guide"||role==="arch-halo")return attr("studioCrown")>.5?"crown":"arch";
+ if(role==="concept-arch")return i!==undefined&&g.getAttribute("uv")?.getY(i)>.5?"crown":"arch";
  return role;
 }

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.17");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.18");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -360,4 +360,48 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  }
  assert.ok([...seen.values()].every(([hex,slash])=>hex>0&&slash>0));
  assert.ok(full.hex.p.length/9<7500);assert.ok(full.panels.p.length/9<50000);
+});
+
+import {WIDE_GUIDE_SEAM,wideGuideSeamPoint,installWideVault} from "../../studio/wide-vault.mjs";
+import {tunnelProfilePoint0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+test("Wide guide is centered in both lower panel seams, with the original width",()=>{
+ assert.deepEqual(WIDE_GUIDE_SEAM.facets,[7,23]);
+ assert.equal(seamPanelBounds(5,7,true)[1],6.9);
+ assert.equal(seamPanelBounds(7,9,true)[0],7.1);
+ assert.equal(seamPanelBounds(21,23,true)[1],22.9);
+ assert.equal(seamPanelBounds(23,25,true)[0],23.1);
+ assert.equal(seamPanelBounds(5,7)[1],6.965);
+ for(const station of [0,80,200,368]){
+  const lower=wideGuideSeamPoint(station,-1,false),upper=wideGuideSeamPoint(station,-1,true);
+  assert.deepEqual(wideGuideSeamPoint(station,1,false),[-lower[0],lower[1]]);
+  assert.ok(upper[1]>lower[1]);
+  const a=tunnelProfilePoint0211(9,station),b=tunnelProfilePoint0211(10,station);
+  assert.ok(upper[1]<a[1]-4);
+  const oldWidth=.08*Math.hypot(b[0]-a[0],b[1]-a[1]),width=Math.hypot(upper[0]-lower[0],upper[1]-lower[1]);
+  assert.ok(Math.abs(width-oldWidth)<.04);
+ }
+ const sample=(s,x,y)=>({x,y,z:s}),geo=buildTwinHexData(sample,{hybrid:true,wide:true,half:true,slash:true,wideBays:WIDE_INLAY_BAYS.slice(0,2)});
+ for(let i=0;i<geo.panels.local.length;i+=2)assert.ok(WIDE_GUIDE_SEAM.facets.every(u=>Math.abs(geo.panels.local[i]-u)>=WIDE_GUIDE_SEAM.gapHalf-1e-6),"Wide panel/reveal intrudes guide groove");
+});
+test("Wide guide deformation preserves native arch, track coordinates and reversible source",()=>{
+ const attr=(array,itemSize)=>({array:Float32Array.from(array),itemSize,count:array.length/itemSize,getX(i){return this.array[i*itemSize]}});
+ const pos=attr([-20,20,20,-20,20,20,-20,20,20,-20,20,20,-20,20,20,-20,20,20,-20,20,22,-20,20,20,-20,20,22,-20,20,22],3);
+ // One complete native arch triangle, followed by a single guide quad.
+ const mask=attr([1,1,1,0,0,0,0,0,0],1),track=attr([20,20,20,20,20,22,20,22,22],1);
+ // Use exactly 9 vertices.
+ pos.array=pos.array.slice(0,27);pos.count=9;
+ const orig=Array.from(pos.array),g={getAttribute:k=>({position:pos,archCoreMask02893:mask,trackS:track})[k],computeBoundingBox(){},computeBoundingSphere(){}};
+ const mesh={name:"Tunnel / INTEGRATED_LIGHT",isMesh:true,visible:true,geometry:g,matrixWorld:{elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}};
+ const sample=(s,x,y)=>({x,y,z:s}),root={updateMatrixWorld(){},traverse(fn){fn(mesh);}};
+ const wide=installWideVault(root,sample,{start:0,end:368,meters:368,sourceMeters:368});
+ wide.apply(true,{width:100,height:100,flat:0});
+ assert.deepEqual(Array.from(pos.array.slice(0,9)),orig.slice(0,9));
+ assert.equal(wide.stats().guide.vertices,6);
+ for(let i=3;i<9;i++){
+  const target=wideGuideSeamPoint(track.getX(i),-1,[1,2,4].includes((i-3)%6));
+  assert.ok(Math.abs(pos.array[3*i]-target[0])<1e-5);
+  assert.ok(Math.abs(pos.array[3*i+1]-target[1])<1e-5);
+  assert.ok(Math.abs(pos.array[3*i+2]-track.getX(i))<1e-5);
+ }
+ wide.restore();assert.deepEqual(Array.from(pos.array),orig);
 });

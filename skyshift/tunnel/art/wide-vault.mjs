@@ -1,5 +1,17 @@
 // Studio-only reversible cross-section deformation in the actual banked
 // road frame. Never mutate the road deck, track sampler or collision data.
+import {tunnelProfilePoint0211} from "../tunnel-megastructure-v0211.mjs";
+// Native guide belongs to the seam immediately above the lower slash panel.
+// Use the original strip's physical width, not the width of the crown marker.
+export const WIDE_GUIDE_SEAM=Object.freeze({facets:Object.freeze([7,23]),gapHalf:.10,depth:.98,sourceWidthFraction:.08});
+export function wideGuideSeamPoint(s,side,upper){
+ const a=tunnelProfilePoint0211(9,s),b=tunnelProfilePoint0211(10,s);
+ const halfWidth=.5*WIDE_GUIDE_SEAM.sourceWidthFraction*Math.hypot(b[0]-a[0],b[1]-a[1]);
+ const center=tunnelProfilePoint0211(7,s),edge=tunnelProfilePoint0211(upper?8:6,s);
+ const t=halfWidth/Math.hypot(edge[0]-center[0],edge[1]-center[1]);
+ const x=center[0]+(edge[0]-center[0])*t,y=center[1]+(edge[1]-center[1])*t,n=Math.hypot(x,y-8);
+ return [(-side)*(x-WIDE_GUIDE_SEAM.depth*x/n),y-WIDE_GUIDE_SEAM.depth*(y-8)/n];
+}
 export const WIDE_DEFAULT=Object.freeze({width:110,height:87,flat:55});
 export const WIDE_FIELDS=Object.freeze({width:[100,120],height:[85,110],flat:[0,100]});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -49,15 +61,15 @@ export function createWideFrameLookup(positionAt,module){
  }
  return {frame,nearest,local};
 }
-export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fixed=false}={}){
- let records=[],key="",active=false,maxShift=0,vertices=0,fallbackVertices=0,committedMeshes=0;
+export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fixed=false,sourcePositionAt=positionAt}={}){
+ let records=[],key="",active=false,maxShift=0,vertices=0,fallbackVertices=0,committedMeshes=0,guideVertices=0;
  function restore(){
   for(const rec of records){
    rec.pos.array.set(rec.base);rec.pos.needsUpdate=true;
    if(rec.normal){rec.normal.array.set(rec.baseNormal);rec.normal.needsUpdate=true;}
    rec.g.computeBoundingBox();rec.g.computeBoundingSphere();
   }
-  records=[];key="";active=false;maxShift=0;vertices=0;fallbackVertices=0;
+  records=[];key="";active=false;maxShift=0;vertices=0;fallbackVertices=0;guideVertices=0;
  }
  function prepare(){
   const lookup=createWideFrameLookup(positionAt,module),seen=new Set();
@@ -77,16 +89,31 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fix
    const local=new Float32Array(pos.count*3),basis=new Float32Array(pos.count*6);
    const global=g.getAttribute("twinArc");
    const source=g.getAttribute("trackS")??g.getAttribute("fixtureTrackS02892");
+   const guideMask=mesh.name==="Tunnel / INTEGRATED_LIGHT"?g.getAttribute("archCoreMask02893"):null;
+   const guideOffset=guideMask?new Float32Array(pos.count*3):null;
+   let guideIndex=0;
+   if(guideMask&&(!source||source.count!==pos.count||guideMask.count!==pos.count))throw Error("Wide guide source station/mask mismatch");
    for(let i=0;i<pos.count;i++){
     const j=i*3,x=base[j],y=base[j+1],z=base[j+2];
     let f;
     if(global)f=lookup.frame(global.getX(i));
     else if(source)f=lookup.frame(module.start+source.getX(i)*module.meters/module.sourceMeters);
     else{f=lookup.nearest(x,y,z);fallbackVertices++;}
-    const [a,b]=lookup.local(f,x,y,z);
+    let [a,b]=lookup.local(f,x,y,z);
+    if(guideMask&&guideMask.getX(i)<.5){
+     // Source appends guide quads as [a,b,c,a,c,d], with b/c on the upper edge.
+     // Keep every original vertex/trackS/color and only relocate the guide.
+     const upper=[1,2,4].includes(guideIndex%6),side=a<0?-1:1;
+     const [gx,gy]=wideGuideSeamPoint(source.getX(i),side,upper);
+     const target=sourcePositionAt(f.s,gx,gy);
+     guideOffset.set([target.x-x,target.y-y,target.z-z],j);
+     [a,b]=lookup.local(f,target.x,target.y,target.z);
+     guideIndex++;guideVertices++;
+    }
     local.set([a,b,sectionWeight(f.s)],j);basis.set([f.r.x,f.r.y,f.r.z,f.u.x,f.u.y,f.u.z],i*6);
    }
-   records.push({g,pos,base,normal,baseNormal,local,basis});vertices+=pos.count;
+   if(guideMask&&(!guideIndex||guideIndex%6))throw Error("Wide guide quad topology mismatch");
+   records.push({g,pos,base,normal,baseNormal,local,basis,guideOffset});vertices+=pos.count;
   });
  }
  function apply(on,raw){
@@ -95,12 +122,12 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fix
   if(active&&key===next)return;
   if(!active){try{prepare();}catch(e){restore();throw e;}}
   maxShift=0;
-  for(const {g,pos,base,normal,local,basis} of records){
+  for(const {g,pos,base,normal,local,basis,guideOffset} of records){
    for(let i=0;i<pos.count;i++){
     const j=i*3,k=i*6,x=local[j],y=local[j+1],weight=local[j+2];
     const [nx,ny]=widePoint(x,y,p,weight),dx=nx-x,dy=ny-y;
     const a=dx*basis[k]+dy*basis[k+3],b=dx*basis[k+1]+dy*basis[k+4],c=dx*basis[k+2]+dy*basis[k+5];
-    pos.array[j]=base[j]+a;pos.array[j+1]=base[j+1]+b;pos.array[j+2]=base[j+2]+c;
+    pos.array[j]=base[j]+a+(guideOffset?.[j]??0);pos.array[j+1]=base[j+1]+b+(guideOffset?.[j+1]??0);pos.array[j+2]=base[j+2]+c+(guideOffset?.[j+2]??0);
     maxShift=Math.max(maxShift,Math.hypot(a,b,c));
    }
    pos.needsUpdate=true;if(normal)g.computeVertexNormals();
@@ -108,5 +135,5 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fix
   }
   active=true;key=next;
  }
- return {apply,restore,commit(){committedMeshes=records.length;records=[];},dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:committedMeshes||records.length,vertices,fallbackVertices,maxShift})};
+ return {apply,restore,commit(){committedMeshes=records.length;records=[];},dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:committedMeshes||records.length,vertices,fallbackVertices,maxShift,guide:{vertices:guideVertices,facets:active?[...WIDE_GUIDE_SEAM.facets]:[],originalBatch:true}})};
 }

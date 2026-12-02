@@ -7,14 +7,16 @@ import {STUDIO_INLAY_GLSL,ARCH_GLOW} from "./emissive-inlay.mjs";
 import {ARCH_FOOT_0287} from "../arch-foot-light-assembly-v0287.mjs";
 import {isHybrid,isObsidian} from "./design.mjs";
 import {buildObsidianData,OBSIDIAN_STYLE} from "./obsidian-vault.mjs";
+import {WIDE_GUIDE_SEAM} from "./wide-vault.mjs";
 export const HEX_RADIUS=2.40;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
 // The old 11.25/18.75 strips were INSIDE broad panel faces. The real
 // joints are 11 and 19; reserve a narrow continuous service groove.
 export const SEAM_LIGHT=Object.freeze({facets:Object.freeze([11,19]),gapHalf:.12,stripHalf:.060,depth:.98,halfLength:5.8,hdrGain:1.65});
-const panelGap=u=>SEAM_LIGHT.facets.includes(u)?SEAM_LIGHT.gapHalf:.035;
-export const seamPanelBounds=(lo,hi)=>[lo+panelGap(lo),hi-panelGap(hi)];
+const panelGap=(u,wide)=>SEAM_LIGHT.facets.includes(u)?SEAM_LIGHT.gapHalf:wide&&WIDE_GUIDE_SEAM.facets.includes(u)?WIDE_GUIDE_SEAM.gapHalf:.035;
+export const seamPanelBounds=(lo,hi,wide=false)=>[lo+panelGap(lo,wide),hi-panelGap(hi,wide)];
+const revealBounds=(lo,hi,wide)=>[lo+(wide&&WIDE_GUIDE_SEAM.facets.includes(lo)?WIDE_GUIDE_SEAM.gapHalf:0),hi-(wide&&WIDE_GUIDE_SEAM.facets.includes(hi)?WIDE_GUIDE_SEAM.gapHalf:0)];
 const mix=(a,b,t)=>a+(b-a)*t;
 const empty=()=>({p:[],c:[],arc:[],uv:[],local:[]});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -153,7 +155,7 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
   const a=portals[i]+2.9,b=portals[i+1]-1.15;
   if(b<=a)continue;
   for(const [lo,hi] of groups){
-   const [panelLo,panelHi]=seamPanelBounds(lo,hi);
+   const [panelLo,panelHi]=seamPanelBounds(lo,hi,wide);
    // The two feature windows replace these actual broad panels.
    const inlay=inlayBays.find(x=>x.portal===portals[i]);
     const window=inlay&&(lo===(inlay.hexSide<0?7:21)||(slash&&lo===(inlay.hexSide<0?23:5)))?inlay.span:null;
@@ -190,7 +192,7 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
  }
  // Fill exposed transverse rib slots with matching panel faces, leaving longitudinal grooves.
  if(half)for(const p of portals.filter((_,i)=>i%2===1&&i<portals.length-1))for(const [lo,hi] of groups){
-  const [a,b]=seamPanelBounds(lo,hi);panelFace(p-1.10,p+2.85,a,b);
+  const [a,b]=seamPanelBounds(lo,hi,wide);panelFace(p-1.10,p+2.85,a,b);
  }
  // The profile is mirrored about vertex 15. Use a 2-facet tall inset,
  // with large clipped hexes that follow the swept wall, not a flat card.
@@ -206,7 +208,8 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
   // Recess surround: a dark four-sided sloping reveal joining the wall
   // face to the aperture. Keep the original dark panel surface behind it.
   const lo=Math.min(u0,u1),hi=Math.max(u0,u1);
-  const outerLo=side<0?7:21,outerHi=outerLo+2;
+  const edgeLo=side<0?7:21;
+  const [outerLo,outerHi]=revealBounds(edgeLo,edgeLo+2,wide);
   const outerA=a-.14,outerB=b+.14;
   const reveal=(s,u)=>{
    const w=clamp(Math.min((s-outerA)/(xlo-outerA),(outerB-s)/(outerB-xhi),(u-outerLo)/(lo-outerLo),(outerHi-u)/(outerHi-hi)),0,1);
@@ -232,8 +235,9 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
  // Same swept inset/reveal construction, one batched emissive surface.
  if(slash)for(const {hexSide,span:[a,b]} of [...inlayBays].sort((a,b)=>b.hexSide-a.hexSide)){
   const side=-hexSide;
-  const outerLo=side<0?5:23,outerHi=outerLo+2;
-  const lo=outerLo+.18,hi=outerHi-.18,xlo=a+1.0,xhi=b-1.0;
+  const edgeLo=side<0?5:23;
+  const [outerLo,outerHi]=revealBounds(edgeLo,edgeLo+2,wide);
+  const lo=edgeLo+.18,hi=edgeLo+2-.18,xlo=a+1.0,xhi=b-1.0;
   const outerA=a-.14,outerB=b+.14;
   const reveal=(s,u)=>{
    const w=clamp(Math.min((s-outerA)/(xlo-outerA),(outerB-s)/(outerB-xhi),(u-outerLo)/(lo-outerLo),(outerHi-u)/(outerHi-hi)),0,1);

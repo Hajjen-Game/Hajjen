@@ -21,7 +21,7 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
    const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
-   const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true});
+   const wide=installWideVault(root,positionAt,module,{sourcePositionAt,sectionWeight:s=>1-chamberBlend(s),fixed:true});
    deformations.push(wide);wide.apply(true,d.wide);wide.commit();
   }
   // Restrict Studio shader wrappers to the tunnel and actual deck, never

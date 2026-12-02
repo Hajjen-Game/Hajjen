@@ -48,3 +48,26 @@ test('current real browser shards preserve all previous profile workloads indepe
  assert.match(ef,/npm run build && npm run verify/);
  assert.match(ef,/name: skyshift-ef03-verified-build/);
 });
+
+test('CI 3.1 Studio-only changes keep current checks without historical cohorts',()=>{
+ const paths=['skyshift/studio/twin-hex.mjs','skyshift/studio/emissive-inlay.mjs','skyshift/studio/preview-quality.mjs','skyshift/studio/index.html','skyshift/tests/browser/browser-tunnel-studio.mjs','skyshift/tests/unit/tunnel-studio.test.mjs','skyshift/docs/releases/tunnel-studio-1-3-5.md','skyshift/README.md'];
+ for(const p of paths){const r=classifyChanges([p]);assert.equal(r.current,true);assert.deepEqual(enabled(r),[],p);}
+ assert.equal(classifyChanges(paths).tier,'current-only');
+ assert.deepEqual(enabled(classifyChanges([...paths,'skyshift/tunnel/true-shared-tunnel-renderer-v0281.mjs'])),COHORTS);
+ assert.deepEqual(enabled(classifyChanges([...paths,'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'])),COHORTS);
+ assert.deepEqual(enabled(classifyChanges([...paths,'skyshift/tests/browser/unknown.mjs'])),COHORTS);
+ for(const row of ledger.prHistoricalJobs)for(const p of row.runners)assert.ok(classifyChanges([...paths,p])[row.cohort],p);
+});
+test('Studio browser runner exclusion is exact; its own real browser gate remains mandatory on Studio changes',()=>{
+ const historic=workflow('skyshift-historical-visual.yml'),studio=workflow('skyshift-satin-comfort-v0310.yml');
+ const include=historic.indexOf("      - 'skyshift/tests/browser/**'");
+ const exclude=historic.indexOf("      - '!skyshift/tests/browser/browser-tunnel-studio.mjs'");
+ assert.ok(include>=0&&exclude>include);
+ assert.ok(!ledger.prHistoricalJobs.some(row=>row.runners.includes('skyshift/tests/browser/browser-tunnel-studio.mjs')));
+ for(const p of ['skyshift/studio/**','skyshift/tests/browser/browser-tunnel-studio.mjs','skyshift/tests/unit/tunnel-studio.test.mjs'])assert.ok(studio.includes("- '"+p+"'"),p);
+ assert.ok(studio.includes('node skyshift/tests/browser/browser-tunnel-studio.mjs'));
+ assert.ok(studio.includes('skyshift/tests/unit/tunnel-studio.test.mjs'));
+ for(const n of ['skyshift-ci-fast.yml','skyshift-ef03-build.yml','skyshift-architecture-guard.yml'])assert.ok(workflow(n).includes("- 'skyshift/**'"),n);
+ assert.match(historic,/workflow_dispatch:/);
+ assert.match(historic,/options: \[all, metal, tunnel, edges, startup, grip\]/);
+});

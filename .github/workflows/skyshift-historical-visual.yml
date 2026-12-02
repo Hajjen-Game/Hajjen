@@ -1,5 +1,5 @@
 name: SKYSHIFT historical visual audit
-# CI 3.0: original comparison bodies preserved; automatic only for historical
+# CI 3.1: original comparison bodies preserved; automatic only for historical
 # visual/source changes. Manual cohort dispatch is available for any commit.
 on:
   pull_request:
@@ -16,6 +16,8 @@ on:
       - 'skyshift/tracks/skyline/**'
       - 'skyshift/tracks/aurora/**'
       - 'skyshift/tests/browser/**'
+      # Studio has independent real WebGL coverage in the satin workflow.
+      - '!skyshift/tests/browser/browser-tunnel-studio.mjs'
       - 'skyshift/qa/**'
       - 'skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs'
       - 'skyshift/tests/unit/cinematic-metal-neon-v0289.test.mjs'

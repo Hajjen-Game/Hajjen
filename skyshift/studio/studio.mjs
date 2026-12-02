@@ -3,7 +3,8 @@ import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import {installConfiguredSharedTunnel} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {installPmremReflectionPipeline0284} from "../tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {createTunnelProfileSampler} from "../tunnel/profile-sampler.mjs";
-import {chamberProfileAt,chamberBlend} from "../tracks/vault/vault-mega-jump.mjs";
+import {chamberProfileAt,chamberBlend,VAULT_MEGA_JUMP} from "../tracks/vault/vault-mega-jump.mjs";
+import {VAULT_ELEVATION_KEYS_0270} from "../tracks/vault/full-tunnel-layout-v0270.mjs";
 import {positionAt,widthAt,gapAt,TRIAL,CIRCUIT} from "../tracks/trials/trial-v0165.mjs";
 import {vaultStraightRanges02891} from "../tunnel/shared-straight-edge-parity-v02891.mjs";
 import {createPremiumDeckGeometry} from "../rendering/road/premium-track-v0160.mjs";
@@ -81,7 +82,16 @@ export async function startStudio(){
  // Apply light wrapper before Satin so changing material profiles doesn't
  // discard or duplicate the independent per-fixture uniform controls.
  const layout=installStudioLayout(THREE,tunnel,sourcePositionAt,{lowMemory});
- const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength);
+ // The authored elevation interpolator is constant exactly on equal-height
+ // intervals. Only use those intervals, with the entire jump approach and
+ // chamber excluded even when the ordinary elevation is level.
+ const flatRanges=VAULT_ELEVATION_KEYS_0270.slice(0,-1).flatMap(([from,y],i)=>{
+  const [to,nextY]=VAULT_ELEVATION_KEYS_0270[i+1];return y===nextY?[{from,to}]:[];
+ });
+ const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{
+  straightRanges:tunnel.policy.straightRanges,flatRanges,
+  excludedRanges:[{from:Math.min(VAULT_MEGA_JUMP.approachStart,VAULT_MEGA_JUMP.chamberStart),to:VAULT_MEGA_JUMP.chamberEnd}]
+ });
  lightControl=installStudioLighting(THREE,world,d,tunnel.modules[0]);
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed

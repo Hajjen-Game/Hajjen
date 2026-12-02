@@ -49,8 +49,8 @@ export function createWideFrameLookup(positionAt,module){
  }
  return {frame,nearest,local};
 }
-export function installWideVault(root,positionAt,module,{sectionWeight=()=>1}={}){
- let records=[],key="",active=false,maxShift=0,vertices=0,fallbackVertices=0;
+export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fixed=false}={}){
+ let records=[],key="",active=false,maxShift=0,vertices=0,fallbackVertices=0,committedMeshes=0;
  function restore(){
   for(const rec of records){
    rec.pos.array.set(rec.base);rec.pos.needsUpdate=true;
@@ -63,7 +63,7 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1}={}
   const lookup=createWideFrameLookup(positionAt,module),seen=new Set();
   root.updateMatrixWorld(true);
   root.traverse(mesh=>{
-   if(!mesh.isMesh||!mesh.geometry||seen.has(mesh.geometry))return;
+   if(!mesh.isMesh||!mesh.geometry||seen.has(mesh.geometry)||(fixed&&!mesh.visible))return;
    // The existing source edge strips stay anchored to the racing deck.
    if(/cyan (edge|rail) inlays|native straight ONLY cyan edge inlays/i.test(mesh.name??""))return;
    const g=mesh.geometry,pos=g.getAttribute("position");
@@ -108,5 +108,5 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1}={}
   }
   active=true;key=next;
  }
- return {apply,restore,commit(){records=[];},dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:records.length,vertices,fallbackVertices,maxShift})};
+ return {apply,restore,commit(){committedMeshes=records.length;records=[];},dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:committedMeshes||records.length,vertices,fallbackVertices,maxShift})};
 }

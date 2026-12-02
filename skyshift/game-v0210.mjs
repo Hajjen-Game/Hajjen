@@ -1731,7 +1731,7 @@ async function initScene(){
  satinComfort0310=installSatinComfort0310({enabled:!widePreview0310&&satinComfortEnabled0310(location.search),mode:satinComfortMode0310(location.search),tunnel:trueSharedVault,road:premiumSurface.material,pmrem:pmremPipeline,pipeline:neonPipeline});
  if(widePreview0310){
   const {installWideRacing}=await import("./tunnel/wide-racing-runtime.mjs");
-  wideRacing0310=installWideRacing(THREE,{tunnel:trueSharedVault,positionAt,sourcePositionAt:createTunnelProfileSampler(positionAt,chamberProfileAt),lap:CIRCUIT.lapLength,roadMesh:world.getObjectByName("Zone Ribbon · integrated PBR racing deck"),pmrem:pmremPipeline,pipeline:neonPipeline,grade:unifiedCinematicGrade,roadOptics:{native:sharedRoadLight,arch:archRoadReflections,cove:unifiedCeilingRoad,spill:roadSpill02895,finish:cinematicRoadFinish},initialWave:zoneWave});
+  wideRacing0310=installWideRacing(THREE,{tunnel:trueSharedVault,positionAt,sourcePositionAt:createTunnelProfileSampler(positionAt,chamberProfileAt),lap:CIRCUIT.lapLength,roadMesh:world.getObjectByName("Zone Ribbon · integrated PBR racing deck"),pmrem:pmremPipeline,pipeline:neonPipeline,grade:unifiedCinematicGrade,roadOptics:{native:sharedRoadLight,arch:archRoadReflections,cove:unifiedCeilingRoad,spill:roadSpill02895,finish:cinematicRoadFinish},initialWave:zoneWave,lowMemory:limitedMemory});
   if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>wideRacing0310.stats();
  }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});
@@ -3778,7 +3778,8 @@ async function initScene(){
     .map(x=>({name:x.name,count:x.count,isInstanced:x.isInstancedMesh}))??[]
   });
  UI.hangarBtn.disabled=false;
- UI.trackPicker.value=isRift()?"rift":TRACK_ID_0160;
+ if(widePreview0310&&!Array.from(UI.trackPicker.options).some(o=>o.value==="wide-preview")){const option=document.createElement("option");option.value="wide-preview";option.textContent="NEON VAULT · WIDE PREVIEW";UI.trackPicker.appendChild(option);}
+ UI.trackPicker.value=widePreview0310?"wide-preview":isRift()?"rift":TRACK_ID_0160;
  UI.trackName.textContent=ACTIVE_TRACK_0160.name;
  UI.topbarTrack.textContent=ACTIVE_TRACK_0160.name+" · "+SKYSHIFT_BUILD_VERSION;
  // Original Skyline boot version remains 0.26.5; show VAULT's actual
@@ -5050,7 +5051,7 @@ function installControls(){
   if(!["menu","ended"].includes(uiState.mode))return;
   const selected=UI.trackPicker.value;
   if(!TRACKS_0160.some(t=>t.id===selected))return;
-  if(selected==="rift"||(selected==="vault"&&isRift())){location.assign(selectProductionCourse(location.href,selected));return;}
+  if(selected==="rift"||(selected==="vault"&&(isRift()||widePreview0310))){location.assign(selectProductionCourse(location.href,selected));return;}
   const uri=new URL(location.href);
   uri.searchParams.delete("tunnelStyle");
   if(selected==="skyline")uri.searchParams.delete("track");
@@ -5345,7 +5346,7 @@ try{
       sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
-      result.push({stage,palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
+      result.push({stage,...(wideRacing0310?{wideStages:wideRacing0310.stats().modules.map(m=>m.concept.stage)}:{}),palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
      }
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};

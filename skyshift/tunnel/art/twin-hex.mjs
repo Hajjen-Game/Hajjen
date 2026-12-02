@@ -33,17 +33,26 @@ const originalHexBays=[{portal:156,hexSide:-1,span:CONCEPT_HEX_SPAN},{portal:198
 // Require the entire window plus clearance to be inside both authored
 // straight and level intervals; skip jump chambers and leave two quiet bays.
 export const WIDE_INLAY_MIN_SPACING=112;
-export function selectWideInlayBays(module,{straightRanges=[],flatRanges=[],excludedRanges=[]}={}){
+export function selectWideInlayBays(module,{straightRanges=[],flatRanges=[],excludedRanges=[],previousStart=-Infinity}={}){
  const toTrack=s=>module.start+s*module.meters/module.sourceMeters;
  const result=[];
  for(const bay of WIDE_INLAY_BAYS){
   const from=toTrack(bay.span[0]-.15)-6,to=toTrack(bay.span[1]+.15)+6;
   if(!straightRanges.some(r=>from>=r.from&&to<=r.to)||!flatRanges.some(r=>from>=r.from&&to<=r.to))continue;
   if(excludedRanges.some(r=>from<r.to&&to>r.from))continue;
-  if(result.length&&bay.portal-result.at(-1).portal<WIDE_INLAY_MIN_SPACING)continue;
+  const last=result.length?toTrack(result.at(-1).portal):previousStart;
+  if(toTrack(bay.portal)-last<WIDE_INLAY_MIN_SPACING*module.meters/module.sourceMeters-1e-8)continue;
   result.push(bay);
  }
  return result;
+}
+// Carry the quiet interval across source-module boundaries as well.
+export function selectWideInlayPlan(modules,policy){
+ const plan=new Map();let previousStart=-Infinity;
+ for(const module of modules){const selected=selectWideInlayBays(module,{...policy,previousStart});plan.set(module.start,selected);
+  if(selected.length)previousStart=module.start+selected.at(-1).portal*module.meters/module.sourceMeters;
+ }
+ return plan;
 }
 const inlayDistanceGLSL=(bays,side)=>bays.filter(b=>b.hexSide===side).map(({span:[a,b]})=>`d=min(d,max(max(${a.toFixed(1)}-s,0.0),s-${b.toFixed(1)}));`).join("\n");
 const wideDistanceGLSL=bays=>`float wideInlayDistance(float s,float side){
@@ -246,7 +255,7 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
 export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fixedDesign=null){
  const module=tunnel.modules[0];
  if(tunnel.modules.length!==1||!module)throw Error("Concept 6 needs one mounted Studio module");
- const wideBays=selectWideInlayBays(module,inlayPolicy);
+ const wideBays=inlayPolicy?.selectedBays??selectWideInlayBays(module,inlayPolicy);
  const frame=createSourceFrameSampler02897(adaptSourcePosition0281(positionAt,module));
  const data=buildTwinHexData(frame,fixedDesign?{hybrid:true,wide:true,slash:fixedDesign.slashPanels,half:fixedDesign.archCadence==="half",wideBays}:undefined),hybridPanels=fixedDesign?null:buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
  const original=[],nativeObsidian=[],nativeCadence=[];

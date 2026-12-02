@@ -1,31 +1,33 @@
 // Opt-in adapter. The game and Studio use the same geometry/material builders.
-import {installTwinHexConcept} from "./art/twin-hex.mjs";
+import {installTwinHexConcept,selectWideInlayPlan} from "./art/twin-hex.mjs";
 import {installWideVault} from "./art/wide-vault.mjs";
 import {installStudioLighting} from "./art/lighting.mjs";
 import {installLiveMaterial} from "./art/live-material.mjs";
 import {HYBRID_ROAD} from "./art/design.mjs";
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
-import {wideRacingDesign,wideInlayPolicy,WIDE_RACING_VERSION} from "./wide-racing-profile.mjs";
+import {wideRacingDesign,wideInlayPolicy,wideBloomBase,WIDE_RACING_VERSION} from "./wide-racing-profile.mjs";
 import {VAULT_ELEVATION_KEYS_0270} from "../tracks/vault/full-tunnel-layout-v0270.mjs";
 import {VAULT_MEGA_JUMP,chamberBlend} from "../tracks/vault/vault-mega-jump.mjs";
-export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,roadMesh,pmrem,pipeline,grade,roadOptics,initialWave}){
+export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,roadMesh,pmrem,pipeline,grade,roadOptics,initialWave,lowMemory=false}){
  if(!tunnel?.active||!pmrem?.active||!roadMesh||tunnel.root.children.length!==tunnel.modules.length)throw Error("Wide racing needs the complete mounted Vault source and PMREM");
  const d=wideRacingDesign(),policy=wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
+ const plan=selectWideInlayPlan(tunnel.modules,policy);
  const concepts=[],deformations=[];let lighting=null,material=null,disposed=false;
  function dispose(){if(disposed)return;disposed=true;material?.dispose();lighting?.dispose();for(const w of deformations.reverse())w.dispose();for(const c of concepts.reverse())c.dispose();}
  try{
   // Exactly one fixed design per source module: do not allocate lab variants.
   for(const [i,module] of tunnel.modules.entries()){
    const root=tunnel.root.children[i];
-   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,policy,d);
+   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
-   const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s)});
+   const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true});
    deformations.push(wide);wide.apply(true,d.wide);wide.commit();
   }
   // Restrict Studio shader wrappers to the tunnel and actual deck, never
   // traverse the racing ship, HUD, ghost, boosts or external world meshes.
   lighting=installStudioLighting(THREE,{traverse:visit=>{tunnel.root.traverse(visit);visit(roadMesh);}},d,tunnel.modules);
+  Object.assign(pipeline.bloom,wideBloomBase(lowMemory));
   material=installLiveMaterial({tunnel,road:roadMesh.material,pmrem,pipeline});
   material.apply({...SOFT_SATIN_03101,...d.material},false,true);
   pmrem.setComparison(d.lights.pmrem?1:0);

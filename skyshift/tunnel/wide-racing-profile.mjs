@@ -18,3 +18,5 @@ export function wideInlayPolicy(straightRanges,elevationKeys,jump){
   const [to,nextY]=elevationKeys[i+1];return y===nextY?[{from,to}]:[];
  }),excludedRanges:[{from:Math.min(jump.approachStart,jump.chamberStart),to:jump.chamberEnd}]};
 }
+
+export const wideBloomBase=lowMemory=>lowMemory?{strength:.44,radius:.21,threshold:1.38}:{strength:.52,radius:.25,threshold:1.28};

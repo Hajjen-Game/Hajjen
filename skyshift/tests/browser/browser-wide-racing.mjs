@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {existsSync,mkdirSync,writeFileSync} from "node:fs";
+import {setTimeout as sleep} from "node:timers/promises";
+import {chromium} from "playwright-core";
+import {PNG} from "pngjs";
+const exe=[process.env.CHROME_PATH,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/usr/bin/chromium"].filter(Boolean).find(existsSync);
+if(!exe)throw Error("Chrome required");
+const dir="skyshift-wide-racing-proof";mkdirSync(dir,{recursive:true});
+const server=spawn("python3",["-m","http.server","8886","--bind","127.0.0.1","--directory","skyshift/build/dist"],{stdio:"ignore"});
+let browser;
+try{
+ await sleep(600);browser=await chromium.launch({executablePath:exe,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ for(const [memory,width,height] of [[8,1280,720],[4,780,360]]){
+  const page=await browser.newPage({viewport:{width,height}}),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
+  await page.addInitScript(m=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>m}),memory);
+  const target="http://127.0.0.1:8886/?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12&visualComfort=soft-satin&tunnelStyle=wide&wideSmoke=1&trackRepairSmoke=1&waveSmoke=1";
+  console.log("Wide racing WebGL",memory);
+  try{
+   await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
+   await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.0/);
+   await page.locator("#start-btn").click();
+   await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
+   assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
+   await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
+   const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
+   const p=await read();assert.equal(p.version,"0.31.0");assert.equal(p.modules.length,10);
+   assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
+   assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
+   assert.equal(p.modules[3].concept.slash.fields,0);
+   assert.ok(p.modules.reduce((n,m)=>n+m.concept.slash.fields,0)>=4);
+   const poses=[];
+   for(const station of [30,338,342,400,1120,1215,1698,3390]){
+    const pose=await page.evaluate(s=>window.__skyshiftTrackRepairTeleport(s),station);
+    assert.equal(pose.track,"vault");assert.equal(pose.finishS,3400);assert.ok(pose.withinPhysicalRoll);
+    await page.waitForTimeout(300);
+    const bytes=await page.screenshot({path:dir+"/"+memory+"gb-"+station+".png",timeout:60000});const png=PNG.sync.read(bytes);
+    let peak=0;for(let i=0;i<png.data.length;i+=4)peak=Math.max(peak,png.data[i],png.data[i+1],png.data[i+2]);assert.ok(peak>12,"black frame");
+    poses.push(pose);
+   }
+   if(memory===8){
+    await page.evaluate(()=>window.__skyshiftTrackRepairTeleport(30));
+    const wave=await page.evaluate(()=>window.__skyshiftColorWaveProof().zones.map(z=>({stage:z.stage,wideStages:z.wideStages})));
+    assert.equal(wave.length,9);assert.ok(wave.every(z=>z.wideStages?.length===10&&z.wideStages.every(s=>s===z.stage)));
+   }
+   const final=await read();assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0);
+   assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
+  }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}
+  finally{await page.close();}
+ }
+}finally{await browser?.close();server.kill();}

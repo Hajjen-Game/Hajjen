@@ -112,6 +112,10 @@ Wide Vault repeats one matched hex and opposite lower five-stroke field in each 
 
 Wide-only: one matching opposite-wall pair approximately every third native bay, only when its entire window and clearance fit inside authored level straights. No curves, elevation transitions or jump chamber inlays. [1.3.16 notes](docs/releases/tunnel-studio-1-3-16.md).
 
+## 0.31.0 — Wide Vault Racing Preview (opt-in candidate)
+
+Original Vault and Rift remain the default catalog. Wide uses the same Vault 3,400 m layout, physics, jump, HUD, motion blur and zone progression, with separate ghost, best time and pilot medal keys. The explicit preview flag is `tunnelStyle=wide` on the current Vault gameplay route; do not promote the variant into the ordinary catalog before owner acceptance. Shared art under `tunnel/art/` and the owner profile in `tunnel/wide-racing-profile.mjs` are used in both Studio and race. Studio can load the exact racing snapshot via `?profile=wide-racing`. See [0.31.0 notes](docs/releases/0310-wide-vault-racing-preview.md). CI, physical-device performance and publication pending.
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

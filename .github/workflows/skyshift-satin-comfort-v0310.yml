@@ -5,6 +5,10 @@ on:
       - 'skyshift/rendering/cinematic-satin-comfort-v0310.mjs'
       - 'skyshift/game-v0210.mjs'
       - 'skyshift/studio/**'
+      - 'skyshift/tunnel/art/**'
+      - 'skyshift/tunnel/wide-racing-*.mjs'
+      - 'skyshift/tests/unit/wide-racing.test.mjs'
+      - 'skyshift/tests/browser/browser-wide-racing.mjs'
       - 'skyshift/build/build.mjs'
       - 'skyshift/build/verify-build.mjs'
       - 'skyshift/tunnel/pmrem-reflection-pipeline-v0284.mjs'
@@ -35,7 +39,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs skyshift/tests/unit/tunnel-studio.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs skyshift/tests/unit/tunnel-studio.test.mjs skyshift/tests/unit/wide-racing.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
@@ -44,6 +48,7 @@ jobs:
         working-directory: skyshift/build
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
       - run: node skyshift/tests/browser/browser-tunnel-studio.mjs
+      - run: node skyshift/tests/browser/browser-wide-racing.mjs
       - run: node skyshift/tests/browser/browser-satin-comfort-v0310.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -56,4 +61,10 @@ jobs:
         with:
           name: skyshift-tunnel-studio-proof
           path: skyshift-tunnel-studio-proof/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skyshift-wide-racing-proof
+          path: skyshift-wide-racing-proof/
           if-no-files-found: warn

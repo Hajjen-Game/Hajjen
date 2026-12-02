@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.8"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.9"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -156,6 +156,14 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("[data-tab=design]").click();await page.locator("#concept-six").click();const back=await screenshot("hybrid-ab-restored"),restored=await probe();
   if(restored.concept.hybrid.active||restored.concept.hybrid.originalPmrem||restored.concept.hybrid.panelTriangles!==savedConcept.concept.hybrid.panelTriangles||JSON.stringify(restored.design.material)!==JSON.stringify(savedConcept.design.material)||JSON.stringify(restored.design.lights)!==JSON.stringify(savedConcept.design.lights))throw Error("Concept profile not restored");
   if(diffPixels(beforeHybrid,back)/beforeHybrid.data.length>1.5)throw Error("Restored Concept render changed unexpectedly");
+  await page.locator("#concept-hybrid").click();const preWide=await screenshot("wide-reference-hybrid"),reference=await probe();
+  await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
+  if(!w.wide.active||w.wide.profile.width!==110||w.wide.maxShift<1||w.wide.vertices<100||w.roadVertices!==reference.roadVertices||w.station!==reference.station||w.zone!==reference.zone||!diffPixels(preWide,wideFrame))throw Error("Wide Vault real geometry failed "+JSON.stringify(w.wide));
+  await page.locator("#wide-width").evaluate(el=>{el.value="120";el.dispatchEvent(new Event("change",{bubbles:true}));});
+  const wider=await screenshot("wide-vault-120");if((await probe()).wide.profile.width!==120||!diffPixels(wideFrame,wider))throw Error("Wide slider did not alter geometry");
+  await page.locator("#wide-reset").click();if((await probe()).wide.profile.width!==110)throw Error("Wide reset failed");
+  await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
+  await page.locator("#concept-six").click();
  }
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("0");
  await page.locator("[data-tab=design]").click();await page.locator("#concept-original").click();

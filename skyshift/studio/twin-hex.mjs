@@ -5,6 +5,7 @@ import {adaptSourcePosition0281,createSourceFrameSampler02897} from "../tunnel/t
 import {zoneRolePair} from "../core/zone-wave.mjs";
 import {STUDIO_INLAY_GLSL,ARCH_GLOW} from "./emissive-inlay.mjs";
 import {ARCH_FOOT_0287} from "../tunnel/arch-foot-light-assembly-v0287.mjs";
+import {isHybrid} from "./design.mjs";
 export const HEX_RADIUS=2.40;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
@@ -268,7 +269,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
  };
  return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,
   apply(on,design){
-   active=on;hybrid=on&&design.concept==="hybrid-satin";
+   active=on;hybrid=on&&isHybrid(design.concept);
    U.uTwinHybrid.value=hybrid?1:0;U.uTwinCold.value=hybrid&&design.lights.coldGGX?1:0;U.uTwinWarm.value=hybrid&&design.lights.warmGGX?1:0;
    meshes[0].geometry=hybrid?alternateGeometry:conceptGeometry;
    const material=meshes[0].material,map=hybrid?reflectionMap:null;

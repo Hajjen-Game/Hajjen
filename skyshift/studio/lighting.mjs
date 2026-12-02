@@ -1,6 +1,6 @@
 // Diagnostic layer wrappers on the actual mounted Studio materials only.
 // No changes to the game renderer or the original fixture geometry.
-import {SOURCE_ROLES,SUBSTRATE_ROLES,LIGHT_ROLES} from "./design.mjs";
+import {SOURCE_ROLES,SUBSTRATE_ROLES,LIGHT_ROLES,isConcept} from "./design.mjs";
 import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211} from "../tunnel/tunnel-megastructure-v0211.mjs";
 const COMMON="#include <common>",BEGIN="#include <begin_vertex>",OUT="#include <opaque_fragment>";
 const u=k=>"uStudio"+k[0].toUpperCase()+k.slice(1);
@@ -147,8 +147,8 @@ export function installStudioLighting(THREE,root,design){
  function apply(d){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
   uniforms.uStudioGain.value=d.sourceGain;
-  uniforms.uStudioTwin.value=d.concept==="twin-hex"?1:0;
-  for(const {m,saved} of depthBias)Object.assign(m,d.concept==="twin-hex"?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
+  uniforms.uStudioTwin.value=isConcept(d.concept)?1:0;
+  for(const {m,saved} of depthBias)Object.assign(m,isConcept(d.concept)?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }
  apply(design);
  return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};

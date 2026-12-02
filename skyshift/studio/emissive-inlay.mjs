@@ -43,7 +43,14 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
 // The same source-space core width and phase, on every side/crown facet.
 // Preserve color in the rim, concentrate enough HDR luminance in the
 // narrow hot center to drive existing bloom even for saturated magenta.
-vec3 studioArchInlay(float s,vec3 tint){
+vec3 studioHexGlass(vec2 p,vec3 tint){
+ vec2 h=skyshieldHex(p);float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
+ float resolved=1.0-smoothstep(.12,.70,max(fwidth(p.x),fwidth(p.y)));
+ float inner=1.0-smoothstep(.37,.49,dist);
+ float glass=exp(-pow(abs(h.y+.16)/.23,2.0));
+ return studioEnergy(tint)*(.008+.037*glass*inner)*resolved;
+}
+vec3 studioArchInlay(float s,vec3 tint,float hybrid){
  float aa=max(fwidth(s)*.5,.0025);
  float core=studioCoverage(s,.26,aa);
  float hot=studioCoverage(s,.12,aa);
@@ -51,7 +58,7 @@ vec3 studioArchInlay(float s,vec3 tint){
  float halfHalo=${(ARCH_GLOW.haloWidth/2).toFixed(2)};
  float halo=exp(-pow(abs(s)/${ARCH_GLOW.sigma.toFixed(2)},2.0))*studioCoverage(s,halfHalo,aa)*(1.0-smoothstep(halfHalo-.35,halfHalo,abs(s)));
  vec3 e=studioEnergy(tint);
- return e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim+${ARCH_GLOW.haloEnergy.toFixed(2)}*halo)+mix(e,vec3(1.0),${ARCH_GLOW.hotWhiteMix.toFixed(2)})*${ARCH_GLOW.hotEnergy.toFixed(2)}*hot;
+ return e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim+${ARCH_GLOW.haloEnergy.toFixed(2)}*halo)+mix(e,vec3(1.0),mix(${ARCH_GLOW.hotWhiteMix.toFixed(2)},.46,hybrid))*mix(${ARCH_GLOW.hotEnergy.toFixed(2)},3.95,hybrid)*hot;
 }
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not

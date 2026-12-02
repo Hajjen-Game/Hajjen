@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.7"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.8"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -146,6 +146,17 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  await page.locator("#normal-lights").click();
  await page.locator("#light-guide").check();if((await probe()).lighting.uniforms.uStudioGuide!==1)throw Error("Concept lights not editable");
  await page.locator("[data-tab=design]").click();await page.locator("#concept-reset").click();if((await probe()).lighting.uniforms.uStudioGuide!==0)throw Error("Concept preset reset failed");
+ if(section==="entry"){
+  const beforeHybrid=await screenshot("hybrid-ab-concept"),savedConcept=await probe();
+  await page.locator("#concept-hybrid").click();const hybridFrame=await screenshot("hybrid-satin"),hybrid=await probe();
+  if(!hybrid.concept.hybrid.active||!hybrid.concept.hybrid.originalPmrem||hybrid.concept.hybrid.pmremIntensity<=0||hybrid.concept.hybrid.panelTriangles<=savedConcept.concept.hybrid.panelTriangles||!diffPixels(beforeHybrid,hybridFrame)||hybrid.station!==savedConcept.station||hybrid.zone!==savedConcept.zone||hybrid.motion.mode!==savedConcept.motion.mode)throw Error("Hybrid real A/B failed "+JSON.stringify(hybrid.concept));
+  await page.locator("[data-tab=lights]").click();await page.locator("#light-pmrem").uncheck();const noPmrem=await screenshot("hybrid-pmrem-off");
+  if((await probe()).concept.hybrid.pmremIntensity!==0||!diffPixels(hybridFrame,noPmrem))throw Error("Hybrid PMREM isolation failed");
+  await page.locator("#light-pmrem").check();await page.locator("#all-off").click();if(peak(await screenshot("hybrid-blackout"))>3)throw Error("Hybrid blackout failed");await page.locator("#normal-lights").click();
+  await page.locator("[data-tab=design]").click();await page.locator("#concept-six").click();const back=await screenshot("hybrid-ab-restored"),restored=await probe();
+  if(restored.concept.hybrid.active||restored.concept.hybrid.originalPmrem||restored.concept.hybrid.panelTriangles!==savedConcept.concept.hybrid.panelTriangles||JSON.stringify(restored.design.material)!==JSON.stringify(savedConcept.design.material)||JSON.stringify(restored.design.lights)!==JSON.stringify(savedConcept.design.lights))throw Error("Concept profile not restored");
+  if(diffPixels(beforeHybrid,back)/beforeHybrid.data.length>1.5)throw Error("Restored Concept render changed unexpectedly");
+ }
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("0");
  await page.locator("[data-tab=design]").click();await page.locator("#concept-original").click();
  const restored=await probe();if(restored.design.sourceGain!==baseline.design.sourceGain||JSON.stringify(restored.design.lights)!==JSON.stringify(baseline.design.lights)||JSON.stringify(restored.design.material)!==JSON.stringify(baseline.design.material))throw Error("Original optics changed by concept");

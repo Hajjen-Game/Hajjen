@@ -14,7 +14,7 @@ import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade
 import {installSatinComfort0310} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,STUDIO_VERSION} from "./design.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,HYBRID_ROAD,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
@@ -87,15 +87,15 @@ export async function startStudio(){
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
   lightControl.apply(active);
-  const twin=d.concept==="twin-hex";
+  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin";
   layout.apply(twin?{openRoof:false,hexWall:false}:d.layout,active.lights.other);
   concept.apply(twin,active);
   pmrem.setComparison(active.lights.pmrem?1:0);
-  roadOptics.native?.setComparison?.(active.lights.roadNative?1:0);
+  roadOptics.native?.setComparison?.(active.lights.roadNative?(hybrid?HYBRID_ROAD.native:1):0);
   roadOptics.arch?.setComparison?.(active.lights.roadArch?1:0);
-  roadOptics.cove?.setComparison?.(active.lights.roadCeiling?1:0);
+  roadOptics.cove?.setComparison?.(active.lights.roadCeiling?(hybrid?HYBRID_ROAD.ceiling:1):0);
   roadOptics.spill?.setComparison?.(active.lights.roadSpill?1:0);
-  roadOptics.finish?.setComparison?.({road:active.lights.roadCinematic?1:0});
+  roadOptics.finish?.setComparison?.({road:active.lights.roadCinematic?(hybrid?HYBRID_ROAD.cinematic:1):0});
   pipeline.bloom.enabled=active.lights.bloom;
   if(grade.pass)grade.pass.enabled=active.lights.grade;
   scene.background.setHex(isolation==="normal"?0x02060d:0x000000);
@@ -124,11 +124,11 @@ export async function startStudio(){
  }
  function syncLayout(){
   $("open-roof").checked=d.layout.openRoof;$("hex-wall").checked=d.layout.hexWall;
-  const twin=d.concept==="twin-hex";
-  $("concept-six").setAttribute("aria-pressed",String(twin));$("concept-original").setAttribute("aria-pressed",String(!twin));
-  $("view-label").textContent=twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
+  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin";
+  $("concept-six").setAttribute("aria-pressed",String(d.concept==="twin-hex"));$("concept-hybrid").setAttribute("aria-pressed",String(hybrid));$("concept-original").setAttribute("aria-pressed",String(!twin));
+  $("view-label").textContent=hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
   for(const id of ["open-roof","hex-wall","layout-preview","layout-original","layout-focus"])$(id).disabled=twin;
-  $("layout-status").textContent=twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
+  $("layout-status").textContent=hybrid?"Hybrid Satin · profilerad metall och selektiva reflektioner":twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
   applyIsolation();
  }
  function switchConcept(id,reset=false){
@@ -139,10 +139,11 @@ export async function startStudio(){
   $("gain").value=d.sourceGain;$("gain-value").textContent=d.sourceGain.toFixed(2);
   syncLayout();applyMaterial();
  }
- $("concept-six").onclick=()=>switchConcept("twin-hex",true);
+ $("concept-six").onclick=()=>switchConcept("twin-hex");
+ $("concept-hybrid").onclick=()=>switchConcept("hybrid-satin");
  $("concept-original").onclick=()=>switchConcept("original");
- $("concept-focus").onclick=()=>{if(d.concept!=="twin-hex")switchConcept("twin-hex");place(concept.focusStation,true);};
- $("concept-reset").onclick=()=>switchConcept("twin-hex",true);
+ $("concept-focus").onclick=()=>{if(!isConcept(d.concept))switchConcept("twin-hex");place(concept.focusStation,true);};
+ $("concept-reset").onclick=()=>switchConcept(isConcept(d.concept)?d.concept:"twin-hex",true);
  $("open-roof").onchange=()=>{d.layout.openRoof=$("open-roof").checked;syncLayout();};
  $("hex-wall").onchange=()=>{d.layout.hexWall=$("hex-wall").checked;syncLayout();};
  $("layout-preview").onclick=()=>{d.layout={openRoof:true,hexWall:true};isolation="normal";syncLayout();};

@@ -76,6 +76,10 @@ Concept-only HDR core/halo calibration with unchanged .52 m core, a 3.20 m taper
 
 Studio-only: retain the 1.3.6 arch profile; HDR-lift native foot/edge emitters while preserving wave roles, refine crown and smaller hex inlays, subtle local satin response. Real production depth-reprojected motion blur with frozen and automatic camera preview at selectable 0–1200 km/h. Still mode defaults to no blur allocation/pass. [1.3.7 notes](docs/releases/tunnel-studio-1-3-7.md).
 
+## Tunnel Studio 1.3.8 — Hybrid Satin & Architectural Depth
+
+Third selectable Studio art profile: preserve Original and Concept 6, reuse the existing captured PMREM on darker profiled satin panels with restrained native road response, more chromatic arch core and tinted hex glass. Independent saved optics; compare at unchanged camera/zone/motion. No production changes. [1.3.8 notes](docs/releases/tunnel-studio-1-3-8.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

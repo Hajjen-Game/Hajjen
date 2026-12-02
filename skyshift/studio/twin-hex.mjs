@@ -40,7 +40,8 @@ function localPoint(s,u,depth){
  const x=mix(a[0],b[0],t),y=mix(a[1],b[1],t),n=Math.hypot(x,y-8);
  return [x-depth*x/n,y-depth*(y-8)/n];
 }
-export function buildTwinHexData(sample){
+export const HYBRID_DEPTH=Object.freeze({edge:.43,shoulder:.76,face:1.12});
+export function buildTwinHexData(sample,{hybrid=false}={}){
  const panels=empty(),spine=empty(),hex=empty(),arch=empty();
  const add=(dest,s,u,depth,color,uv=[0,0])=>{
   const [x,y]=localPoint(s,u,typeof depth==="function"?depth(s,u):depth),p=sample(s,x,y);
@@ -64,11 +65,13 @@ export function buildTwinHexData(sample){
  function panelFace(a,b,lo,hi){
   if(b-a<.8||hi-lo<.15)return;
   const ds=Math.min(.57,(b-a)*.15),du=Math.min(.085,(hi-lo)*.15);
-  const ss=[a,a+ds,b-ds,b],us=[lo,lo+du,hi-du,hi];
-  const depth=(s,u)=>mix(PANEL_DEPTH.edge,PANEL_DEPTH.face,
-   clamp(Math.min((s-a)/ds,(b-s)/ds,(u-lo)/du,(hi-u)/du),0,1));
+  const ss=hybrid?[a,a+ds*.45,a+ds,b-ds,b-ds*.45,b]:[a,a+ds,b-ds,b],us=hybrid?[lo,lo+du*.45,lo+du,hi-du,hi-du*.45,hi]:[lo,lo+du,hi-du,hi];
+  const depth=(s,u)=>{
+   const w=clamp(Math.min((s-a)/ds,(b-s)/ds,(u-lo)/du,(hi-u)/du),0,1);
+   return hybrid?(w<.45?mix(HYBRID_DEPTH.edge,HYBRID_DEPTH.shoulder,w/.45):mix(HYBRID_DEPTH.shoulder,HYBRID_DEPTH.face,(w-.45)/.55)):mix(PANEL_DEPTH.edge,PANEL_DEPTH.face,w);
+  };
   const uv=(s,u)=>[(s-a)/(b-a),(u-lo)/(hi-lo)];
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+  for(let i=0;i<ss.length-1;i++)for(let j=0;j<us.length-1;j++)
    surface(panels,ss[i],ss[i+1],us[j],us[j+1],depth,panelColor,uv);
  }
  // A single continuous wide source across the native side and crown facets.
@@ -167,19 +170,21 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
  const module=tunnel.modules[0];
  if(tunnel.modules.length!==1||!module)throw Error("Concept 6 needs one mounted Studio module");
  const frame=createSourceFrameSampler02897(adaptSourcePosition0281(positionAt,module));
- const data=buildTwinHexData(frame);frame.clear();
+ const data=buildTwinHexData(frame),hybridPanels=buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
  const original=[];
  tunnel.root.traverse(m=>{
   if(m.isMesh&&["Tunnel / HARDSURFACE_PANELS","Tunnel / STRUCTURAL_CONDUITS","SKYSHIFT 0.26.0 P2 / true physical panel"].includes(m.name))original.push({m,visible:m.visible});
  });
  if(!original.some(o=>o.m.name==="Tunnel / HARDSURFACE_PANELS")||!original.some(o=>o.m.name.endsWith("physical panel")))throw Error("Concept 6 original panel and coat not found");
+ const reflectionMap=original.find(o=>o.m.name.endsWith("physical panel"))?.m.material?.envMap;
+ if(!reflectionMap)throw Error("Hybrid needs existing genuine tunnel PMREM");
  const U={};
  for(const k of ["Primary","Secondary","Highlight"])for(const t of ["From","To"])U["uTwin"+k+t]={value:new THREE.Color()};
  Object.assign(U,{uTwinFront:{value:-10000},uTwinActive:{value:0},uTwinLap:{value:lap},
-  uTwinRough:{value:.88},uTwinMetal:{value:.38},uTwinSpec:{value:.32},uTwinArch:{value:1},uTwinCrown:{value:1},uTwinSpine:{value:1},uTwinHex:{value:1}});
+  uTwinHybrid:{value:0},uTwinCold:{value:0},uTwinWarm:{value:0},uTwinRough:{value:.88},uTwinMetal:{value:.38},uTwinSpec:{value:.32},uTwinArch:{value:1},uTwinCrown:{value:1},uTwinSpine:{value:1},uTwinHex:{value:1}});
  const compiled=[0,0,0,0];
  const names=["Studio 1.3 / Broad satin panels","Studio 1.3 / Crown spine","Studio 1.3 / Twin hex cores","Studio 1.3.5 / Unified arch neon"];
- const meshes=[data.panels,data.spine,data.hex,data.arch].map((a,i)=>{
+ function geometry(a,i){
   const g=new THREE.BufferGeometry();
   g.setAttribute("position",new THREE.Float32BufferAttribute(a.p,3));
   g.setAttribute("color",new THREE.Float32BufferAttribute(a.c,3));
@@ -187,12 +192,16 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
   g.setAttribute("twinLocal",new THREE.Float32BufferAttribute(a.local,2));
   if(i===0)g.computeVertexNormals();
   g.setAttribute("twinArc",new THREE.Float32BufferAttribute(a.arc.map(s=>module.start+s*module.meters/module.sourceMeters),1));
-  g.computeBoundingSphere();
+  g.computeBoundingSphere();return g;
+ }
+ const alternateGeometry=geometry(hybridPanels,0);
+ const meshes=[data.panels,data.spine,data.hex,data.arch].map((a,i)=>{
+  const g=geometry(a,i);
   const mat=i===0?new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.88,metalness:.38,clearcoat:.10,clearcoatRoughness:.85}):new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,toneMapped:false,...(i===3?{transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}:{})});
   mat.onBeforeCompile=shader=>{
    const common="#include <common>",begin="#include <begin_vertex>",color="#include <color_fragment>",out="#include <opaque_fragment>";
    shader.vertexShader=shader.vertexShader.replace(common,common+"\nattribute float twinArc; attribute vec2 twinLocal; varying float vTwinArc; varying vec2 vTwinUV,vTwinLocal;").replace(begin,begin+"\nvTwinArc=twinArc;vTwinUV=uv;vTwinLocal=twinLocal;");
-   shader.fragmentShader=shader.fragmentShader.replace(common,common+"\nvarying float vTwinArc; varying vec2 vTwinUV,vTwinLocal;\nuniform vec3 uTwinPrimaryFrom,uTwinPrimaryTo,uTwinSecondaryFrom,uTwinSecondaryTo,uTwinHighlightFrom,uTwinHighlightTo;\nuniform float uTwinFront,uTwinActive,uTwinLap,uTwinRough,uTwinMetal,uTwinSpec,uTwinArch,uTwinCrown,uTwinSpine,uTwinHex;\n"+STUDIO_INLAY_GLSL);
+   shader.fragmentShader=shader.fragmentShader.replace(common,common+"\nvarying float vTwinArc; varying vec2 vTwinUV,vTwinLocal;\nuniform vec3 uTwinPrimaryFrom,uTwinPrimaryTo,uTwinSecondaryFrom,uTwinSecondaryTo,uTwinHighlightFrom,uTwinHighlightTo;\nuniform float uTwinFront,uTwinActive,uTwinLap,uTwinRough,uTwinMetal,uTwinSpec,uTwinArch,uTwinCrown,uTwinSpine,uTwinHex,uTwinHybrid,uTwinCold,uTwinWarm;\n"+STUDIO_INLAY_GLSL);
    const terms=[
     "float twinSigned=mod(vTwinArc-uTwinFront+.5*uTwinLap,uTwinLap)-.5*uTwinLap;",
     "float twinMix=uTwinActive*(1.0-smoothstep(-66.0,66.0,twinSigned));",
@@ -200,7 +209,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
     "vec3 twinSecondary=mix(uTwinSecondaryFrom,uTwinSecondaryTo,twinMix);",
     "vec3 twinHighlight=mix(uTwinHighlightFrom,uTwinHighlightTo,twinMix);",
     "vec3 twinW=diffuseColor.rgb;",
-    i===0?"diffuseColor.rgb=vec3(.008,.011,.019)*twinW.r;":i===1?"diffuseColor.rgb=studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.35);":i===2?"diffuseColor.rgb=studioHexInlay(vTwinUV,twinHighlight);":"diffuseColor.rgb=studioArchInlay(vTwinUV.x,twinPrimary);"
+    i===0?"diffuseColor.rgb=vec3(.008,.011,.019)*twinW.r;":i===1?"diffuseColor.rgb=studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.35);":i===2?"diffuseColor.rgb=studioHexInlay(vTwinUV,twinHighlight)+uTwinHybrid*studioHexGlass(vTwinUV,twinHighlight);":"diffuseColor.rgb=studioArchInlay(vTwinUV.x,twinPrimary,uTwinHybrid);"
    ];
    shader.fragmentShader=shader.fragmentShader.replace(color,color+"\n"+terms.join("\n"));
    if(i===0){
@@ -233,15 +242,22 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
      // Bounded satin response only where a fixture already lights the face.
      vec3 grazingSatin=wash*.16*pow(1.0-facing,3.0)*uTwinSpec;
      float edgeSheen=exp(-pow(abs(edgeWidth-.054)/.026,2.0));
-     outgoingLight=(satinBase+wash+softSpec+grazingSatin+wash*.19*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.19,1.0,bevel),resolved);
+     // Hybrid uses the native captured GGX-filtered environment, plus
+     // a bounded view-dependent satin lobe keyed to the live wave colors.
+     // Local highlights follow the actual illuminated bevels, not ambient.
+     float lobe=pow(max(facing,.001),mix(12.0,3.0,uTwinRough));
+     vec3 hybridLocal=(archWash*uTwinWarm+spineWash*uTwinCold)*(.25+.50*lobe+.35*grazing)*uTwinSpec*uTwinMetal;
+     vec3 hybridShoulder=wash*edgeSheen*resolved*.24;
+     outgoingLight=(satinBase+wash+softSpec+grazingSatin+wash*.19*edgeSheen*resolved+uTwinHybrid*(hybridLocal+hybridShoulder)+outgoingLight*mix(.12,.55,uTwinHybrid))*mix(1.0,mix(.19,1.0,bevel),resolved);
     `+"\n"+out);
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-137-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-138-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
- let active=false,stage=0;
+ const conceptGeometry=meshes[0].geometry;
+ let active=false,stage=0,hybrid=false;
  const updateWave=wave=>{
   stage=wave.shaderBaseStage;
   for(const role of ["primary","secondary","highlight"]){
@@ -252,7 +268,12 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
  };
  return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,
   apply(on,design){
-   active=on;
+   active=on;hybrid=on&&design.concept==="hybrid-satin";
+   U.uTwinHybrid.value=hybrid?1:0;U.uTwinCold.value=hybrid&&design.lights.coldGGX?1:0;U.uTwinWarm.value=hybrid&&design.lights.warmGGX?1:0;
+   meshes[0].geometry=hybrid?alternateGeometry:conceptGeometry;
+   const material=meshes[0].material,map=hybrid?reflectionMap:null;
+   if(material.envMap!==map){material.envMap=map;material.needsUpdate=true;}
+   material.envMapIntensity=hybrid&&design.lights.pmrem?design.material.tunnelPmrem*.55:0;
    U.uTwinRough.value=design.material.tunnelRoughness;U.uTwinMetal.value=design.material.tunnelMetalness;U.uTwinSpec.value=design.material.tunnelDirectSpecular;
    U.uTwinArch.value=design.lights.arch?design.sourceGain:0;U.uTwinCrown.value=design.lights.crown?design.sourceGain:0;U.uTwinSpine.value=design.lights.conceptSpine?design.sourceGain:0;U.uTwinHex.value=design.lights.conceptHex?design.sourceGain:0;
    if(meshes[0].material.isMeshPhysicalMaterial){meshes[0].material.roughness=U.uTwinRough.value;meshes[0].material.metalness=U.uTwinMetal.value;}
@@ -262,7 +283,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    meshes[2].visible=on&&design.lights.conceptHex;
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
   },
-  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
-  dispose(){for(const o of original)o.m.visible=o.visible;for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
+  stats:()=>({active,stage,hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  dispose(){for(const o of original)o.m.visible=o.visible;meshes[0].geometry=conceptGeometry;alternateGeometry.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

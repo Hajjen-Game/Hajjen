@@ -15,16 +15,23 @@ vec3 studioEnergy(vec3 tint){
  vec3 e=max(tint,vec3(0.0));
  return vec3(.018)+.94*e/max(.001,max(e.r,max(e.g,e.b)));
 }
+// Pixel footprint coverage for a thin line. When the footprint becomes
+// larger than the pattern, blend toward its bounded average energy.
+float studioCoverage(float d,float w,float a){
+ return clamp((min(d+a,w)-max(d-a,-w))/max(2.0*a,.00001),0.0,1.0);
+}
 vec3 studioHexInlay(vec2 p,vec3 tint){
  vec2 h=skyshieldHex(p);
  float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
- float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.65,.0025,.18);
+ float footprint=max(fwidth(p.x),fwidth(p.y));
+ float aa=clamp(footprint*.5,.0025,.50);
  // Distance from the shared edge, not distance from the cell center.
  // Thin bright core, distinct saturated rim, broad but low-energy halo.
  float edge=max(0.0,.5-dist);
- float hot=1.0-smoothstep(.010-aa,.010+aa,edge);
- float rim=1.0-smoothstep(.027-aa,.027+aa,edge);
- float halo=exp(-pow(edge/.072,2.0));
+ float lod=smoothstep(.12,.70,footprint);
+ float hot=mix(studioCoverage(edge,.010,aa),.04,lod);
+ float rim=mix(studioCoverage(edge,.027,aa),.108,lod);
+ float halo=mix(exp(-pow(edge/.072,2.0)),.18,lod);
  vec3 e=studioEnergy(tint);
  vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo);
  return glass+e*(.47*rim+.48*hot)*1.42+mix(e,vec3(1.0),.40)*hot*.48;
@@ -33,9 +40,9 @@ vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not
  // make the whole thin transverse light blurry.
  vec2 q=abs(p-.5);
- vec2 aa=clamp(fwidth(p)*.65,vec2(.0025),vec2(.20));
- vec2 cell=1.0-smoothstep(vec2(.46)-aa,vec2(.46)+aa,q);
- vec2 core=1.0-smoothstep(vec2(.32,.40)-aa,vec2(.32,.40)+aa,q);
+ vec2 aa=clamp(fwidth(p)*.5,vec2(.0025),vec2(1.0));
+ vec2 cell=vec2(studioCoverage(q.x,.46,aa.x),studioCoverage(q.y,.46,aa.y));
+ vec2 core=vec2(studioCoverage(q.x,.32,aa.x),studioCoverage(q.y,.40,aa.y));
  float halo=exp(-pow(q.y/.37,2.0))*cell.x;
  vec3 e=studioEnergy(tint);
  return vec3(.004,.007,.012)+e*(.47*cell.x*cell.y+.48*core.x*core.y+.055*halo)*strength;

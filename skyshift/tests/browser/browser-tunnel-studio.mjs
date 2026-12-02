@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.18"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.19"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -163,7 +163,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#concept-hybrid").click();const preWide=await screenshot("wide-reference-hybrid"),reference=await probe();
   await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
   await verifySeams("wide-vault");
-  if(!w.wide.guide.vertices||String(w.wide.guide.facets)!=="7,23")throw Error("Wide native guide not relocated");
+  if(!w.concept.guide.vertices||String(w.concept.guide.facets)!=="7,23"||w.concept.guide.spans.length!==9||w.concept.guide.colorRole!=="highlight"||w.concept.guide.glow!=="shared-hex-stroke"||w.lighting.uniforms.uStudioWideGuide!==1)throw Error("Wide harmonized guide unavailable");
   if(w.concept.cadence.mode!=="half"||w.concept.cadence.drawnArches*2!==w.concept.cadence.sourceArches||!w.concept.slash.active||w.concept.slash.fields!==3||w.concept.fields!==3||w.concept.slash.gain<=0)throw Error("Wide arch/slash defaults missing");
   if(w.concept.cadence.nativeBatches.length!==3||w.concept.cadence.nativeBatches.some(x=>x.drawn*2!==x.full)||w.lighting.uniforms.uStudioHalf!==1||w.concept.cadence.footUnchanged)throw Error("Incomplete half portal cleanup");
   if(w.concept.slash.bays.length!==3||w.concept.slash.bays.some(b=>b.span[0]!==b.portal+9||b.span[1]!==b.portal+33.5)||w.concept.slash.bays.slice(1).some((b,i)=>b.portal-w.concept.slash.bays[i].portal<76))throw Error("Sparse opposite wall inlay layout missing");
@@ -175,7 +175,8 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   const guideWasOn=w.design.lights.guide;
   await page.locator("#light-guide").uncheck();const guideOff=await screenshot("wide-native-guide-off");
   await page.locator("#light-guide").check();const guideOn=await screenshot("wide-native-guide-in-lower-seam");
-  if(!diffPixels(guideOff,guideOn))throw Error("Relocated native guide is occluded or cannot be switched");
+  const harmonized=await probe();
+  if(!diffPixels(guideOff,guideOn)||!harmonized.concept.guide.active||harmonized.lighting.uniforms.uStudioGuide!==1||!harmonized.lighting.compiled.guide)throw Error("Harmonized guide is occluded or cannot be switched");
   if(!guideWasOn)await page.locator("#light-guide").uncheck();
   await page.locator("#light-conceptSlash").uncheck();const slashOff=await screenshot("wide-slash-off");
   if((await probe()).concept.slash.gain!==0||!diffPixels(wideFrame,slashOff))throw Error("Slash isolation failed");

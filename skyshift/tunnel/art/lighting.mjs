@@ -7,6 +7,7 @@ const u=k=>"uStudio"+k[0].toUpperCase()+k.slice(1);
 const any=keys=>keys.map(u).join("+");
 export function classifySource(mesh){
  const n=mesh.name??"",g=mesh.geometry;
+ if(n==="Studio Wide / Harmonized seam guide")return "guide";
  if(n==="Studio 1.3 / Crown spine")return "conceptSpine";
  if(n==="Studio 1.3 / Twin hex cores")return "conceptHex";
  if(n==="Studio 1.3.5 / Unified arch neon")return "concept-arch";
@@ -79,7 +80,7 @@ export function patchRoadIsolation(fragment){
  return exact(fragment,anchor,match=>"totalEmissiveRadiance*="+u("roadEmission")+";\ntotalDiffuse*="+u("roadBase")+";\n"+match,"road radiance");
 }
 export function installStudioLighting(THREE,root,design,module){
- const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}],["uStudioHalf",{value:0}]]);
+ const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}],["uStudioHalf",{value:0}],["uStudioWideGuide",{value:0}]]);
  const materialUniforms={uLabNativeCore:{value:1},uLabNativeHalo:{value:1}};
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
  const entries=[],seen=new Map(),depthBias=[];
@@ -97,7 +98,7 @@ export function installStudioLighting(THREE,root,design,module){
   }
   if(seen.has(m)){if(seen.get(m)!==role)throw Error("Studio shared material crosses different roles");return;}
   seen.set(m,role);
-  if(role==="arch-guide"||role==="arch-halo"||role==="conceptSpine"||role==="conceptHex"||role==="concept-arch"){
+  if(role==="arch-guide"||role==="arch-halo"||role==="conceptSpine"||role==="conceptHex"||role==="concept-arch"||role==="guide"){
    const saved={polygonOffset:m.polygonOffset,polygonOffsetFactor:m.polygonOffsetFactor,polygonOffsetUnits:m.polygonOffsetUnits};
    depthBias.push({m,saved});entries.push(()=>Object.assign(m,saved));
   }
@@ -137,7 +138,7 @@ export function installStudioLighting(THREE,root,design,module){
    else output="outgoingLight*=uStudioOther;";
    // The new arch replaces (not overlays) the native narrow core and halo.
    // The original guide, foot and all their material/color code stay intact.
-   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5)discard;";
+   if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5)discard;\nif(uStudioWideGuide>.5&&vA93Shape<.5)discard;";
    if(role==="arch-halo")output+="\nif(uStudioTwin>.5)discard;";
    // Reuse the native colored foot core/halo alpha and straight edge intensity.
    // Lift HDR radiance, not opacity or the underlying wave color assignment.
@@ -154,7 +155,7 @@ export function installStudioLighting(THREE,root,design,module){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms,materialUniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1314-"+role+(role==="road"&&module?"-"+(Array.isArray(module)?module:[module]).map(m=>m.start+":"+m.meters).join(","):"");};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1319-"+role+(role==="road"&&module?"-"+(Array.isArray(module)?module:[module]).map(m=>m.start+":"+m.meters).join(","):"");};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;
@@ -162,6 +163,7 @@ export function installStudioLighting(THREE,root,design,module){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
   uniforms.uStudioGain.value=d.sourceGain;materialUniforms.uLabNativeCore.value=d.material.neonCore;materialUniforms.uLabNativeHalo.value=d.material.neonHalo;
   uniforms.uStudioTwin.value=isConcept(d.concept)?1:0;
+  uniforms.uStudioWideGuide.value=d.concept==="wide-vault"?1:0;
   uniforms.uStudioHalf.value=d.concept==="wide-vault"&&d.archCadence==="half"?1:0;
   for(const {m,saved} of depthBias)Object.assign(m,isConcept(d.concept)?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }

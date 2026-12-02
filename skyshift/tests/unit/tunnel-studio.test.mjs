@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.5");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.6");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -105,7 +105,7 @@ import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
 test("1.3.5 continuous source width matches upright foot without replacing its palette or geometry",()=>{
  assert.equal(ARCH_PROFILE.coreWidth,ARCH_FOOT_0287.longitudinalEmitterWidth);
  assert.equal(ARCH_PROFILE.coreWidth,.52);
- assert.equal(ARCH_PROFILE.haloWidth,1.56);
+ assert.equal(ARCH_PROFILE.haloWidth,ARCH_GLOW.haloWidth);assert.equal(ARCH_PROFILE.haloWidth,3.20);
  const a=buildTwinHexData((s,x,y)=>({x,y,z:s})).arch;
  assert.equal(a.arc.length,TUNNEL_PORTALS_0211.length*20*6);
  let side=0,crown=0;
@@ -118,4 +118,23 @@ test("1.3.5 continuous source width matches upright foot without replacing its p
  assert.equal(crown,TUNNEL_PORTALS_0211.length*6);assert.equal(side,TUNNEL_PORTALS_0211.length*14);
  assert.ok(STUDIO_INLAY_GLSL.includes("studioCoverage(s,.26,aa)"));
  assert.ok(PANEL_DEPTH.face-PANEL_DEPTH.hex>.30);
+});
+
+import {ARCH_GLOW,resolvedArchCenter} from "../../studio/emissive-inlay.mjs";
+test("1.3.6 local HDR core drives the existing bloom threshold without widening the core or lifting mid-bay ambient",()=>{
+ // Approximate saturated colors in linear RGB: test worst-case channel
+ // colors against the existing low/high Studio bloom multiplier 1.08.
+ for(const tint of [[1,0,0],[0,0,1],[1,0,1],[0,1,1],[0,1,0]]){
+  const c=resolvedArchCenter(tint,CONCEPT_GAIN);
+  const luma=c[0]*.2126+c[1]*.7152+c[2]*.0722;
+  assert.ok(luma>1.38*CONCEPT_MATERIAL.bloomThreshold,JSON.stringify({tint,c,luma}));
+  assert.ok(c.every(v=>Number.isFinite(v)&&v>=0&&v<6));
+ }
+ assert.equal(ARCH_PROFILE.coreWidth,.52);
+ assert.equal(ARCH_PROFILE.haloWidth,3.20);
+ assert.ok(satinSpillWeights(158,10).arch>satinSpillWeights(177,10).arch*10);
+ assert.ok(satinSpillWeights(177,10).arch<.005);
+ assert.ok(PANEL_DEPTH.face-PANEL_DEPTH.hex>=.40);
+ assert.ok(STUDIO_INLAY_GLSL.includes("halfHalo=1.60"));
+ assert.ok(STUDIO_INLAY_GLSL.includes("3.60*hot"));
 });

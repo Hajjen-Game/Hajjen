@@ -3,7 +3,7 @@
 import {TUNNEL_PORTALS_0211,tunnelProfilePoint0211} from "../tunnel/tunnel-megastructure-v0211.mjs";
 import {adaptSourcePosition0281,createSourceFrameSampler02897} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {zoneRolePair} from "../core/zone-wave.mjs";
-import {STUDIO_INLAY_GLSL} from "./emissive-inlay.mjs";
+import {STUDIO_INLAY_GLSL,ARCH_GLOW} from "./emissive-inlay.mjs";
 import {ARCH_FOOT_0287} from "../tunnel/arch-foot-light-assembly-v0287.mjs";
 export const HEX_RADIUS=3.10;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
@@ -12,16 +12,17 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const empty=()=>({p:[],c:[],arc:[],uv:[],local:[]});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export const RIGHT_HEX_SPAN=Object.freeze([207.0,231.5]);
-export const PANEL_DEPTH=Object.freeze({edge:.43,face:.88,hex:.51,back:.39});
+export const PANEL_DEPTH=Object.freeze({edge:.43,face:.88,hex:.46,back:.34});
 // Width in source longitudinal metres, matched to the approved vertical foot.
-export const ARCH_PROFILE=Object.freeze({coreWidth:ARCH_FOOT_0287.longitudinalEmitterWidth,haloWidth:1.56,centerOffset:1.08,inset:.76});
+export const ARCH_PROFILE=Object.freeze({coreWidth:ARCH_FOOT_0287.longitudinalEmitterWidth,haloWidth:ARCH_GLOW.haloWidth,centerOffset:1.08,inset:.76});
 const portals=TUNNEL_PORTALS_0211;
 export const LIGHT_HIERARCHY=Object.freeze({archGain:1.68,spineGain:2.55,hexGain:1.42,sideGain:.48});
 // Source-local distances are evaluated once per vertex in the actual tunnel
 // coordinates; no world-axis lighting and no zone colors baked into geometry.
 export function satinSpillWeights(s,u){
  const distance=Math.min(...portals.map(p=>Math.abs(p+ARCH_PROFILE.centerOffset-s)));
- const arch=Math.exp(-((distance/4.7)**2))*.079+Math.exp(-((distance/10.0)**2))*.011;
+ // Strong near-rib contact wash, restrained tails between portals.
+ const arch=Math.exp(-((distance/3.8)**2))*.148+Math.exp(-((distance/8.0)**2))*.009;
  const crown=Math.exp(-(((u-15)/2.2)**2))*.024;
  const bay=portals.findIndex((p,i)=>i<portals.length-1&&s>=p&&s<portals[i+1]);
  const center=bay<0?portals.at(-1):(portals[bay]+2.9+portals[bay+1]-1.15)/2;
@@ -62,7 +63,7 @@ export function buildTwinHexData(sample){
  // explicit tessellation at bevel boundaries and a common face UV.
  function panelFace(a,b,lo,hi){
   if(b-a<.8||hi-lo<.15)return;
-  const ds=Math.min(.38,(b-a)*.15),du=Math.min(.065,(hi-lo)*.15);
+  const ds=Math.min(.57,(b-a)*.15),du=Math.min(.085,(hi-lo)*.15);
   const ss=[a,a+ds,b-ds,b],us=[lo,lo+du,hi-du,hi];
   const depth=(s,u)=>mix(PANEL_DEPTH.edge,PANEL_DEPTH.face,
    clamp(Math.min((s-a)/ds,(b-s)/ds,(u-lo)/du,(hi-u)/du),0,1));
@@ -131,8 +132,8 @@ export function buildTwinHexData(sample){
  const [a,b]=side<0?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN,mid=(a+b)/2;
  const p0=localPoint(mid,7,0),p1=localPoint(mid,8,0),p2=localPoint(mid,9,0);
  const h0=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]),height=h0+Math.hypot(p2[0]-p1[0],p2[1]-p1[1]);
- const bottom=.28,top=height-.28,r=HEX_RADIUS,h=Math.sqrt(3)*r;
- const xlo=a+.42,xhi=b-.42;
+ const bottom=.62,top=height-.62,r=HEX_RADIUS,h=Math.sqrt(3)*r;
+ const xlo=a+1.00,xhi=b-1.00;
   const facet=y=>{const u=y<=h0?7+y/h0:8+(y-h0)/(height-h0);return side<0?u:30-u;};
   const u0=facet(bottom),u1=facet(top);
   // Recess surround: a dark four-sided sloping reveal joining the wall
@@ -144,12 +145,12 @@ export function buildTwinHexData(sample){
    const w=clamp(Math.min((s-outerA)/(xlo-outerA),(outerB-s)/(outerB-xhi),(u-outerLo)/(lo-outerLo),(outerHi-u)/(outerHi-hi)),0,1);
    return mix(PANEL_DEPTH.face,PANEL_DEPTH.back,w);
   };
-  const dark=[.20,.001,.001];
+  const dark=[.18,.003,.001];
   surface(panels,outerA,xlo,outerLo,outerHi,reveal,dark);
   surface(panels,xhi,outerB,outerLo,outerHi,reveal,dark);
   surface(panels,xlo,xhi,outerLo,lo,reveal,dark);
   surface(panels,xlo,xhi,hi,outerHi,reveal,dark);
-  surface(panels,xlo,xhi,lo,hi,PANEL_DEPTH.back,[.08,0,0]);
+  surface(panels,xlo,xhi,lo,hi,PANEL_DEPTH.back,[.055,0,0]);
   // One continuous swept material surface per window. Pattern coordinates
   // are physical source-space metres, shared across every facet/triangle.
   // No thin edge meshes or overlapping cores can alias or z-fight.
@@ -210,7 +211,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
      vec2 edgeDist=min(vTwinUV,1.0-vTwinUV);
      float edgeWidth=min(edgeDist.x,edgeDist.y);
      float edgeAA=max(fwidth(edgeWidth),.002);
-     float bevel=smoothstep(0.0,.045+edgeAA,edgeWidth);
+     float bevel=smoothstep(0.0,.062+edgeAA,edgeWidth);
      float resolved=1.0-smoothstep(.018,.075,edgeAA);
      float facing=clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
      float grazing=pow(1.0-facing,2.0);
@@ -225,17 +226,17 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
      // enabled fixture family. No global colored ambient or extra lights.
      vec3 archWash=studioEnergy(twinPrimary)*twinW.g*mix(uTwinArch,uTwinCrown,crownMask);
      vec3 spineWash=studioEnergy(twinSecondary)*twinW.b*uTwinSpine;
-     vec3 hexWash=studioEnergy(twinHighlight)*hexFalloff*.029*uTwinHex;
+     vec3 hexWash=studioEnergy(twinHighlight)*hexFalloff*.029*uTwinHex*mix(.24,1.0,smoothstep(.15,.80,twinW.r));
      vec3 wash=archWash+spineWash+hexWash;
      vec3 satinBase=diffuseColor.rgb*(.72+.28*facing);
      vec3 softSpec=wash*(.22+.65*uTwinSpec)*(.30+.70*uTwinMetal)*(satinLobe+.48*grazing);
-     float edgeSheen=exp(-pow(abs(min(edgeDist.x,edgeDist.y)-.035)/.023,2.0));
-     outgoingLight=(satinBase+wash+softSpec+wash*.12*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.26,1.0,bevel),resolved);
+     float edgeSheen=exp(-pow(abs(edgeWidth-.054)/.026,2.0));
+     outgoingLight=(satinBase+wash+softSpec+wash*.19*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.19,1.0,bevel),resolved);
     `+"\n"+out);
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-135-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-136-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  let active=false,stage=0;
@@ -259,7 +260,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    meshes[2].visible=on&&design.lights.conceptHex;
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
   },
-  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-135",archProfile:{...ARCH_PROFILE,active:meshes[3].visible,footUnchanged:true},recessedReveal:true,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-136",archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){for(const o of original)o.m.visible=o.visible;for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

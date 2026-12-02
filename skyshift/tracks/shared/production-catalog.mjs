@@ -30,9 +30,13 @@ export function isRiftCourse(search=typeof location==="undefined"?"":location.se
  const q=new URLSearchParams(search||"");
  return (q.get("track")==="vault"&&q.get("course")==="rift"&&jumpReleaseAtLeast(q.get("v"),"0.30.0")||q.get("track")==="rift")&&q.get("vaultJump")!=="0";
 }
+export function wideVaultPreviewEnabled(search=""){
+ const q=new URLSearchParams(search);return q.get("tunnelStyle")==="wide"&&q.get("track")==="vault"&&!isRiftCourse(search)&&q.get("v")===SHARED_FLIGHT_RELEASE&&q.get("vaultJump")==="1"&&q.get("gameplay")===CURRENT_GAMEPLAY_PROFILE&&q.get("visualComfort")==="soft-satin"&&!["emissiveTunnel","zoneGeometry","sourceClarity"].some(k=>q.has(k));
+}
 export function selectProductionCourse(href,id,release=SHARED_FLIGHT_RELEASE){
  const url=new URL(href);
  const previousRelease=url.searchParams.get("v");
+ url.searchParams.delete("tunnelStyle");
  url.searchParams.set("track","vault");url.searchParams.set("vaultJump","1");
  if(id==="rift"){url.searchParams.set("course","rift");url.searchParams.set("v",jumpReleaseAtLeast(release,"0.30.0")?release:SHARED_FLIGHT_RELEASE);}
  else{url.searchParams.delete("course");url.searchParams.set("v",SHARED_FLIGHT_RELEASE);}
@@ -40,10 +44,11 @@ export function selectProductionCourse(href,id,release=SHARED_FLIGHT_RELEASE){
  if(previousRelease!==SHARED_FLIGHT_RELEASE&&url.searchParams.get("v")===SHARED_FLIGHT_RELEASE)setDefaultVisualProfile(url);
  return url.href;
 }
-export function hyperRecordConfig(base,rift=false,progress=false){
+export function hyperRecordConfig(base,rift=false,progress=false,wide=false){
  const config={...base,storageKey:rift?"skyshift-time-trial-ghost-rift-0300":"skyshift-time-trial-ghost-vault-hyper-0297",
   ...(rift?{trackId:"neon-rift-0300"}:{}),trackRevision:base.trackRevision+"|hyper-0297"};
  if(progress){config.storageKey="skyshift-time-trial-ghost-"+(rift?"rift":"vault")+"-0312";config.trackRevision+="|launch-recovery-0312";}
+ if(wide){config.storageKey="skyshift-time-trial-ghost-wide-vault-0310";config.trackId="wide-vault-0310";config.trackRevision+="|wide-vault-0310";}
  return config;
 }
 export const PRODUCTION_RELEASE_NAME='Authoritative Vault Deck Geometry';

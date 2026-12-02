@@ -36,7 +36,7 @@ export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
  const q=new URLSearchParams(location.search);
  const d=readDesign(storage);
- if(q.get("profile")==="wide-racing")Object.assign(d,wideRacingDesign());
+ if(q.get("profile")==="wide-racing"){selectConcept(d,"wide-vault");Object.assign(d,wideRacingDesign(),{zone:6});}
  if(SECTIONS.some(s=>s.id===q.get("section")))d.section=q.get("section");
  const section=SECTIONS.find(s=>s.id===d.section),lowMemory=q.get("quality")==="low"||(q.get("quality")!=="high"&&Number(navigator.deviceMemory??4)<=4);
  const canvas=$("canvas"),view=$("viewport");

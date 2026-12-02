@@ -108,5 +108,5 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1}={}
   }
   active=true;key=next;
  }
- return {apply,restore,dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:records.length,vertices,fallbackVertices,maxShift})};
+ return {apply,restore,commit(){records=[];},dispose:restore,stats:()=>({active,profile:active?JSON.parse(key):null,meshes:records.length,vertices,fallbackVertices,maxShift})};
 }

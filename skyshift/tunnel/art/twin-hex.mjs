@@ -31,9 +31,9 @@ export const WIDE_INLAY_BAYS=Object.freeze(portals.slice(0,-1).map((p,i)=>Object
 })));
 const originalHexBays=[{portal:156,hexSide:-1,span:CONCEPT_HEX_SPAN},{portal:198,hexSide:1,span:RIGHT_HEX_SPAN}];
 // Require the entire window plus clearance to be inside both authored
-// straight and level intervals; skip jump chambers and leave two quiet bays.
-export const WIDE_INLAY_MIN_SPACING=112;
-export function selectWideInlayBays(module,{straightRanges=[],flatRanges=[],excludedRanges=[],previousStart=-Infinity}={}){
+// straight and gentle-grade intervals; skip jump chambers and retain quiet bays.
+export const WIDE_INLAY_MIN_SPACING=76;
+export function selectWideInlayBays(module,{straightRanges=[],flatRanges=[],excludedRanges=[],previousStart=-Infinity,minSpacing=WIDE_INLAY_MIN_SPACING}={}){
  const toTrack=s=>module.start+s*module.meters/module.sourceMeters;
  const result=[];
  for(const bay of WIDE_INLAY_BAYS){
@@ -41,7 +41,7 @@ export function selectWideInlayBays(module,{straightRanges=[],flatRanges=[],excl
   if(!straightRanges.some(r=>from>=r.from&&to<=r.to)||!flatRanges.some(r=>from>=r.from&&to<=r.to))continue;
   if(excludedRanges.some(r=>from<r.to&&to>r.from))continue;
   const last=result.length?toTrack(result.at(-1).portal):previousStart;
-  if(toTrack(bay.portal)-last<WIDE_INLAY_MIN_SPACING*module.meters/module.sourceMeters-1e-8)continue;
+  if(toTrack(bay.portal)-last<minSpacing*module.meters/module.sourceMeters-1e-8)continue;
   result.push(bay);
  }
  return result;

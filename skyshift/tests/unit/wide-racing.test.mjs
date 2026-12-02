@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {wideRacingDesign,WIDE_RACING_PROFILE,wideInlayPolicy,wideBloomBase} from "../../tunnel/wide-racing-profile.mjs";
+import {wideRacingDesign,WIDE_RACING_PROFILE,wideInlayPolicy,wideBloomBase,wideGentleGradeRanges,WIDE_INLAY_MAX_GRADE} from "../../tunnel/wide-racing-profile.mjs";
 import {selectWideInlayPlan,WIDE_INLAY_MIN_SPACING,buildTwinHexData} from "../../tunnel/art/twin-hex.mjs";
 import {planTrueSharedTunnel0281} from "../../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {VAULT_SECTIONS_0270,VAULT_ELEVATION_KEYS_0270} from "../../tracks/vault/full-tunnel-layout-v0270.mjs";
@@ -41,7 +41,7 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  let cursor=0;const segments=VAULT_SECTIONS_0270.map(([id,length,angle])=>{const start=cursor;cursor+=length;return {id,start,end:cursor,type:angle?"turn":"straight"};});
  const policy=wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
- assert.equal(modules.length,10);assert.equal(plan.size,10);assert.equal(plan.get(0).length,2);assert.equal(plan.get(1020).length,0);
+ assert.equal(modules.length,10);assert.equal(plan.size,10);assert.equal(plan.get(0).length,3);assert.equal(plan.get(1020).length,0);
  let count=0,last=-Infinity;
  for(const m of modules){const selected=plan.get(m.start),toTrack=s=>m.start+s*m.scale;
   for(const b of selected){const a=toTrack(b.span[0]-.15)-6,z=toTrack(b.span[1]+.15)+6;
@@ -52,5 +52,16 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
   const geo=buildTwinHexData((s,x,y)=>({x,y,z:s}),{hybrid:true,wide:true,half:true,slash:true,wideBays:selected});
   assert.equal(geo.fields,selected.length);assert.equal(geo.slashFields,selected.length);
  }
- assert.ok(count>=4&&count<=10);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
+ const before=selectWideInlayPlan(modules,wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP,{maxGrade:0,minSpacing:112}));
+ assert.equal([...before.values()].flat().length,7);
+ assert.equal(count,14);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
+});
+
+test("gentle-grade windows bound the real quintic slope in both directions",()=>{
+ assert.equal(WIDE_INLAY_MAX_GRADE,.02);
+ const keys=[[0,0],[100,4],[200,0],[300,0]],ranges=wideGentleGradeRanges(keys);
+ const grade=s=>{const i=Math.min(2,Math.floor(s/100)),t=(s-i*100)/100;return Math.abs((keys[i+1][1]-keys[i][1])/100*30*t*t*(1-t)*(1-t));};
+ assert.ok(ranges.some(r=>r.from===0));assert.ok(ranges.some(r=>r.to===300));
+ for(let s=0;s<=300;s+=.25)assert.equal(ranges.some(r=>s>=r.from&&s<=r.to),grade(s)<=WIDE_INLAY_MAX_GRADE+1e-12);
+ assert.deepEqual(wideGentleGradeRanges(keys,0),[{from:200,to:300}]);
 });

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.16");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.17");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -333,8 +333,8 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  const sample=(s,x,y)=>({x,y,z:s}),module={start:0,meters:340,sourceMeters:368};
  const policy={straightRanges:[{from:0,to:223}],flatRanges:[{from:0,to:235}]};
  const wideBays=selectWideInlayBays(module,policy);
- assert.equal(WIDE_INLAY_BAYS.length,9);assert.equal(wideBays.length,2);
- assert.ok(wideBays[1].portal-wideBays[0].portal>=WIDE_INLAY_MIN_SPACING);
+ assert.equal(WIDE_INLAY_BAYS.length,9);assert.equal(wideBays.length,3);
+ assert.ok(wideBays.slice(1).every((b,i)=>b.portal-wideBays[i].portal>=WIDE_INLAY_MIN_SPACING));
  for(const b of wideBays){
   assert.ok(b.span[0]===b.portal+9&&b.span[1]===b.portal+33.5);
   assert.ok(b.span[0]*340/368-6>=0&&b.span[1]*340/368+6<=223);
@@ -348,9 +348,9 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  const noSlash=buildTwinHexData(sample,{hybrid:true,wide:true,half:true,wideBays});
  const empty=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,wideBays:[]});
  const original=buildTwinHexData(sample,{hybrid:true});
- assert.equal(full.fields,2);assert.equal(full.slashFields,2);assert.equal(empty.hex.p.length,0);
+ assert.equal(full.fields,3);assert.equal(full.slashFields,3);assert.equal(empty.hex.p.length,0);
  assert.deepEqual(half.hex,full.hex);assert.deepEqual(full.arch,original.arch);assert.deepEqual(full.spine,original.spine);
- assert.equal(noSlash.fields,2);assert.equal(noSlash.slashFields,0);assert.deepEqual(noSlash.hex.p,full.hex.p.slice(0,noSlash.hex.p.length));
+ assert.equal(noSlash.fields,3);assert.equal(noSlash.slashFields,0);assert.deepEqual(noSlash.hex.p,full.hex.p.slice(0,noSlash.hex.p.length));
  const seen=new Map(wideBays.map(b=>[b.portal,[0,0]]));
  for(let i=0;i<full.hex.arc.length;i++){
   const s=full.hex.arc[i],u=full.hex.local[i*2],tag=full.hex.c[i*3+1];
@@ -359,5 +359,5 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
   assert.ok(u>lo&&u<lo+2);seen.get(b.portal)[tag]++;
  }
  assert.ok([...seen.values()].every(([hex,slash])=>hex>0&&slash>0));
- assert.ok(full.hex.p.length/9<5000);assert.ok(full.panels.p.length/9<50000);
+ assert.ok(full.hex.p.length/9<7500);assert.ok(full.panels.p.length/9<50000);
 });

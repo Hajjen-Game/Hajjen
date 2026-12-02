@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.7");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.8");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -147,4 +147,38 @@ test("Studio 1.3.7 preview uses real speed units, bounded delta and safe loop",(
  assert.deepEqual(advancePreview(95,360,.1,12,100),{station:12,wrapped:true});
  assert.ok(previewMeters(1200,previewDelta(1200,1))<=18.000001);assert.equal(previewDelta(360,1),.1);
  assert.equal(HEX_RADIUS,2.40);assert.equal(ARCH_PROFILE.coreWidth,.52);
+});
+
+import {hybridPreset,HYBRID_MATERIAL,HYBRID_ROAD} from "../../studio/design.mjs";
+import {HYBRID_DEPTH} from "../../studio/twin-hex.mjs";
+test("Studio 1.3.8 three profiles preserve their own optics, position-independent palette and saved edits",()=>{
+ const d=defaultDesign();d.zone=7;d.sourceGain=1.15;
+ selectConcept(d,"twin-hex");d.material.tunnelRoughness=.77;
+ selectConcept(d,"hybrid-satin");assert.equal(d.zone,7);assert.equal(d.sourceGain,CONCEPT_GAIN);
+ assert.equal(d.material.tunnelRoughness,HYBRID_MATERIAL.tunnelRoughness);assert.equal(d.lights.pmrem,true);assert.equal(d.lights.roadNative,true);
+ d.material.tunnelRoughness=.63;
+ selectConcept(d,"twin-hex");assert.equal(d.material.tunnelRoughness,.77);assert.equal(d.lights.pmrem,false);
+ selectConcept(d,"original");assert.equal(d.sourceGain,1.15);
+ const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));assert.deepEqual(saved,d);
+ selectConcept(saved,"hybrid-satin");assert.equal(saved.material.tunnelRoughness,.63);
+ selectConcept(saved,"hybrid-satin",{reset:true});assert.equal(saved.material.tunnelRoughness,hybridPreset().material.tunnelRoughness);
+ selectConcept(saved,"twin-hex");assert.equal(saved.material.tunnelRoughness,.77);
+ assert.equal(isolatedDesign(saved,"off").variantOptics["hybrid-satin"].lights.pmrem,true);
+ assert.ok(Object.values(HYBRID_ROAD).every(v=>v>0&&v<=1));
+});
+test("Hybrid reuses the same source layout and only changes panel relief",()=>{
+ const sample=(s,x,y)=>({x,y,z:s}),c=buildTwinHexData(sample),h=buildTwinHexData(sample,{hybrid:true});
+ for(const k of ["hex","arch","spine"])assert.deepEqual(c[k],h[k],k);
+ assert.ok(h.panels.p.length>c.panels.p.length&&h.panels.p.length/9<100000);
+ assert.ok(h.panels.p.every(Number.isFinite));
+ assert.ok(HYBRID_DEPTH.face>PANEL_DEPTH.face&&HYBRID_DEPTH.edge===PANEL_DEPTH.edge);
+});
+
+test("Hybrid chromatic core retains HDR bloom energy while the original expression remains",()=>{
+ assert.ok(STUDIO_INLAY_GLSL.includes("3.60*hot"));assert.ok(STUDIO_INLAY_GLSL.includes("3.95*hot"));
+ for(const tint of [[1,0,0],[0,0,1],[1,0,1],[0,1,1],[0,1,0]]){
+  const c=resolvedArchCenter(tint,CONCEPT_GAIN,true);
+  assert.ok(c[0]*.2126+c[1]*.7152+c[2]*.0722>1.38*CONCEPT_MATERIAL.bloomThreshold);
+  assert.ok(c.every(v=>Number.isFinite(v)&&v>=0&&v<6));
+ }
 });

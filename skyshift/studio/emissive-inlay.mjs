@@ -43,7 +43,14 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
 // The same source-space core width and phase, on every side/crown facet.
 // Preserve color in the rim, concentrate enough HDR luminance in the
 // narrow hot center to drive existing bloom even for saturated magenta.
-vec3 studioArchInlay(float s,vec3 tint){
+vec3 studioHexGlass(vec2 p,vec3 tint){
+ vec2 h=skyshieldHex(p);float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
+ float resolved=1.0-smoothstep(.12,.70,max(fwidth(p.x),fwidth(p.y)));
+ float inner=1.0-smoothstep(.37,.49,dist);
+ float glass=exp(-pow(abs(h.y+.16)/.23,2.0));
+ return studioEnergy(tint)*(.008+.037*glass*inner)*resolved;
+}
+vec3 studioArchInlay(float s,vec3 tint,float hybrid){
  float aa=max(fwidth(s)*.5,.0025);
  float core=studioCoverage(s,.26,aa);
  float hot=studioCoverage(s,.12,aa);
@@ -51,7 +58,9 @@ vec3 studioArchInlay(float s,vec3 tint){
  float halfHalo=${(ARCH_GLOW.haloWidth/2).toFixed(2)};
  float halo=exp(-pow(abs(s)/${ARCH_GLOW.sigma.toFixed(2)},2.0))*studioCoverage(s,halfHalo,aa)*(1.0-smoothstep(halfHalo-.35,halfHalo,abs(s)));
  vec3 e=studioEnergy(tint);
- return e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim+${ARCH_GLOW.haloEnergy.toFixed(2)}*halo)+mix(e,vec3(1.0),${ARCH_GLOW.hotWhiteMix.toFixed(2)})*${ARCH_GLOW.hotEnergy.toFixed(2)}*hot;
+ vec3 originalHot=mix(e,vec3(1.0),${ARCH_GLOW.hotWhiteMix.toFixed(2)})*${ARCH_GLOW.hotEnergy.toFixed(2)}*hot;
+ vec3 hybridHot=mix(e,vec3(1.0),.46)*3.95*hot;
+ return e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim+${ARCH_GLOW.haloEnergy.toFixed(2)}*halo)+mix(originalHot,hybridHot,hybrid);
 }
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not
@@ -74,7 +83,8 @@ export function hexDistance(x,y){
 }
 
  // Reference for the resolved source center (linear HDR, before grade/bloom).
- export function resolvedArchCenter(tint,gain=1){
+ export function resolvedArchCenter(tint,gain=1,hybrid=false){
   const max=Math.max(.001,...tint);
-  return tint.map(v=>{const e=.018+.94*Math.max(v,0)/max;return gain*(e*(ARCH_GLOW.coreEnergy+ARCH_GLOW.rimEnergy+ARCH_GLOW.haloEnergy)+(e*(1-ARCH_GLOW.hotWhiteMix)+ARCH_GLOW.hotWhiteMix)*ARCH_GLOW.hotEnergy);});
+  const white=hybrid?.46:ARCH_GLOW.hotWhiteMix,hot=hybrid?3.95:ARCH_GLOW.hotEnergy;
+  return tint.map(v=>{const e=.018+.94*Math.max(v,0)/max;return gain*(e*(ARCH_GLOW.coreEnergy+ARCH_GLOW.rimEnergy+ARCH_GLOW.haloEnergy)+(e*(1-white)+white)*hot);});
  }

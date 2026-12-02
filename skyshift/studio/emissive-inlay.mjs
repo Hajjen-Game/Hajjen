@@ -18,25 +18,27 @@ vec3 studioEnergy(vec3 tint){
 vec3 studioHexInlay(vec2 p,vec3 tint){
  vec2 h=skyshieldHex(p);
  float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
- float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.65,.006,.22);
- // Skyshield 0.30.5 uses nested cell/core masks; for a wall outline
- // invert their interior, keeping the luminous energy on the shared edges.
- float cell=1.0-smoothstep(.445-aa,.445+aa,dist);
- float core=1.0-smoothstep(.36-aa,.36+aa,dist);
- float rim=smoothstep(.445-aa,.445+aa,dist);
- float hot=smoothstep(.480-aa,.480+aa,dist);
- float halo=1.0-core;
+ float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.65,.0025,.18);
+ // Distance from the shared edge, not distance from the cell center.
+ // Thin bright core, distinct saturated rim, broad but low-energy halo.
+ float edge=max(0.0,.5-dist);
+ float hot=1.0-smoothstep(.010-aa,.010+aa,edge);
+ float rim=1.0-smoothstep(.027-aa,.027+aa,edge);
+ float halo=exp(-pow(edge/.072,2.0));
  vec3 e=studioEnergy(tint);
- vec3 glass=vec3(.006,.009,.017)+e*(.012+.055*halo+.025*cell);
- return glass+e*(.47*rim+.48*hot+.12*halo)*1.65;
+ vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo);
+ return glass+e*(.47*rim+.48*hot)*1.42+mix(e,vec3(1.0),.40)*hot*.48;
 }
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
- float dist=max(abs(p.x-.5),abs(p.y-.5));
- float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.65,.006,.20);
- float cell=1.0-smoothstep(.445-aa,.445+aa,dist);
- float core=1.0-smoothstep(.36-aa,.36+aa,dist);
+ // Separate axis derivatives: a foreshortened segment should not
+ // make the whole thin transverse light blurry.
+ vec2 q=abs(p-.5);
+ vec2 aa=clamp(fwidth(p)*.65,vec2(.0025),vec2(.20));
+ vec2 cell=1.0-smoothstep(vec2(.46)-aa,vec2(.46)+aa,q);
+ vec2 core=1.0-smoothstep(vec2(.32,.40)-aa,vec2(.32,.40)+aa,q);
+ float halo=exp(-pow(q.y/.37,2.0))*cell.x;
  vec3 e=studioEnergy(tint);
- return vec3(.005,.010,.015)+e*(.47+.48*core)*cell*strength;
+ return vec3(.004,.007,.012)+e*(.47*cell.x*cell.y+.48*core.x*core.y+.055*halo)*strength;
 }
 `;
 // CPU reference for the same two staggered lattices (test periodicity and bounds).

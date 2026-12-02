@@ -1,5 +1,5 @@
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
-export const STUDIO_VERSION="1.3.2";
+export const STUDIO_VERSION="1.3.3";
 export const SOURCE_ROLES=Object.freeze(["arch","crown","guide","roof","wall","practical","edge","foot"]);
 export const SUBSTRATE_ROLES=Object.freeze(["base","roofBounce","wallBounce","portalBounce","coveBounce"]);
 export const REFLECTION_ROLES=Object.freeze(["coldGGX","warmGGX","pmrem","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]);
@@ -20,7 +20,7 @@ const bound=(n,min,max,fallback)=>typeof n==="number"&&Number.isFinite(n)?Math.m
 export function defaultDesign(){return {schema:5,studio:STUDIO_VERSION,base:"soft-satin-0.30.10.1",section:"entry",zone:0,concept:"original",originalOptics:null,layout:{openRoof:false,hexWall:false},lights:Object.fromEntries(LIGHT_ROLES.map(k=>[k,true])),sourceGain:1,material:Object.fromEntries(Object.keys(MATERIAL_FIELDS).map(k=>[k,SOFT_SATIN_03101[k]]))};}
 export const CONCEPT_OFF=Object.freeze(["guide","roof","wall","practical","roofBounce","wallBounce","portalBounce","coveBounce","coldGGX","warmGGX","pmrem","roadNative","roadCeiling","roadCinematic","other"]);
 export const CONCEPT_GAIN=.76;
-export const CONCEPT_MATERIAL=Object.freeze({tunnelRoughness:.88,tunnelMetalness:.38,tunnelDirectSpecular:.32,tunnelPmrem:.22,tunnelSaturation:1.12,sourceSaturation:1.12,bloomStrength:.43,bloomRadius:.85,bloomThreshold:1.18});
+export const CONCEPT_MATERIAL=Object.freeze({tunnelRoughness:.82,tunnelMetalness:.42,tunnelDirectSpecular:.40,tunnelPmrem:.22,tunnelSaturation:1.12,sourceSaturation:1.12,bloomStrength:.50,bloomRadius:1.0,bloomThreshold:1.08});
 function optics(raw={},fallback=defaultDesign()){
  const lights=Object.fromEntries(LIGHT_ROLES.map(k=>[k,typeof raw?.lights?.[k]==="boolean"?raw.lights[k]:fallback.lights[k]]));
  if(typeof raw?.lights?.crown!=="boolean"&&typeof raw?.lights?.arch==="boolean")lights.crown=raw.lights.arch;

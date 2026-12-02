@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.2"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.3"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const peak=png=>{let max=0;for(let i=0;i<png.data.length;i+=4)max=Math.max(max,png.data[i],png.data[i+1],png.data[i+2]);return max;};
  if(peak(before)<=3)throw Error("Normal WebGL capture is black; cannot use for isolation proof");
@@ -84,14 +84,23 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   const uniform="uStudio"+role[0].toUpperCase()+role.slice(1);
   if(preset.design.lights[role]!==false||preset.lighting.uniforms[uniform]!==0||await page.locator("#light-"+role).isChecked())throw Error("Concept preset did not uncheck/gate "+role);
  }
- if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.43)throw Error("Concept brightness preset not applied");
+ if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.50)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
  const transfer=(await probe()).concept;if(transfer.shader!=="skyshield-0305-surface-transfer"||transfer.wallMaterial!=="MeshPhysicalMaterial"||!transfer.compiled.every(n=>n>0)||!transfer.surfaceUV)throw Error("Emissive transfer/satin shaders not compiled "+JSON.stringify(transfer));
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("7");
  const prism=await screenshot("concept6-prism");
  const diffPixels=(a,b)=>a.data.reduce((d,x,i)=>d+(i%4===3?0:Math.abs(x-b.data[i])),0);
  if(!diffPixels(twinFrame,prism))throw Error("Concept zone color did not change");
- const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7)throw Error("Concept wave state did not update");
+ const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-133")throw Error("Concept wave/hierarchy state did not update");
+ await page.locator("[data-tab=lights]").click();
+ await page.locator("#light-conceptHex").uncheck();const noHex=await screenshot("concept6-hex-spill-off");
+ if((await probe()).concept.spillGates.hex!==0||!diffPixels(prism,noHex))throw Error("Hex source and local spill not isolated");
+ await page.locator("#light-conceptHex").check();
+ await page.locator("#light-crown").uncheck();if((await probe()).concept.spillGates.crown!==0||(await probe()).concept.spillGates.arch<=0)throw Error("Independent crown spill not isolated");
+ await page.locator("#light-crown").check();
+ await page.locator("#light-roadSpill").uncheck();const noFloor=await screenshot("concept6-floor-spill-off");
+ if(!diffPixels(prism,noFloor))throw Error("Floor spill switch did not change WebGL pixels");
+ await page.locator("#light-roadSpill").check();
  await page.locator("[data-tab=materials]").click();await page.locator("#material-tunnelRoughness").evaluate(el=>{el.value=".45";el.dispatchEvent(new Event("change",{bubbles:true}));});
  const satinFrame=await screenshot("concept6-satin-roughness");if((await probe()).concept.wallRoughness!==.45||!diffPixels(prism,satinFrame))throw Error("Concept wall material control not applied");
  await page.locator("[data-tab=lights]").click();await page.locator("#all-off").click();

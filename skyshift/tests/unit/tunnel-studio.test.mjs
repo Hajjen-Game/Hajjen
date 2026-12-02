@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.2");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.3");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -35,7 +35,7 @@ test("Twin Hex uses bounded batched surface data, two mirrored large fields and 
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
  assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>20&&CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]<30);
  assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=20);assert.ok(data.spineSegments>=9);
- for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.equal(a.uv.length,a.arc.length*2);assert.ok(a.uv.every(Number.isFinite));assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
+ for(const a of [data.panels,data.spine,data.hex]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.equal(a.uv.length,a.arc.length*2);assert.equal(a.local.length,a.arc.length*2);assert.ok(a.local.every(Number.isFinite));assert.ok(a.uv.every(Number.isFinite));assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
  assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
 });
 
@@ -66,4 +66,20 @@ test("Studio uses actual Skyshield lattice and derivative AA, with a continuous 
  }
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));assert.ok(data.hex.p.length/9<3000);
  assert.ok(data.hex.uv.some(v=>v<0)&&data.hex.uv.some(v=>v>1));
+});
+
+import {satinSpillWeights,LIGHT_HIERARCHY} from "../../studio/twin-hex.mjs";
+test("1.3.3 local spill follows the actual source bays, not uniform ambient",()=>{
+ const near=satinSpillWeights(156.6,10),far=satinSpillWeights(177,10);
+ assert.ok(near.arch>far.arch*3);
+ assert.ok(satinSpillWeights(177,15).spine>satinSpillWeights(177,7).spine);
+ assert.ok(satinSpillWeights(177,8).hex>satinSpillWeights(100,8).hex*10);
+ for(let s=0;s<=368;s+=2)for(let f=0;f<=30;f++){
+  const w=satinSpillWeights(s,f);
+  assert.ok(Object.values(w).every(v=>Number.isFinite(v)&&v>=0&&v<.2));
+  assert.ok(Math.abs(w.hex-satinSpillWeights(s,30-f).hex)<1e-10);
+ }
+ assert.ok(LIGHT_HIERARCHY.spineGain>LIGHT_HIERARCHY.sideGain);
+ assert.ok(STUDIO_INLAY_GLSL.includes("float edge=max(0.0,.5-dist)"));
+ assert.ok(STUDIO_INLAY_GLSL.includes("vec2 aa=clamp(fwidth(p)"));
 });

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.10");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.11");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -243,6 +243,30 @@ test("Studio indirect road response preserves default edge spill and separates a
    const old=direct*(.46+.54*fresnel);
    const next=direct*.54*fresnel+indirect*.46*roadBounceScale(hybrid);
    assert.ok(Math.abs(old-next)<1e-12);
+  }
+ }
+});
+
+import {SEAM_LIGHT,seamPanelBounds} from "../../studio/twin-hex.mjs";
+test("Integrated side strips sit in both actual panel gaps, preserve lengths and avoid face occlusion",()=>{
+ assert.deepEqual(SEAM_LIGHT.facets,[11,19]);
+ assert.ok(SEAM_LIGHT.stripHalf<SEAM_LIGHT.gapHalf);
+ assert.ok(SEAM_LIGHT.depth>HYBRID_DEPTH.shoulder&&SEAM_LIGHT.depth<HYBRID_DEPTH.face);
+ assert.equal(seamPanelBounds(9,11)[1],11-SEAM_LIGHT.gapHalf);
+ assert.equal(seamPanelBounds(11,14)[0],11+SEAM_LIGHT.gapHalf);
+ assert.equal(seamPanelBounds(16,19)[1],19-SEAM_LIGHT.gapHalf);
+ assert.equal(seamPanelBounds(19,21)[0],19+SEAM_LIGHT.gapHalf);
+ for(const hybrid of [false,true]){
+  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}),{hybrid});
+  assert.ok(data.seamSpans.length>=12&&data.seamSpans.length%2===0);
+  assert.ok(data.seamSpans.some(x=>Math.abs(x.end-x.start-11.6)<1e-6));
+  assert.ok(data.seamSpans.every(x=>x.end>x.start&&x.end-x.start<=11.60001));
+  for(let i=0;i<data.panels.local.length;i+=2){
+   const f=data.panels.local[i];assert.ok(SEAM_LIGHT.facets.every(u=>Math.abs(f-u)>=SEAM_LIGHT.gapHalf-1e-6),"Panel encroaches seam");
+  }
+  for(const span of data.seamSpans){
+   const verts=data.spine.local.filter((v,i,a)=>i%2===0&&Math.abs(v-span.u)<=SEAM_LIGHT.stripHalf+1e-6&&a[i+1]>=span.start-1e-6&&a[i+1]<=span.end+1e-6);
+   assert.ok(verts.length>=12);
   }
  }
 });

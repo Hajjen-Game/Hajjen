@@ -9,6 +9,11 @@ import {isHybrid} from "./design.mjs";
 export const HEX_RADIUS=2.40;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
+// The old 11.25/18.75 strips were INSIDE broad panel faces. The real
+// joints are 11 and 19; reserve a narrow continuous service groove.
+export const SEAM_LIGHT=Object.freeze({facets:Object.freeze([11,19]),gapHalf:.12,stripHalf:.060,depth:.98,halfLength:5.8,hdrGain:1.65});
+const panelGap=u=>SEAM_LIGHT.facets.includes(u)?SEAM_LIGHT.gapHalf:.035;
+export const seamPanelBounds=(lo,hi)=>[lo+panelGap(lo),hi-panelGap(hi)];
 const mix=(a,b,t)=>a+(b-a)*t;
 const empty=()=>({p:[],c:[],arc:[],uv:[],local:[]});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -27,7 +32,7 @@ export function satinSpillWeights(s,u){
  const crown=Math.exp(-(((u-15)/2.2)**2))*.024;
  const bay=portals.findIndex((p,i)=>i<portals.length-1&&s>=p&&s<portals[i+1]);
  const center=bay<0?portals.at(-1):(portals[bay]+2.9+portals[bay+1]-1.15)/2;
- const marker=Math.exp(-((Math.max(0,Math.abs(s-center)-5.8)/3.2)**2))*Math.exp(-((Math.min(Math.abs(u-11.25),Math.abs(u-18.75))/.83)**2))*.024;
+ const marker=Math.exp(-((Math.max(0,Math.abs(s-center)-SEAM_LIGHT.halfLength)/3.2)**2))*Math.exp(-((Math.min(...SEAM_LIGHT.facets.map(f=>Math.abs(u-f)))/.83)**2))*.024;
  const [lo,hi]=u<15?CONCEPT_HEX_SPAN:RIGHT_HEX_SPAN;
  const ds=Math.max(lo-s,0,s-hi),du=u<15?Math.max(7-u,0,u-9):Math.max(21-u,0,u-23);
  const hex=Math.exp(-((ds/2.6)**2)-((du/.60)**2))*.029;
@@ -96,20 +101,22 @@ export function buildTwinHexData(sample,{hybrid=false}={}){
   return [1+.025*Math.cos(u*1.7),arch,spine];
  };
  let spineSegments=0;
+ const seamSpans=[];
  for(let i=0;i<portals.length-1;i++){
   const a=portals[i]+2.9,b=portals[i+1]-1.15;
   if(b<=a)continue;
   for(const [lo,hi] of groups){
+   const [panelLo,panelHi]=seamPanelBounds(lo,hi);
    // The two feature windows replace these actual broad panels.
    const window=lo===7&&portals[i]===156?CONCEPT_HEX_SPAN:lo===21&&portals[i]===198?RIGHT_HEX_SPAN:null;
    if(window){
-    panelFace(a,window[0]-.15,lo+.035,hi-.035);
-    panelFace(window[1]+.15,b,lo+.035,hi-.035);continue;
+    panelFace(a,window[0]-.15,panelLo,panelHi);
+    panelFace(window[1]+.15,b,panelLo,panelHi);continue;
    }
    const n=Math.ceil((b-a)/22);
    for(let k=0;k<n;k++){
     const start=mix(a,b,k/n)+.13,end=mix(a,b,(k+1)/n)-.13;
-    if(end>start)panelFace(start,end,lo+.035,hi-.035);
+    if(end>start)panelFace(start,end,panelLo,panelHi);
    }
   }
   // Dark recessed crown backing with a moderate broad cyan diffuser and
@@ -124,10 +131,14 @@ export function buildTwinHexData(sample,{hybrid=false}={}){
    surface(spine,start,end,15.46,15.54,.46,[0,0,.16]);
    spineSegments++;
   }
-  // Restrained upper wall markers belong to the concept, not the old
-  // floating guide/fixture family; no crossing lines over the hex fields.
-  const c=(a+b)/2;
-  for(const u of [11.25,18.75])surface(spine,c-5.8,c+5.8,u-.060,u+.060,.90,[0,0,LIGHT_HIERARCHY.sideGain*.80]);
+  // The same side ribbons now occupy the actual continuous panel grooves.
+  // Retain original length/cadence unless a short portal bay needs clipping.
+  // Slight inward clearance above the beveled lips, not above the full wall.
+  const c=(a+b)/2,sa=Math.max(a+.35,c-SEAM_LIGHT.halfLength),sb=Math.min(b-.35,c+SEAM_LIGHT.halfLength);
+  if(sb-sa>=.8)for(const u of SEAM_LIGHT.facets){
+   surface(spine,sa,sb,u-SEAM_LIGHT.stripHalf,u+SEAM_LIGHT.stripHalf,SEAM_LIGHT.depth,[0,0,LIGHT_HIERARCHY.sideGain*.80]);
+   seamSpans.push({u,start:sa,end:sb});
+  }
  }
  // The profile is mirrored about vertex 15. Use a 2-facet tall inset,
  // with large clipped hexes that follow the swept wall, not a flat card.
@@ -165,7 +176,7 @@ export function buildTwinHexData(sample,{hybrid=false}={}){
   const cells=Math.ceil((xhi-xlo)/(1.5*r))*Math.ceil((top-bottom)/pitch);
   cellsPerSide=cells;
  }
- return {panels,spine,hex,arch,fields:2,cellsPerSide,spineSegments};
+ return {panels,spine,hex,arch,fields:2,cellsPerSide,spineSegments,seamSpans};
 }
 export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
  const module=tunnel.modules[0];
@@ -210,7 +221,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
     "vec3 twinSecondary=mix(uTwinSecondaryFrom,uTwinSecondaryTo,twinMix);",
     "vec3 twinHighlight=mix(uTwinHighlightFrom,uTwinHighlightTo,twinMix);",
     "vec3 twinW=diffuseColor.rgb;",
-    i===0?"diffuseColor.rgb=vec3(.008,.011,.019)*twinW.r;":i===1?"diffuseColor.rgb=studioChroma(studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.35),uTwinSourceSat);":i===2?"diffuseColor.rgb=studioChroma(studioHexInlay(vTwinUV,twinHighlight)+uTwinHybrid*studioHexGlass(vTwinUV,twinHighlight),uTwinSourceSat);":"diffuseColor.rgb=studioChroma(studioArchInlay(vTwinUV.x,twinPrimary,uTwinHybrid),uTwinSourceSat);"
+    i===0?"diffuseColor.rgb=vec3(.008,.011,.019)*twinW.r;":i===1?"float seamMarker=1.0-step(.12,min(abs(vTwinLocal.x-11.0),abs(vTwinLocal.x-19.0))); diffuseColor.rgb=studioChroma(studioLinearInlay(vTwinUV,twinSecondary,twinW.b*2.35*mix(1.0,"+SEAM_LIGHT.hdrGain.toFixed(2)+",seamMarker)),uTwinSourceSat);":i===2?"diffuseColor.rgb=studioChroma(studioHexInlay(vTwinUV,twinHighlight)+uTwinHybrid*studioHexGlass(vTwinUV,twinHighlight),uTwinSourceSat);":"diffuseColor.rgb=studioChroma(studioArchInlay(vTwinUV.x,twinPrimary,uTwinHybrid),uTwinSourceSat);"
    ];
    shader.fragmentShader=shader.fragmentShader.replace(color,color+"\n"+terms.join("\n"));
    if(i===0){
@@ -254,7 +265,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-1310-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-1311-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  const conceptGeometry=meshes[0].geometry;
@@ -267,7 +278,41 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    U.uTwinFront.value=p.front;U.uTwinActive.value=p.active;
   }
  };
- return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,
+ // Smoke-test diagnostic on the actual mounted (including deformed Wide)
+ // buffers. Shoot through the road-side view toward three distinct portions
+ // of each selected ribbon. Panel material is DoubleSide; any earlier
+ // panel hit is real geometric occlusion, not a checkbox/uniform assertion.
+ function seamVisibility(){
+  const g=meshes[1].geometry,local=g.getAttribute("twinLocal"),pos=g.getAttribute("position"),arc=g.getAttribute("twinArc");
+  const ray=new THREE.Raycaster(),samples=[];
+  tunnel.root.updateMatrixWorld(true);
+  for(const u of SEAM_LIGHT.facets){
+   const spans=data.seamSpans.filter(x=>x.u===u).sort((a,b)=>Math.abs((a.start+a.end)/2-125)-Math.abs((b.start+b.end)/2-125));
+   const span=spans[0];
+   if(!span)throw Error("Missing seam span");
+   for(const fraction of [.20,.50,.80]){
+    const targetS=mix(span.start,span.end,fraction);let idx=-1,best=Infinity;
+    for(let i=0;i<pos.count;i+=3){
+     const f=(local.getX(i)+local.getX(i+1)+local.getX(i+2))/3;
+     if(Math.abs(f-u)>SEAM_LIGHT.stripHalf+1e-4)continue;
+     const s=(local.getY(i)+local.getY(i+1)+local.getY(i+2))/3;
+     if(s<span.start||s>span.end)continue;
+     const error=Math.abs(s-targetS);if(error<best){best=error;idx=i;}
+    }
+    if(idx<0)throw Error("Missing seam triangle");
+    const point=new THREE.Vector3();
+    for(let j=idx;j<idx+3;j++)point.add(new THREE.Vector3().fromBufferAttribute(pos,j));
+    point.multiplyScalar(1/3).applyMatrix4(meshes[1].matrixWorld);
+    const station=(arc.getX(idx)+arc.getX(idx+1)+arc.getX(idx+2))/3;
+    const origin=positionAt(station-8,0,3.8),from=new THREE.Vector3(origin.x,origin.y,origin.z),delta=point.clone().sub(from),distance=delta.length();
+    ray.set(from,delta.normalize());ray.near=0;ray.far=Math.max(0,distance-.035);
+    const hits=ray.intersectObject(meshes[0],false);
+    samples.push({u,fraction,station,triangle:idx/3,clear:hits.length===0,obstacle:hits[0]?.distance??null});
+   }
+  }
+  return samples;
+ }
+ return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,seamVisibility,
   apply(on,design){
    active=on;hybrid=on&&isHybrid(design.concept);
    U.uTwinHybrid.value=hybrid?1:0;U.uTwinCold.value=hybrid&&design.lights.coldGGX?1:0;U.uTwinWarm.value=hybrid&&design.lights.warmGGX?1:0;
@@ -290,7 +335,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    meshes[2].visible=on&&design.lights.conceptHex;
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
   },
-  stats:()=>({active,stage,hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){for(const o of original)o.m.visible=o.visible;meshes[0].geometry=conceptGeometry;alternateGeometry.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

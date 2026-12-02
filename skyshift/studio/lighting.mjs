@@ -128,7 +128,8 @@ export function installStudioLighting(THREE,root,design,module){
    }else if(role==="road"){
     f=patchRoadIsolation(f);
     if(module&&f.includes("float a93Window=clamp(vA93Window,0.0,1.0);")){
-     const dist=(i,name)=>TUNNEL_PORTALS_0211.filter((_,j)=>j%2===i).map(p=>name+"=min("+name+",abs(vTrackCoord.x-"+(module.start+(p+.61)*module.meters/module.sourceMeters).toFixed(3)+"));").join("\n");
+     const modules=Array.isArray(module)?module:[module];
+     const dist=(i,name)=>modules.flatMap(m=>TUNNEL_PORTALS_0211.filter((_,j)=>j%2===i).map(p=>name+"=min("+name+",abs(vTrackCoord.x-"+(m.start+(p+.61)*m.meters/m.sourceMeters).toFixed(3)+"));")).join("\n");
      f=f.replace("float a93Window=clamp(vA93Window,0.0,1.0);","float a93Window=clamp(vA93Window,0.0,1.0);\nfloat studioRoadKept=10000.0,studioRoadRemoved=10000.0;\n"+dist(0,"studioRoadKept")+"\n"+dist(1,"studioRoadRemoved")+"\na93Window*=mix(1.0,1.0-smoothstep(-1.0,1.0,studioRoadKept-studioRoadRemoved),uStudioHalf);");
     }
     output="if("+any(roles)+"<.5)outgoingLight=vec3(0.0);";
@@ -153,7 +154,7 @@ export function installStudioLighting(THREE,root,design,module){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms,materialUniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1314-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1314-"+role+(role==="road"&&module?"-"+(Array.isArray(module)?module:[module]).map(m=>m.start+":"+m.meters).join(","):"");};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;

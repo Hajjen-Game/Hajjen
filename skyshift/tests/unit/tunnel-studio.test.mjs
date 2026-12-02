@@ -364,7 +364,6 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
 
 import {WIDE_GUIDE_SEAM} from "../../studio/wide-vault.mjs";
 import {wideGuideSpans,buildWideGuideData} from "../../studio/twin-hex.mjs";
-import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
 test("Wide guide remains inside the lower groove, with quiet intervals around every native portal",()=>{
  assert.deepEqual(WIDE_GUIDE_SEAM.facets,[7,23]);
  assert.equal(seamPanelBounds(5,7,true)[1],6.9);

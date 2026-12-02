@@ -401,7 +401,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
  });
  const conceptGeometries=meshes.map(m=>m.geometry),conceptGeometry=conceptGeometries[0];
  // Racing keeps only mounted typed GPU buffers, not alternate lab data.
- if(fixedDesign)for(const a of [data.panels,data.spine,data.hex,data.arch,guideData])for(const k of Object.keys(a))a[k]=[];
+ if(fixedDesign)for(const a of [data.panels,data.spine,data.hex,data.arch,guideData])for(const k of ["p","c","arc","uv","local"])a[k]=[];
  let active=false,stage=0,hybrid=false,obsidian=false,half=false,slash=false,wide=false;
  function restoreObsidian(){if(!obsidian)return;for(const o of nativeObsidian)o.m.visible=o.visible;obsidian=false;}
  const updateWave=wave=>{

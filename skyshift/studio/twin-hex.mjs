@@ -243,12 +243,12 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
  }
  return {panels,spine,hex,arch,fields:inlayBays.length,slashFields:slash?inlayBays.length:0,cellsPerSide,spineSegments,seamSpans};
 }
-export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy){
+export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fixedDesign=null){
  const module=tunnel.modules[0];
  if(tunnel.modules.length!==1||!module)throw Error("Concept 6 needs one mounted Studio module");
  const wideBays=selectWideInlayBays(module,inlayPolicy);
  const frame=createSourceFrameSampler02897(adaptSourcePosition0281(positionAt,module));
- const data=buildTwinHexData(frame),hybridPanels=buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
+ const data=buildTwinHexData(frame,fixedDesign?{hybrid:true,wide:true,slash:fixedDesign.slashPanels,half:fixedDesign.archCadence==="half",wideBays}:undefined),hybridPanels=fixedDesign?null:buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
  const original=[],nativeObsidian=[],nativeCadence=[];
  tunnel.root.traverse(m=>{
   if(!m.isMesh||!m.geometry||!/^(Tunnel \/ CURVED_RIBS|SKYSHIFT 0\.28\.7 \/ original arch foot graphite L mount|SKYSHIFT 0\.28\.1 \/ original joined amber arch feet)$/.test(m.name))return;
@@ -283,10 +283,10 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy){
   g.setAttribute("twinArc",new THREE.Float32BufferAttribute(a.arc.map(s=>module.start+s*module.meters/module.sourceMeters),1));
   g.computeBoundingSphere();return g;
  }
- const alternateGeometry=geometry(hybridPanels,0);
+ const alternateGeometry=hybridPanels?geometry(hybridPanels,0):null;
  const halfIndices=new THREE.BufferAttribute(halfArchIndices(),1);
  const slashGeometries=new Map();
- function ensureWide(slash,half){const key=Number(slash)+2*Number(half);if(!slashGeometries.has(key)){const extra=buildTwinHexData(frame,{hybrid:true,slash,half,wide:true,wideBays});frame.clear();slashGeometries.set(key,[geometry(extra.panels,0),geometry(extra.hex,2)]);}return slashGeometries.get(key);}
+ function ensureWide(slash,half){if(fixedDesign)return [conceptGeometries[0],conceptGeometries[2]];const key=Number(slash)+2*Number(half);if(!slashGeometries.has(key)){const extra=buildTwinHexData(frame,{hybrid:true,slash,half,wide:true,wideBays});frame.clear();slashGeometries.set(key,[geometry(extra.panels,0),geometry(extra.hex,2)]);}return slashGeometries.get(key);}
  let obsidianData=null,obsidianGeometry=null;
  function ensureObsidian(){if(!obsidianGeometry){obsidianData=buildObsidianData(frame);frame.clear();obsidianGeometry=[geometry(obsidianData.panels,0),geometry(obsidianData.spine,1),geometry(obsidianData.arch,3)];}}
  const meshes=[data.panels,data.spine,data.hex,data.arch].map((a,i)=>{
@@ -356,7 +356,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy){
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-1316-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-1316-"+i+"-"+wideBays.map(b=>b.portal).join(",");
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  const conceptGeometries=meshes.map(m=>m.geometry),conceptGeometry=conceptGeometries[0];
@@ -441,6 +441,6 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy){
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
   },
   stats:()=>({active,stage,cadence:{mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:conceptGeometries[3].index?.count??conceptGeometries[3].getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.count,drawn:r.g.index?.count??r.count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
-  dispose(){applyNativeCadence(false);restoreObsidian();for(const o of original)o.m.visible=o.visible;for(let i=0;i<meshes.length;i++)meshes[i].geometry=conceptGeometries[i];alternateGeometry.dispose();for(const g of obsidianGeometry??[])g.dispose();for(const pair of slashGeometries.values())for(const g of pair)g?.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
+  dispose(){applyNativeCadence(false);restoreObsidian();for(const o of original)o.m.visible=o.visible;for(let i=0;i<meshes.length;i++)meshes[i].geometry=conceptGeometries[i];alternateGeometry?.dispose();for(const g of obsidianGeometry??[])g.dispose();for(const pair of slashGeometries.values())for(const g of pair)g?.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

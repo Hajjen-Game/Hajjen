@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.11"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.12"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -185,6 +185,18 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
   await page.locator("#concept-six").click();
  }
+ // New profile uses the same camera and material pipeline on every section.
+ const beforeObsidian=await screenshot("before-obsidian"),obReference=await probe();
+ await page.locator("#concept-obsidian").click();const obImage=await screenshot("obsidian-vault"),ob=await probe();
+ if(!ob.concept.obsidian.active||!ob.concept.obsidian.nativeHidden||ob.concept.obsidian.fixtures!==64||ob.concept.obsidian.whiteFixtures!==32||ob.concept.obsidian.archVisible||ob.concept.obsidian.hexVisible||ob.station!==obReference.station||ob.zone!==obReference.zone||ob.roadVertices!==obReference.roadVertices||!diffPixels(beforeObsidian,obImage))throw Error("Obsidian mounted architecture failed "+JSON.stringify(ob.concept.obsidian));
+ if(section==="entry"){
+  await page.locator("[data-tab=lights]").click();await page.locator("#light-conceptSpine").uncheck();const darkSpine=await screenshot("obsidian-seams-off");if(!diffPixels(obImage,darkSpine))throw Error("Obsidian fixture response missing");await page.locator("#light-conceptSpine").check();
+  await page.locator("#all-off").click();if(peak(await screenshot("obsidian-blackout"))>3)throw Error("Obsidian blackout failed");await page.locator("#normal-lights").click();
+  await page.locator("[data-tab=materials]").click();await page.locator("#material-neonCore").evaluate(el=>{el.value="0";el.dispatchEvent(new Event("input",{bubbles:true}));});if(!diffPixels(obImage,await screenshot("obsidian-core-off")))throw Error("Obsidian core material response missing");
+  await page.locator("#material-neonCore").evaluate(el=>{el.value="1";el.dispatchEvent(new Event("input",{bubbles:true}));});
+  await page.locator("[data-tab=design]").click();
+ }
+ await page.locator("#concept-six").click();const obRestored=await screenshot("obsidian-restored-concept");if((await probe()).concept.obsidian.active||diffPixels(beforeObsidian,obRestored)/beforeObsidian.data.length>1.5)throw Error("Obsidian restore changed Concept 6");
  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("0");
  await page.locator("[data-tab=design]").click();await page.locator("#concept-original").click();
  const restored=await probe();if(restored.design.sourceGain!==baseline.design.sourceGain||JSON.stringify(restored.design.lights)!==JSON.stringify(baseline.design.lights)||JSON.stringify(restored.design.material)!==JSON.stringify(baseline.design.material))throw Error("Original optics changed by concept");

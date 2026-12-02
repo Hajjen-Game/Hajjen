@@ -14,7 +14,7 @@ import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade
 import {installLiveMaterial} from "./live-material.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,HYBRID_ROAD,applyWideReference,STUDIO_VERSION} from "./design.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,isObsidian,OBSIDIAN_UNAVAILABLE,HYBRID_ROAD,applyWideReference,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
@@ -91,9 +91,11 @@ export async function startStudio(){
  function invalidate(){dirty=true;}
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
+  if(isObsidian(d.concept))for(const k of OBSIDIAN_UNAVAILABLE)active.lights[k]=false;
   lightControl.apply(active);
   const twin=isConcept(d.concept),hybrid=isHybrid(d.concept);
   if(d.concept!=="wide-vault")wide.apply(false,d.wide);
+  if(!isObsidian(d.concept))concept.restoreObsidian();
   layout.apply(twin?{openRoof:false,hexWall:false}:d.layout,active.lights.other);
   concept.apply(twin,active);
   wide.apply(d.concept==="wide-vault",d.wide);
@@ -130,13 +132,15 @@ export async function startStudio(){
  }
  function syncLayout(){
   $("open-roof").checked=d.layout.openRoof;$("hex-wall").checked=d.layout.hexWall;
-  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin",isWide=d.concept==="wide-vault";
+  const twin=isConcept(d.concept),hybrid=d.concept==="hybrid-satin",isWide=d.concept==="wide-vault",isOb=isObsidian(d.concept);
+  $("concept-obsidian").setAttribute("aria-pressed",String(isOb));$("obsidian-info").hidden=!isOb;
+  for(const [role,input] of Object.entries(uiLights)){input.disabled=input.dataset.baseDisabled==="1"||(isOb&&OBSIDIAN_UNAVAILABLE.includes(role));input.parentElement.title=isOb&&OBSIDIAN_UNAVAILABLE.includes(role)?"Ingår inte i Obsidian Vault":input.disabled?"Inget sådant aktivt lager i valt avsnitt":"";input.parentElement.parentElement.querySelector("[data-solo]").disabled=input.disabled;}
   $("concept-wide").setAttribute("aria-pressed",String(isWide));$("wide-controls").hidden=!isWide;
   for(const k of Object.keys(WIDE_FIELDS)){$("wide-"+k).value=d.wide[k];$("wide-"+k+"-value").textContent=d.wide[k]+"%";}
   $("concept-six").setAttribute("aria-pressed",String(d.concept==="twin-hex"));$("concept-hybrid").setAttribute("aria-pressed",String(hybrid));$("concept-original").setAttribute("aria-pressed",String(!twin));
-  $("view-label").textContent=isWide?"WIDE VAULT · GEOMETRY LAB":hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
+  $("view-label").textContent=isOb?"OBSIDIAN VAULT · ANGULAR ARCHITECTURE":isWide?"WIDE VAULT · GEOMETRY LAB":hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
   for(const id of ["open-roof","hex-wall","layout-preview","layout-original","layout-focus"])$(id).disabled=twin;
-  $("layout-status").textContent=isWide?"Wide Vault · justerbara proportioner":hybrid?"Hybrid Satin · profilerad metall och selektiva reflektioner":twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
+  $("layout-status").textContent=isOb?"Obsidian Vault · plant tak och integrerade ljuslister":isWide?"Wide Vault · justerbara proportioner":hybrid?"Hybrid Satin · profilerad metall och selektiva reflektioner":twin?"Koncept 6 · dämpad ljusprofil aktiv":d.layout.openRoof||d.layout.hexWall?"Experiment aktivt":"Originalpaneler";
   applyIsolation();
  }
  function switchConcept(id,reset=false){
@@ -151,6 +155,7 @@ export async function startStudio(){
  $("concept-six").onclick=()=>switchConcept("twin-hex");
  $("concept-hybrid").onclick=()=>switchConcept("hybrid-satin");
  $("concept-wide").onclick=()=>switchConcept("wide-vault");
+ $("concept-obsidian").onclick=()=>switchConcept("obsidian-vault");
  $("wide-reference").onclick=()=>{wide.restore();applyWideReference(d);switchConcept("wide-vault");$("zone").value=d.zone;applyWave();$("feedback").textContent="Din Wide Vault-referens återställd. Kamera och tunnelparti bevarade.";};
  for(const k of Object.keys(WIDE_FIELDS)){
   const input=$("wide-"+k),out=$("wide-"+k+"-value");
@@ -193,6 +198,7 @@ export async function startStudio(){
    const label=document.createElement("label");label.className="toggle";label.textContent=labels[role];
    const input=document.createElement("input");input.type="checkbox";input.id="light-"+role;input.checked=d.lights[role];
    input.disabled=!lightControl.counts[role]||(role==="edge"&&!tunnel.policy.straightRanges.some(r=>r.to>section.start&&r.from<section.end))||(role==="grade"&&!grade.pass);
+   input.dataset.baseDisabled=input.disabled?"1":"0";
    if(input.disabled)label.title="Inget sådant aktivt lager i valt avsnitt";
    label.append(input);row.append(label);
    const solo=document.createElement("button");solo.type="button";solo.textContent="Solo";solo.dataset.solo=role;solo.setAttribute("aria-pressed","false");solo.disabled=input.disabled;row.append(solo);
@@ -203,7 +209,7 @@ export async function startStudio(){
  }
  $("normal-lights").onclick=()=>{isolation="normal";applyIsolation();};
  $("all-off").onclick=()=>{isolation=isolation==="off"?"normal":"off";applyIsolation();};
- $("all-on").onclick=()=>{isolation="normal";for(const role of LIGHT_ROLES){d.lights[role]=true;uiLights[role].checked=true;}applyIsolation();};
+ $("all-on").onclick=()=>{isolation="normal";for(const role of LIGHT_ROLES){const available=!(isObsidian(d.concept)&&OBSIDIAN_UNAVAILABLE.includes(role));d.lights[role]=available;uiLights[role].checked=available;}applyIsolation();};
  const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
  const visible=o=>{for(let node=o;node;node=node.parent)if(!node.visible)return false;return true;};
  function inspect(x,y){

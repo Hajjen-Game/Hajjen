@@ -1,6 +1,6 @@
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {WIDE_DEFAULT,normalizeWide} from "./wide-vault.mjs";
-export const STUDIO_VERSION="1.3.11";
+export const STUDIO_VERSION="1.3.12";
 export const SOURCE_ROLES=Object.freeze(["arch","crown","guide","roof","wall","practical","edge","foot"]);
 export const SUBSTRATE_ROLES=Object.freeze(["base","roofBounce","wallBounce","portalBounce","coveBounce"]);
 export const REFLECTION_ROLES=Object.freeze(["coldGGX","warmGGX","pmrem","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]);
@@ -26,7 +26,9 @@ export const CONCEPT_GAIN=.76;
 export const CONCEPT_MATERIAL=Object.freeze({tunnelRoughness:.82,tunnelMetalness:.42,tunnelDirectSpecular:.40,tunnelPmrem:.22,tunnelSaturation:1.12,sourceSaturation:1.12,bloomStrength:.50,bloomRadius:1.0,bloomThreshold:1.08});
 export const HYBRID_MATERIAL=Object.freeze({...CONCEPT_MATERIAL,tunnelRoughness:.69,tunnelMetalness:.56,tunnelDirectSpecular:.55,tunnelPmrem:.48,sourceSaturation:1.20});
 export const HYBRID_ROAD=Object.freeze({native:.32,ceiling:.28,cinematic:.22,arch:1,spill:1});
-export const isHybrid=id=>id==="hybrid-satin"||id==="wide-vault";
+export const isObsidian=id=>id==="obsidian-vault";
+export const OBSIDIAN_UNAVAILABLE=Object.freeze(["guide","roof","wall","practical","foot","base","roofBounce","wallBounce","portalBounce","coveBounce","other","conceptHex","roadArch","roadCeiling"]);
+export const isHybrid=id=>id==="hybrid-satin"||id==="wide-vault"||isObsidian(id);
 export const isConcept=id=>id==="twin-hex"||isHybrid(id);
 function optics(raw={},fallback=defaultDesign()){
  const lights=Object.fromEntries(LIGHT_ROLES.map(k=>[k,typeof raw?.lights?.[k]==="boolean"?raw.lights[k]:fallback.lights[k]]));
@@ -42,7 +44,11 @@ export function hybridPreset(){
  const p=conceptPreset();for(const k of ["pmrem","coldGGX","warmGGX","roadNative","roadCeiling","roadCinematic"])p.lights[k]=true;
  Object.assign(p.material,HYBRID_MATERIAL,HYBRID_ROAD_MATERIAL);return p;
 }
-const preset=id=>isHybrid(id)?hybridPreset():conceptPreset();
+export function obsidianPreset(){
+ const p=hybridPreset();for(const k of [...OBSIDIAN_UNAVAILABLE,"arch","crown","roadCinematic"])p.lights[k]=false;
+ p.sourceGain=.90;Object.assign(p.material,{tunnelRoughness:.57,tunnelMetalness:.68,tunnelDirectSpecular:.65,tunnelPmrem:.52,roadRoughness:.48,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.70,bloomStrength:.46,bloomRadius:1,bloomThreshold:1.08});return p;
+}
+const preset=id=>isObsidian(id)?obsidianPreset():isHybrid(id)?hybridPreset():conceptPreset();
 // Original optics and both alternatives remain independent. Switching
 // retains edits; explicit reset resets only the selected alternative.
 export function selectConcept(design,id,{reset=false}={}){
@@ -66,9 +72,10 @@ export function normalizeDesign(raw={}){
  d.zone=Math.round(bound(raw.zone,0,8,0));
  if(isConcept(raw.concept))d.concept=raw.concept;
  d.wide=normalizeWide(raw.wide);
- for(const id of ["twin-hex","hybrid-satin","wide-vault"])if(id!==d.concept&&raw.variantOptics?.[id])d.variantOptics[id]=optics(raw.variantOptics[id],preset(id));
+ for(const id of ["twin-hex","hybrid-satin","wide-vault","obsidian-vault"])if(id!==d.concept&&raw.variantOptics?.[id])d.variantOptics[id]=optics(raw.variantOptics[id],preset(id));
  for(const k of Object.keys(d.layout))if(typeof raw.layout?.[k]==="boolean")d.layout[k]=raw.layout[k];
  Object.assign(d,optics(raw,isHybrid(d.concept)?{...defaultDesign(),material:{...defaultDesign().material,...HYBRID_ROAD_MATERIAL}}:defaultDesign()));
+ if(isObsidian(d.concept))for(const k of OBSIDIAN_UNAVAILABLE)d.lights[k]=false;
  if(isConcept(d.concept)){
   if(raw.schema===5&&raw.originalOptics){d.originalOptics=optics(raw.originalOptics);}
   else{const id=d.concept;d.concept="original";selectConcept(d,id,{reset:true});}

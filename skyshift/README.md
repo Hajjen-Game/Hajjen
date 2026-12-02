@@ -92,6 +92,10 @@ Studio-only uniform-driven live wall, road, neon and bloom controls, expanded sh
 
 Studio concept side ribbons relocated from panel faces into symmetric longitudinal grooves with narrow clearance, preserved source cadence, locally aligned spill and restrained HDR lift. Existing source batch, light/material controls and Wide deformation retained. Original and production unchanged. [1.3.11 notes](docs/releases/tunnel-studio-1-3-11.md).
 
+## Tunnel Studio 1.3.12 — Obsidian Vault Architecture 1.0
+
+Fifth Studio-only art profile with a genuinely angular swept shell, broad flat roof, chamfered walls, long white/zone-colored recessed fixtures, dark satin surfaces and optional angular cross-beams. Shared material, wave and Velocity Lab pipeline; independent optics and no production changes. [1.3.12 notes](docs/releases/tunnel-studio-1-3-12.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

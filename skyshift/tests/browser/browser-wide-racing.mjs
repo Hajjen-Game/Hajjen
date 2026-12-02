@@ -15,7 +15,7 @@ try{
   const page=await browser.newPage({viewport:{width,height}}),errors=[];
   page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
   await page.addInitScript(m=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>m}),memory);
-  const target="http://127.0.0.1:8886/?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12&visualComfort=soft-satin&tunnelStyle=wide&wideSmoke=1&trackRepairSmoke=1&waveSmoke=1";
+  const target="http://127.0.0.1:8886/?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12&visualComfort=soft-satin&tunnelStyle=wide&wideSmoke=1&trackRepairSmoke=1&waveSmoke=1&vaultJumpSmoke=1";
   console.log("Wide racing WebGL",memory);
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});

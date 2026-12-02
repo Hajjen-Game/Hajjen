@@ -104,6 +104,10 @@ Wide Vault experiment: alternating illuminated arches with all original foot sou
 
 Wide-only correction: lower slash fields occupy the opposite wall at exactly the corresponding hex stations. Half cadence filters complete native rib, foot mount and emitter groups, fills exposed panel slots and gates local portal/road response. Full restores original batches. Static PMREM remains a shared approximation. [1.3.14 notes](docs/releases/tunnel-studio-1-3-14.md).
 
+## Tunnel Studio 1.3.15 — Continuous Wall Inlays
+
+Wide Vault repeats one matched hex and opposite lower five-stroke field in each native bay. Existing field dimensions, alternating side orientation, palette and arch cadence are unchanged. Studio only. [1.3.15 notes](docs/releases/tunnel-studio-1-3-15.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

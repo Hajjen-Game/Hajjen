@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.11");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.12");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -269,4 +269,28 @@ test("Integrated side strips sit in both actual panel gaps, preserve lengths and
    assert.ok(verts.length>=12);
   }
  }
+});
+
+import {OBSIDIAN_PROFILE,OBSIDIAN_STYLE,obsidianPoint,buildObsidianData} from "../../studio/obsidian-vault.mjs";
+import {obsidianPreset,OBSIDIAN_UNAVAILABLE} from "../../studio/design.mjs";
+test("Obsidian has an actual mirrored flat polygonal roof, continuous road shoulders and independent recessed strips",()=>{
+ assert.equal(OBSIDIAN_PROFILE[0][1],-12.25);assert.equal(OBSIDIAN_PROFILE.at(-1)[1],12.25);
+ for(let i=0;i<OBSIDIAN_PROFILE.length;i++){
+  const a=OBSIDIAN_PROFILE[i],b=OBSIDIAN_PROFILE.at(-1-i);assert.ok(Math.abs(a[1]+b[1])<1e-9);assert.equal(a[2],b[2]);
+ }
+ for(const f of [4,5])for(const t of [0,.25,.5,1])assert.equal(obsidianPoint(f,t)[1],25);
+ assert.equal(OBSIDIAN_STYLE.flatRoofWidth,34);
+ const data=buildObsidianData((s,x,y)=>({x,y,z:s}));assert.equal(data.fixtures.length,64);assert.equal(data.fixtures.filter(f=>f.white).length,32);
+ assert.ok(data.shellQuads>2000);assert.ok(data.panels.p.length/9<50000);
+ for(const a of [data.panels,data.spine,data.arch]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.ok(a.p.every(Number.isFinite));assert.equal(a.arc.length,a.p.length/3);assert.equal(a.local.length,a.arc.length*2);}
+ assert.ok(data.fixtures.every(f=>f.end-f.start>15&&f.lo>0&&f.hi<1));
+ assert.ok(OBSIDIAN_STYLE.fixtureDepth>OBSIDIAN_STYLE.face);
+});
+test("Obsidian settings persist independently from all prior profiles and respect unavailable native roles",()=>{
+ const d=defaultDesign();selectConcept(d,"wide-vault");d.wide.width=120;d.material.tunnelRoughness=.73;
+ selectConcept(d,"obsidian-vault");assert.equal(d.lights.arch,false);assert.equal(d.lights.crown,false);assert.equal(d.lights.conceptSpine,true);assert.ok(OBSIDIAN_UNAVAILABLE.every(k=>!d.lights[k]));
+ d.material.tunnelRoughness=.31;selectConcept(d,"wide-vault");assert.equal(d.wide.width,120);assert.equal(d.material.tunnelRoughness,.73);
+ const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"obsidian-vault");assert.equal(saved.material.tunnelRoughness,.31);
+ selectConcept(saved,"obsidian-vault",{reset:true});assert.equal(saved.material.tunnelRoughness,obsidianPreset().material.tunnelRoughness);
+ assert.equal(saved.variantOptics["wide-vault"].material.tunnelRoughness,.73);
 });

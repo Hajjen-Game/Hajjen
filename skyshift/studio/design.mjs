@@ -1,6 +1,6 @@
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {WIDE_DEFAULT,normalizeWide} from "./wide-vault.mjs";
-export const STUDIO_VERSION="1.3.9";
+export const STUDIO_VERSION="1.3.10";
 export const SOURCE_ROLES=Object.freeze(["arch","crown","guide","roof","wall","practical","edge","foot"]);
 export const SUBSTRATE_ROLES=Object.freeze(["base","roofBounce","wallBounce","portalBounce","coveBounce"]);
 export const REFLECTION_ROLES=Object.freeze(["coldGGX","warmGGX","pmrem","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]);
@@ -16,9 +16,11 @@ export function isolatedDesign(design,mode="normal"){
  return d;
 }
 export const SECTIONS=Object.freeze([{id:"entry",label:"Vault · 0–340 m",start:0,end:340},{id:"bend",label:"Vault · 340–680 m",start:340,end:680},{id:"jump",label:"Vault · jump chamber",start:1020,end:1360}]);
-export const MATERIAL_FIELDS=Object.freeze({tunnelRoughness:[.1,1],tunnelMetalness:[0,1],tunnelDirectSpecular:[0,1],tunnelPmrem:[0,1],tunnelSaturation:[.5,1.8],sourceSaturation:[.5,1.8],bloomStrength:[0,1.5],bloomRadius:[.5,2],bloomThreshold:[.5,1.6]});
+export const MATERIAL_FIELDS=Object.freeze({tunnelRoughness:[.1,1],tunnelMetalness:[0,1],tunnelDirectSpecular:[0,1],tunnelPmrem:[0,1],tunnelSaturation:[.5,1.8],sourceSaturation:[.5,1.8],bloomStrength:[0,1.5],bloomRadius:[.5,2],bloomThreshold:[.5,1.6],roadRoughness:[.1,1],roadMetalness:[0,1],roadDirectSpecular:[0,1.5],roadIndirectSpecular:[0,1.5],roadSaturation:[.5,1.8],neonCore:[0,2],neonHalo:[0,2]});
+export const HYBRID_ROAD_MATERIAL=Object.freeze({roadRoughness:.55,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.70});
+const EXTRA_DEFAULT=Object.freeze({neonCore:1,neonHalo:1});
 const bound=(n,min,max,fallback)=>typeof n==="number"&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
-export function defaultDesign(){return {schema:5,studio:STUDIO_VERSION,base:"soft-satin-0.30.10.1",section:"entry",zone:0,concept:"original",originalOptics:null,variantOptics:{},wide:{...WIDE_DEFAULT},layout:{openRoof:false,hexWall:false},lights:Object.fromEntries(LIGHT_ROLES.map(k=>[k,true])),sourceGain:1,material:Object.fromEntries(Object.keys(MATERIAL_FIELDS).map(k=>[k,SOFT_SATIN_03101[k]]))};}
+export function defaultDesign(){return {schema:5,studio:STUDIO_VERSION,base:"soft-satin-0.30.10.1",section:"entry",zone:0,concept:"original",originalOptics:null,variantOptics:{},wide:{...WIDE_DEFAULT},layout:{openRoof:false,hexWall:false},lights:Object.fromEntries(LIGHT_ROLES.map(k=>[k,true])),sourceGain:1,material:Object.fromEntries(Object.keys(MATERIAL_FIELDS).map(k=>[k,EXTRA_DEFAULT[k]??SOFT_SATIN_03101[k]]))};}
 export const CONCEPT_OFF=Object.freeze(["guide","roof","wall","practical","roofBounce","wallBounce","portalBounce","coveBounce","coldGGX","warmGGX","pmrem","roadNative","roadCeiling","roadCinematic","other"]);
 export const CONCEPT_GAIN=.76;
 export const CONCEPT_MATERIAL=Object.freeze({tunnelRoughness:.82,tunnelMetalness:.42,tunnelDirectSpecular:.40,tunnelPmrem:.22,tunnelSaturation:1.12,sourceSaturation:1.12,bloomStrength:.50,bloomRadius:1.0,bloomThreshold:1.08});
@@ -38,7 +40,7 @@ export function conceptPreset(){
 }
 export function hybridPreset(){
  const p=conceptPreset();for(const k of ["pmrem","coldGGX","warmGGX","roadNative","roadCeiling","roadCinematic"])p.lights[k]=true;
- Object.assign(p.material,HYBRID_MATERIAL);return p;
+ Object.assign(p.material,HYBRID_MATERIAL,HYBRID_ROAD_MATERIAL);return p;
 }
 const preset=id=>isHybrid(id)?hybridPreset():conceptPreset();
 // Original optics and both alternatives remain independent. Switching
@@ -66,14 +68,21 @@ export function normalizeDesign(raw={}){
  d.wide=normalizeWide(raw.wide);
  for(const id of ["twin-hex","hybrid-satin","wide-vault"])if(id!==d.concept&&raw.variantOptics?.[id])d.variantOptics[id]=optics(raw.variantOptics[id],preset(id));
  for(const k of Object.keys(d.layout))if(typeof raw.layout?.[k]==="boolean")d.layout[k]=raw.layout[k];
- Object.assign(d,optics(raw));
+ Object.assign(d,optics(raw,isHybrid(d.concept)?{...defaultDesign(),material:{...defaultDesign().material,...HYBRID_ROAD_MATERIAL}}:defaultDesign()));
  if(isConcept(d.concept)){
   if(raw.schema===5&&raw.originalOptics){d.originalOptics=optics(raw.originalOptics);}
   else{const id=d.concept;d.concept="original";selectConcept(d,id,{reset:true});}
  }
  return d;
 }
-export function materialProfile(design){const d=normalizeDesign(design);return {...SOFT_SATIN_03101,...d.material,...(isHybrid(d.concept)?{roadRoughness:.55,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.70}: {})};}
+export function materialProfile(design){const {neonCore,neonHalo,...material}=normalizeDesign(design).material;return {...SOFT_SATIN_03101,...material};}
+// Exact active optics and geometry from the owner-exported 1.3.9 JSON (5).
+// Keep current section/camera and inactive profiles; reference selects Z08.
+export function applyWideReference(d){
+ selectConcept(d,"wide-vault");d.zone=7;d.wide={width:120,height:85,flat:30};d.layout={openRoof:false,hexWall:false};
+ d.lights=Object.fromEntries(LIGHT_ROLES.map(k=>[k,!["guide","roof","wall","practical","roofBounce","coveBounce","other"].includes(k)]));
+ d.sourceGain=1.2;d.material={...hybridPreset().material,tunnelRoughness:.69,tunnelMetalness:.56,tunnelDirectSpecular:.55,tunnelPmrem:.48,tunnelSaturation:1.12,sourceSaturation:1.2,bloomStrength:.5,bloomRadius:1,bloomThreshold:1.08};return d;
+}
 export const STORAGE_KEY="skyshift-tunnel-studio-1-design";
 export function readDesign(storage){try{return normalizeDesign(JSON.parse(storage?.getItem(STORAGE_KEY)??"null"));}catch{return defaultDesign();}}
 export function saveDesign(storage,design){try{if(!storage)return false;storage.setItem(STORAGE_KEY,JSON.stringify(normalizeDesign(design)));return true;}catch{return false;}}

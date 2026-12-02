@@ -11,10 +11,10 @@ import {createSmartPremiumTrackMaterial,selectFidelityProfile} from "../core/vis
 import {createSharedOpticalContext,installSharedRoadOptics} from "../tunnel/shared-optical-assembly.mjs";
 import {createNeonPipeline} from "../rendering/neon-v0111.mjs";
 import {installUnifiedCinematicGrade} from "../rendering/unified-cinematic-grade-v0220p4.mjs";
-import {installSatinComfort0310} from "../rendering/cinematic-satin-comfort-v0310.mjs";
+import {installLiveMaterial} from "./live-material.mjs";
 import {LUMINANCE} from "../rendering/luminance-v0331.mjs";
 import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
-import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,HYBRID_ROAD,STUDIO_VERSION} from "./design.mjs";
+import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,HYBRID_ROAD,applyWideReference,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
@@ -29,7 +29,7 @@ const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:
  conceptSurface:"Koncept 6 · breda paneler",conceptSpine:"Koncept 6 · takkanal / övre sidoljus",conceptHex:"Koncept 6 · hexagonljus",
  roadBase:"Väg · diffus bas",roadEmission:"Väg · guide/boost/våg-emission",other:"Övriga meshlager",bloom:"Bloom",grade:"Cinematic grade"};
 const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Koncept 6",CONCEPT_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
-const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel"};
+const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel",roadRoughness:"Golv · roughness",roadMetalness:"Golv · metalness",roadDirectSpecular:"Golv · direkt reflektion",roadIndirectSpecular:"Golv · bred reflektion (kantspill)",roadSaturation:"Golv · färgmättnad",neonCore:"Neon · kärnintensitet",neonHalo:"Neon · lokal halo"};
 export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
  const q=new URLSearchParams(location.search);
@@ -83,6 +83,7 @@ export async function startStudio(){
  const layout=installStudioLayout(THREE,tunnel,sourcePositionAt,{lowMemory});
  const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength);
  lightControl=installStudioLighting(THREE,world,d);
+ comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed
  // extra clearance remains intact. No changes to the production sampler.
  const wide=installWideVault(tunnel.root,positionAt,tunnel.modules[0],{sectionWeight:s=>1-chamberBlend(s)});
@@ -112,8 +113,7 @@ export async function startStudio(){
   invalidate();
  }
  function applyMaterial(){
-  comfort?.dispose();comfort=null;
-  if(!classic)comfort=installSatinComfort0310({enabled:true,mode:"soft-satin",tunnel,road:surface.material,pmrem,pipeline,profileOverride:materialProfile(d)});
+  comfort.apply(materialProfile(d),classic,isHybrid(d.concept));
   applyIsolation();
  }
  function applyWave(front=null){
@@ -151,6 +151,7 @@ export async function startStudio(){
  $("concept-six").onclick=()=>switchConcept("twin-hex");
  $("concept-hybrid").onclick=()=>switchConcept("hybrid-satin");
  $("concept-wide").onclick=()=>switchConcept("wide-vault");
+ $("wide-reference").onclick=()=>{wide.restore();applyWideReference(d);switchConcept("wide-vault");$("zone").value=d.zone;applyWave();$("feedback").textContent="Din Wide Vault-referens återställd. Kamera och tunnelparti bevarade.";};
  for(const k of Object.keys(WIDE_FIELDS)){
   const input=$("wide-"+k),out=$("wide-"+k+"-value");
   input.oninput=()=>out.textContent=input.value+"%";
@@ -223,7 +224,7 @@ export async function startStudio(){
  $("inspect-toggle").onclick=()=>{inspecting=!inspecting;controls.enabled=!inspecting;$("inspect-toggle").setAttribute("aria-pressed",String(inspecting));$("inspect-panel").hidden=!inspecting;canvas.style.cursor=inspecting?"crosshair":"";if(inspecting){$("inspect-result").textContent="Tryck på en lampa eller panel. Ett tomt område, till exempel hoppgapet, kan sakna geometri.";lastInspection=null;$("inspect-panel").closest("aside").scrollTop=0;}};
  $("inspect-close").onclick=()=>{if(inspecting)$("inspect-toggle").click();};
  canvas.addEventListener("pointerup",e=>{if(inspecting)inspect(e.clientX,e.clientY);});
- const materialInputs={};for(const [k,[min,max]] of Object.entries(MATERIAL_FIELDS)){const label=document.createElement("label");label.className="range";label.textContent=fields[k];const out=document.createElement("output"),input=document.createElement("input");input.id="material-"+k;input.type="range";input.min=min;input.max=max;input.step=".01";input.value=d.material[k];out.textContent=d.material[k].toFixed(2);label.append(out,input);$("materials").append(label);materialInputs[k]={input,out};input.oninput=()=>out.textContent=Number(input.value).toFixed(2);input.onchange=()=>{d.material[k]=Number(input.value);classic=false;$("classic").setAttribute("aria-pressed","false");applyMaterial();};}
+ const materialInputs={};for(const group of [["Väggar",["tunnelRoughness","tunnelMetalness","tunnelDirectSpecular","tunnelPmrem","tunnelSaturation"]],["Golv",["roadRoughness","roadMetalness","roadDirectSpecular","roadIndirectSpecular","roadSaturation"]],["Neon",["sourceSaturation","neonCore","neonHalo"]],["Bloom",["bloomStrength","bloomRadius","bloomThreshold"]]]){const heading=document.createElement("h3");heading.textContent=group[0];$("materials").append(heading);for(const k of group[1]){const [min,max]=MATERIAL_FIELDS[k];const label=document.createElement("label");label.className="range";label.textContent=fields[k];const out=document.createElement("output"),input=document.createElement("input");input.id="material-"+k;input.type="range";input.min=min;input.max=max;input.step=".01";input.value=d.material[k];out.textContent=d.material[k].toFixed(2);label.append(out,input);$("materials").append(label);materialInputs[k]={input,out};const update=()=>{out.textContent=Number(input.value).toFixed(2);d.material[k]=Number(input.value);classic=false;$("classic").setAttribute("aria-pressed","false");$("classic").textContent="Jämför Classic";applyMaterial();};input.oninput=update;input.onchange=update;}}
  $("gain").value=d.sourceGain;$("gain-value").textContent=d.sourceGain.toFixed(2);
  $("gain").oninput=()=>{d.sourceGain=Number($("gain").value);$("gain-value").textContent=d.sourceGain.toFixed(2);applyIsolation();};
  for(const x of SECTIONS)$("section").add(new Option(x.label,x.id));$("section").value=d.section;

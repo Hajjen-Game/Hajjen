@@ -84,6 +84,10 @@ Third selectable Studio art profile: preserve Original and Concept 6, reuse the 
 
 Fourth Studio profile with adjustable width, height and roof flattening, reversible cross-section deformation of the mounted shared tunnel and Hybrid Satin optics. Racing deck and production runtime unchanged; extra jump chamber clearance preserved. [1.3.9 notes](docs/releases/tunnel-studio-1-3-9.md).
 
+## Tunnel Studio 1.3.10 — Live Material Lab & Shader Response
+
+Studio-only uniform-driven live wall, road, neon and bloom controls, expanded shader response and owner Wide Vault reference (120/85/30, Z08, gain 1.20). No per-drag shader reinstall or production changes. [1.3.10 notes](docs/releases/tunnel-studio-1-3-10.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

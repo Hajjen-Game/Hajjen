@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.9");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.10");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -206,4 +206,43 @@ test("Wide profile optics and form survive switching and save migration",()=>{
  selectConcept(d,"hybrid-satin");assert.equal(d.material.tunnelRoughness,.63);
  const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"wide-vault");
  assert.equal(saved.wide.width,117);assert.equal(saved.material.tunnelRoughness,.71);assert.equal(saved.lights.pmrem,true);
+});
+
+import {patchLiveMaterial,patchStudioRoadBounce,roadBounceScale} from "../../studio/live-material.mjs";
+import {applyWideReference,MATERIAL_FIELDS,HYBRID_ROAD_MATERIAL} from "../../studio/design.mjs";
+test("Live Material Lab uses stable uniforms in the actual native Satin patch",()=>{
+ const fragment="#include <common>\n#include <lights_physical_fragment>\nvec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;\n#include <opaque_fragment>";
+ for(const [role,names] of [["tunnel",["TunnelRoughness","TunnelMetalness","TunnelDirectSpecular","TunnelSaturation"]],["road",["RoadRoughness","RoadMetalness","RoadDirectSpecular","RoadIndirectSpecular","RoadSaturation"]],["source",["SourceSaturation"]]]){
+  const input=role==="road"?fragment.replace("vec3 totalSpecular =","reflectedLight.directSpecular+=s95Tint*s95Finish*0.19*(0.46+0.54*r263Fresnel);\nvec3 totalSpecular ="):fragment;
+  const f=patchLiveMaterial(input,role);for(const name of names)assert.ok(f.includes("uniform float uLab"+name+";"),name);assert.doesNotMatch(f,/91\.0\d\d/);
+ }
+});
+test("Wide reference restores exact owner active settings and new controls migrate independently",()=>{
+ const d=defaultDesign();d.material.roadMetalness=.23;applyWideReference(d);
+ assert.deepEqual(d.wide,{width:120,height:85,flat:30});assert.equal(d.zone,7);assert.equal(d.sourceGain,1.2);assert.equal(d.lights.roofBounce,false);assert.equal(d.lights.roadArch,true);
+ assert.equal(d.material.neonCore,1);assert.equal(d.material.roadRoughness,.55);
+ const old=JSON.parse(JSON.stringify(d));for(const k of [...Object.keys(HYBRID_ROAD_MATERIAL),"roadSaturation","neonCore","neonHalo"])delete old.material[k];
+ assert.equal(normalizeDesign(old).material.roadRoughness,.55);
+ d.material.neonHalo=.25;d.material.roadMetalness=.41;selectConcept(d,"original");assert.equal(d.material.roadMetalness,.23);
+ selectConcept(d,"wide-vault");assert.equal(d.material.neonHalo,.25);assert.equal(d.material.roadMetalness,.41);
+ assert.ok(Object.keys(MATERIAL_FIELDS).every(k=>Number.isFinite(d.material[k])));
+ assert.deepEqual(normalizeDesign(JSON.parse(JSON.stringify(d))),d);
+});
+
+test("Studio indirect road response preserves default edge spill and separates actual broad and directional contributions",()=>{
+ for(const energy of ["0.13","0.19"]){
+  const before="reflectedLight.directSpecular+=s95Tint*s95Finish*"+energy+"*(0.46+0.54*r263Fresnel);";
+  const f=patchStudioRoadBounce(before);
+  assert.ok(f.includes("directSpecular+=s95Tint*s95Finish*"+energy+"*0.54*r263Fresnel;"));
+  assert.ok(f.includes("indirectSpecular+=s95Tint*s95Finish*"+energy+"*0.46*uLabRoadBounceScale;"));
+  assert.throws(()=>patchStudioRoadBounce(before+before),/ambiguous/);
+ }
+ assert.throws(()=>patchStudioRoadBounce(""),/missing/);
+ for(const [hybrid,direct,indirect] of [[false,.55,.62],[true,.64,.70]]){
+  for(const fresnel of [0,.5,1]){
+   const old=direct*(.46+.54*fresnel);
+   const next=direct*.54*fresnel+indirect*.46*roadBounceScale(hybrid);
+   assert.ok(Math.abs(old-next)<1e-12);
+  }
+ }
 });

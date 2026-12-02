@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.9"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.10"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -162,6 +162,21 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#wide-width").evaluate(el=>{el.value="120";el.dispatchEvent(new Event("change",{bubbles:true}));});
   const wider=await screenshot("wide-vault-120");if((await probe()).wide.profile.width!==120||!diffPixels(wideFrame,wider))throw Error("Wide slider did not alter geometry");
   await page.locator("#wide-reset").click();if((await probe()).wide.profile.width!==110)throw Error("Wide reset failed");
+  // Same real scene, stationary camera and fixed zone. No change event: input alone must render.
+  // Exercise all endpoints in one existing entry run, not extra historical captures.
+  await page.locator("[data-tab=materials]").click();
+  const labBaseline=await probe(),labMetrics={};
+  const setLive=async(k,v)=>page.locator("#material-"+k).evaluate((el,n)=>{el.value=String(n);el.dispatchEvent(new Event("input",{bubbles:true}));},v);
+  const pixelEnergy=(a,b)=>{let sum=0,count=0;for(let i=0;i<a.data.length;i+=4){const d=Math.abs(a.data[i]-b.data[i])+Math.abs(a.data[i+1]-b.data[i+1])+Math.abs(a.data[i+2]-b.data[i+2]);sum+=d;if(d>=9)count++;}return {mean:sum/(a.data.length/4),count};};
+  const captureLive=async()=>PNG.sync.read(Buffer.from((await page.evaluate(()=>window.__skyshiftStudioFrame())).split(",")[1],"base64"));
+  for(const [k,[lo,hi]] of Object.entries({tunnelRoughness:[.1,1],tunnelMetalness:[0,1],tunnelDirectSpecular:[0,1],tunnelPmrem:[0,1],tunnelSaturation:[.5,1.8],sourceSaturation:[.5,1.8],roadRoughness:[.1,1],roadMetalness:[0,1],roadDirectSpecular:[0,1.5],roadIndirectSpecular:[0,1.5],roadSaturation:[.5,1.8],neonCore:[0,2],neonHalo:[0,2],bloomStrength:[0,1.5],bloomRadius:[.5,2],bloomThreshold:[.5,1.6]})){
+   await setLive(k,lo);const a=await captureLive();await setLive(k,hi);const z=await captureLive(),state=await probe(),metric=pixelEnergy(a,z);labMetrics[k]=metric;
+   if(state.design.material[k]!==hi||metric.count<20||metric.mean<.001)throw Error("Live material endpoint not visibly responsive "+k+" "+JSON.stringify(metric));
+   await setLive(k,labBaseline.design.material[k]);
+  }
+  console.log("Live Material Lab pixel metrics",JSON.stringify(labMetrics));
+  const afterLab=await probe();if(JSON.stringify(afterLab.satin.compiled)!==JSON.stringify(labBaseline.satin.compiled)||JSON.stringify(afterLab.concept.compiled)!==JSON.stringify(labBaseline.concept.compiled))throw Error("Material drag recompiled shaders");
+  await page.locator("[data-tab=design]").click();
   await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
   await page.locator("#concept-six").click();
  }

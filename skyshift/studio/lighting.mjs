@@ -80,6 +80,7 @@ export function patchRoadIsolation(fragment){
 }
 export function installStudioLighting(THREE,root,design){
  const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}]]);
+ const materialUniforms={uLabNativeCore:{value:1},uLabNativeHalo:{value:1}};
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
  const entries=[],seen=new Map(),depthBias=[];
  root.traverse(mesh=>{
@@ -106,7 +107,7 @@ export function installStudioLighting(THREE,root,design){
   m.onBeforeCompile=function(shader,renderer){
    old.call(this,shader,renderer);
    if(!shader.fragmentShader.includes(OUT)||!shader.fragmentShader.includes(COMMON))throw Error("Studio source shader anchors unavailable: "+role);
-   let f=shader.fragmentShader.replace(COMMON,COMMON+"\n"+Object.keys(uniforms).map(k=>"uniform float "+k+";").join("\n"));
+   let f=shader.fragmentShader.replace(COMMON,COMMON+"\n"+Object.keys({...uniforms,...materialUniforms}).map(k=>"uniform float "+k+";").join("\n"));
    if(role==="arch-guide"||role==="arch-halo"){
     shader.vertexShader=shader.vertexShader.replace(COMMON,COMMON+"\nattribute float studioCrown;\nvarying float vStudioCrown;").replace(BEGIN,BEGIN+"\nvStudioCrown=studioCrown;");
     f=f.replace(COMMON,COMMON+"\nvarying float vStudioCrown;");
@@ -130,28 +131,31 @@ export function installStudioLighting(THREE,root,design){
    if(role==="arch-halo")output+="\nif(uStudioTwin>.5)discard;";
    // Reuse the native colored foot core/halo alpha and straight edge intensity.
    // Lift HDR radiance, not opacity or the underlying wave color assignment.
-   if(role==="foot")output+="\nif(uStudioTwin>.5){float k=smoothstep(.42,.76,diffuseColor.a);float p=max(.001,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));vec3 hue=outgoingLight/p;outgoingLight=outgoingLight*(1.0+.85*(1.0-k))+k*(hue*2.35+mix(hue,vec3(1.0),.48)*2.70)*uStudioGain;}";
-   if(role==="edge")output+="\nif(uStudioTwin>.5){float p=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));float k=smoothstep(.12,.65,p);vec3 hue=outgoingLight/max(p,.001);outgoingLight=outgoingLight*1.38+k*mix(hue,vec3(1.0),.24)*1.20*uStudioGain;}";
+   if(role==="foot")output+="\nif(uStudioTwin>.5){float k=smoothstep(.42,.76,diffuseColor.a);float p=max(.001,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));vec3 hue=outgoingLight/p;outgoingLight=outgoingLight*(1.0+.85*(1.0-k))*mix(uLabNativeHalo,uLabNativeCore,k)+k*(hue*2.35+mix(hue,vec3(1.0),.48)*2.70)*uStudioGain*uLabNativeCore;}";
+   if(role==="edge")output+="\nif(uStudioTwin>.5){float p=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));float k=smoothstep(.12,.65,p);vec3 hue=outgoingLight/max(p,.001);outgoingLight=outgoingLight*1.38*mix(uLabNativeHalo,uLabNativeCore,k)+k*mix(hue,vec3(1.0),.24)*1.20*uStudioGain*uLabNativeCore;}";
    if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
     if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
     const nearest=TUNNEL_PORTALS_0211.map(p=>"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
     output+="\nif(uStudioTwin>.5&&uStudioRoadSpill>.5&&uStudioFoot>.5){float studioFootD=1000.0;\n"+nearest+"\nfloat side=abs(vNeonLocalSection.x);float floorMask=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,side);float footPool=exp(-pow(studioFootD/4.7,2.0))*exp(-pow(abs(side-22.0)/4.2,2.0))*floorMask;vec3 floorTint=max(rebirthPalette(),vec3(0.0));floorTint/=max(.001,max(floorTint.r,max(floorTint.g,floorTint.b)));outgoingLight+=floorTint*footPool*.145*uStudioGain;}";
    }
+   if(role==="arch-halo")output+="\noutgoingLight*=uLabNativeHalo;";
+   if(["arch-guide","fixture","practical"].includes(role))output+="\noutgoingLight*=uLabNativeCore;";
+   if(role==="foot"||role==="edge")output+="\nif(uStudioTwin<.5)outgoingLight*=mix(uLabNativeHalo,uLabNativeCore,smoothstep(.15,.80,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b))));";
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
-   Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
+   Object.assign(shader.uniforms,uniforms,materialUniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-137-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1310-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;
  function apply(d){
   for(const role of LIGHT_ROLES)uniforms[u(role)].value=d.lights[role]?1:0;
-  uniforms.uStudioGain.value=d.sourceGain;
+  uniforms.uStudioGain.value=d.sourceGain;materialUniforms.uLabNativeCore.value=d.material.neonCore;materialUniforms.uLabNativeHalo.value=d.material.neonHalo;
   uniforms.uStudioTwin.value=isConcept(d.concept)?1:0;
   for(const {m,saved} of depthBias)Object.assign(m,isConcept(d.concept)?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }
  apply(design);
- return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};
+ return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,materialUniforms:Object.fromEntries(Object.entries(materialUniforms).map(([k,v])=>[k,v.value])),uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};
 }
 // Ray inspection uses actual triangle attributes; it reports mesh candidates,
 // not the shader's final pixel contribution (transparent layers may overlap).

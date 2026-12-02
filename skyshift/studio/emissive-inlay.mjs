@@ -15,6 +15,7 @@ vec2 skyshieldHex(vec2 p){
 // low-energy surface envelope. Parameters are shared with geometry/tests.
 export const ARCH_GLOW=Object.freeze({haloWidth:3.20,sigma:.74,coreEnergy:2.20,hotEnergy:3.60,hotWhiteMix:.57,rimEnergy:.42,haloEnergy:.78});
 export const STUDIO_INLAY_GLSL=SKYSHIELD_HEX_GLSL+`
+vec3 studioChroma(vec3 rgb,float gain){return max(vec3(0.0),mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,gain));}
 vec3 studioEnergy(vec3 tint){
  vec3 e=max(tint,vec3(0.0));
  return vec3(.018)+.94*e/max(.001,max(e.r,max(e.g,e.b)));
@@ -37,8 +38,8 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
  float rim=mix(studioCoverage(edge,.031,aa),.124,lod);
  float halo=mix(exp(-pow(edge/.090,2.0)),.22,lod);
  vec3 e=studioEnergy(tint);
- vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo);
- return glass+e*(.47*rim+.48*hot)*2.65+e*.29*halo+mix(e,vec3(1.0),.48)*hot*1.35;
+ vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo*uTwinHalo);
+ return glass+uTwinCore*(e*(.47*rim+.48*hot)*2.65+mix(e,vec3(1.0),.48)*hot*1.35)+e*.29*halo*uTwinHalo;
 }
 // The same source-space core width and phase, on every side/crown facet.
 // Preserve color in the rim, concentrate enough HDR luminance in the
@@ -60,7 +61,7 @@ vec3 studioArchInlay(float s,vec3 tint,float hybrid){
  vec3 e=studioEnergy(tint);
  vec3 originalHot=mix(e,vec3(1.0),${ARCH_GLOW.hotWhiteMix.toFixed(2)})*${ARCH_GLOW.hotEnergy.toFixed(2)}*hot;
  vec3 hybridHot=mix(e,vec3(1.0),.46)*3.95*hot;
- return e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim+${ARCH_GLOW.haloEnergy.toFixed(2)}*halo)+mix(originalHot,hybridHot,hybrid);
+ return uTwinCore*(e*(${ARCH_GLOW.coreEnergy.toFixed(2)}*core+${ARCH_GLOW.rimEnergy.toFixed(2)}*rim)+mix(originalHot,hybridHot,hybrid))+e*${ARCH_GLOW.haloEnergy.toFixed(2)}*halo*uTwinHalo;
 }
 vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  // Separate axis derivatives: a foreshortened segment should not
@@ -71,7 +72,7 @@ vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  vec2 core=vec2(studioCoverage(q.x,.32,aa.x),studioCoverage(q.y,.40,aa.y));
  float halo=exp(-pow(q.y/.37,2.0))*cell.x;
  vec3 e=studioEnergy(tint);
- return vec3(.004,.007,.012)+e*(.52*cell.x*cell.y+.24*halo)*strength+mix(e,vec3(1.0),.28)*core.x*core.y*strength*.85;
+ return vec3(.004,.007,.012)+uTwinCore*(e*.52*cell.x*cell.y*strength+mix(e,vec3(1.0),.28)*core.x*core.y*strength*.85)+e*.24*halo*strength*uTwinHalo;
 }
 `;
 // CPU reference for the same two staggered lattices (test periodicity and bounds).

@@ -18,6 +18,7 @@ import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
 import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,isObsidian,OBSIDIAN_UNAVAILABLE,HYBRID_ROAD,applyWideReference,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
+import {wideRacingDesign,wideInlayPolicy} from "../tunnel/wide-racing-profile.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
 import {installWideVault,WIDE_DEFAULT,WIDE_FIELDS,normalizeWide} from "./wide-vault.mjs";
@@ -35,6 +36,7 @@ export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
  const q=new URLSearchParams(location.search);
  const d=readDesign(storage);
+ if(q.get("profile")==="wide-racing")Object.assign(d,wideRacingDesign());
  if(SECTIONS.some(s=>s.id===q.get("section")))d.section=q.get("section");
  const section=SECTIONS.find(s=>s.id===d.section),lowMemory=q.get("quality")==="low"||(q.get("quality")!=="high"&&Number(navigator.deviceMemory??4)<=4);
  const canvas=$("canvas"),view=$("viewport");
@@ -85,13 +87,7 @@ export async function startStudio(){
  // The authored elevation interpolator is constant exactly on equal-height
  // intervals. Only use those intervals, with the entire jump approach and
  // chamber excluded even when the ordinary elevation is level.
- const flatRanges=VAULT_ELEVATION_KEYS_0270.slice(0,-1).flatMap(([from,y],i)=>{
-  const [to,nextY]=VAULT_ELEVATION_KEYS_0270[i+1];return y===nextY?[{from,to}]:[];
- });
- const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{
-  straightRanges:tunnel.policy.straightRanges,flatRanges,
-  excludedRanges:[{from:Math.min(VAULT_MEGA_JUMP.approachStart,VAULT_MEGA_JUMP.chamberStart),to:VAULT_MEGA_JUMP.chamberEnd}]
- });
+ const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP));
  lightControl=installStudioLighting(THREE,world,d,tunnel.modules[0]);
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed

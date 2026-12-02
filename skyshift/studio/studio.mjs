@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
-import {installConfiguredSharedTunnel} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
+import {installConfiguredSharedTunnel,planTrueSharedTunnel0281} from "../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {installPmremReflectionPipeline0284} from "../tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {createTunnelProfileSampler} from "../tunnel/profile-sampler.mjs";
 import {chamberProfileAt,chamberBlend,VAULT_MEGA_JUMP} from "../tracks/vault/vault-mega-jump.mjs";
@@ -18,7 +18,8 @@ import {newZoneWaveState,ZONE_PALETTES} from "../core/zone-wave-v060.mjs";
 import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECTIONS,LIGHT_ROLES,SOURCE_ROLES,SUBSTRATE_ROLES,REFLECTION_ROLES,ROAD_ROLES,MATERIAL_FIELDS,CONCEPT_ROLES,isolatedDesign,selectConcept,isConcept,isHybrid,isObsidian,OBSIDIAN_UNAVAILABLE,HYBRID_ROAD,applyWideReference,STUDIO_VERSION} from "./design.mjs";
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
-import {installTwinHexConcept} from "./twin-hex.mjs";
+import {wideRacingDesign,wideInlayPolicy,wideBloomBase} from "../tunnel/wide-racing-profile.mjs";
+import {installTwinHexConcept,selectWideInlayPlan} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
 import {installWideVault,WIDE_DEFAULT,WIDE_FIELDS,normalizeWide} from "./wide-vault.mjs";
 import {installVelocityLab,advancePreview,previewDelta} from "./velocity-lab.mjs";
@@ -35,6 +36,7 @@ export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
  const q=new URLSearchParams(location.search);
  const d=readDesign(storage);
+ if(q.get("profile")==="wide-racing"){selectConcept(d,"wide-vault");Object.assign(d,wideRacingDesign(),{zone:6});}
  if(SECTIONS.some(s=>s.id===q.get("section")))d.section=q.get("section");
  const section=SECTIONS.find(s=>s.id===d.section),lowMemory=q.get("quality")==="low"||(q.get("quality")!=="high"&&Number(navigator.deviceMemory??4)<=4);
  const canvas=$("canvas"),view=$("viewport");
@@ -75,7 +77,7 @@ export async function startStudio(){
  }
  // Same approved final bloom calibration, without the game's old station-only
  // fixture names. No fake lamp or synthetic reflection map.
- Object.assign(pipeline.bloom,lowMemory?{strength:.44,radius:.21,threshold:1.38}:{strength:.52,radius:.25,threshold:1.28});
+ Object.assign(pipeline.bloom,wideBloomBase(lowMemory));
  const pmrem=installPmremReflectionPipeline0284(THREE,renderer,scene,world,{enabled:true,track:"vault",lowMemory,trackLength:CIRCUIT.lapLength,positionAt,ship:null,tunnel,requireShip:false});
  if(!pmrem.active)throw Error(pmrem.stats().reason);
  tunnel.setCinematicMetalComparison({contrast:1,strips:1});roadOptics.finish?.setComparison?.({road:1});
@@ -85,13 +87,9 @@ export async function startStudio(){
  // The authored elevation interpolator is constant exactly on equal-height
  // intervals. Only use those intervals, with the entire jump approach and
  // chamber excluded even when the ordinary elevation is level.
- const flatRanges=VAULT_ELEVATION_KEYS_0270.slice(0,-1).flatMap(([from,y],i)=>{
-  const [to,nextY]=VAULT_ELEVATION_KEYS_0270[i+1];return y===nextY?[{from,to}]:[];
- });
- const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{
-  straightRanges:tunnel.policy.straightRanges,flatRanges,
-  excludedRanges:[{from:Math.min(VAULT_MEGA_JUMP.approachStart,VAULT_MEGA_JUMP.chamberStart),to:VAULT_MEGA_JUMP.chamberEnd}]
- });
+ const inlayPolicy=wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
+ const fullPlan=selectWideInlayPlan(planTrueSharedTunnel0281(CIRCUIT.lapLength),inlayPolicy);
+ const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{...inlayPolicy,selectedBays:fullPlan.get(section.start)});
  lightControl=installStudioLighting(THREE,world,d,tunnel.modules[0]);
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed

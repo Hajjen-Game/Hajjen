@@ -78,7 +78,11 @@ const studioHtml=await readFile(join(dist,'studio','index.html'),'utf8');
 assert.match(studioHtml,/SKYSHIFT TUNNEL STUDIO/);
 assert.ok(report.studioGraph.modules.some(m=>m.endsWith('/tunnel/true-shared-tunnel-renderer-v0281.mjs')));
 assert.ok(!report.studioGraph.modules.some(m=>/\/game-v0210\.mjs|\/core\/race-lifecycle\.mjs|\/core\/race-session\.mjs/.test(m)));
-assert.ok(!report.graph.modules.some(m=>m.includes('/studio/')),'game never loads Studio');
+assert.ok(!report.graph.modules.some(m=>m.includes('/studio/')),'game never loads Studio UI');
+for(const name of ['tunnel/art/twin-hex.mjs','tunnel/art/wide-vault.mjs','tunnel/wide-racing-profile.mjs']){
+ assert.ok(report.graph.modules.some(m=>m.endsWith('/'+name)),name+' shared with race');
+ assert.ok(report.studioGraph.modules.some(m=>m.endsWith('/'+name)),name+' shared with Studio');
+}
 for(const m of studioHtml.matchAll(/(?:src|href)="(\.\/bundles\/[^"]+)"/g))assert.ok((await stat(resolve(dist,'studio',m[1]))).size>0);
 assert.ok(report.graph.modules.every(x=>!/(?:^|\/)(?:tests|docs|previews)\//.test(x)));
 for(const f of report.files){

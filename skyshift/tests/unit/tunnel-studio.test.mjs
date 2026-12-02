@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.14");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.15");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -326,4 +326,27 @@ test("Wide cadence and slash layout migrate, persist and never affect Obsidian o
  const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"wide-vault");assert.equal(saved.archCadence,"full");assert.equal(saved.slashPanels,true);assert.equal(saved.lights.conceptSlash,false);
  selectConcept(saved,"wide-vault",{reset:true});assert.equal(saved.archCadence,widePreset().archCadence);assert.equal(saved.lights.conceptSlash,true);
  applyWideReference(saved);assert.equal(saved.archCadence,"full");assert.equal(saved.slashPanels,false);assert.equal(saved.lights.conceptSlash,false);
+});
+
+import {WIDE_INLAY_BAYS} from "../../studio/twin-hex.mjs";
+test("Wide has one original-size opposite inlay pair in every native bay",()=>{
+ const sample=(s,x,y)=>({x,y,z:s});
+ const full=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true});
+ const half=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,half:true});
+ const noSlash=buildTwinHexData(sample,{hybrid:true,wide:true,half:true});
+ const original=buildTwinHexData(sample,{hybrid:true});
+ assert.equal(WIDE_INLAY_BAYS.length,9);assert.equal(full.fields,9);assert.equal(full.slashFields,9);
+ assert.deepEqual(half.hex,full.hex);assert.deepEqual(full.arch,original.arch);assert.deepEqual(full.spine,original.spine);
+ assert.equal(noSlash.fields,9);assert.equal(noSlash.slashFields,0);assert.deepEqual(noSlash.hex.p,full.hex.p.slice(0,noSlash.hex.p.length));
+ assert.deepEqual(WIDE_INLAY_BAYS.find(x=>x.portal===156).span,CONCEPT_HEX_SPAN);
+ assert.deepEqual(WIDE_INLAY_BAYS.find(x=>x.portal===198).span,RIGHT_HEX_SPAN);
+ const seen=new Map(WIDE_INLAY_BAYS.map(b=>[b.portal,[0,0]]));
+ for(let i=0;i<full.hex.arc.length;i++){
+  const s=full.hex.arc[i],u=full.hex.local[i*2],tag=full.hex.c[i*3+1];
+  const b=WIDE_INLAY_BAYS.find(({span:[a,z]})=>s>=a+1-1e-8&&s<=z-1+1e-8);assert.ok(b);
+  const side=tag?-b.hexSide:b.hexSide;const lo=tag?(side<0?5:23):(side<0?7:21);
+  assert.ok(u>lo&&u<lo+2);seen.get(b.portal)[tag]++;
+ }
+ assert.ok([...seen.values()].every(([hex,slash])=>hex>0&&slash>0));
+ assert.ok(full.hex.p.length/9<5000);assert.ok(full.panels.p.length/9<50000);
 });

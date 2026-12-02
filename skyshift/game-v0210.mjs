@@ -150,7 +150,7 @@ import {SHARED_LIGHT_0282} from "./tunnel/shared-road-ship-light-v0282.mjs";
 import {createSharedOpticalContext,installSharedOpticalShip,installSharedRoadOptics,finalizeSharedOptics} from "./tunnel/shared-optical-assembly.mjs";
 import {emissiveTunnelMode} from "./tunnel/emissive-tunnel-experiment-v0309.mjs";
 import {satinComfortEnabled0310,satinComfortMode0310,zoneGeometryEnabled0311,sourceClarityEnabled03111,installSatinComfort0310} from "./rendering/cinematic-satin-comfort-v0310.mjs";
-import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312,CURRENT_RACE_PRESENTATION} from "./tracks/shared/production-catalog.mjs";
+import {surfaceFinishEnabled02898,vaultPolishEnabled02899,curveDeckCleanupEnabled028910,authoritativeDeckEnabled028911,PRODUCTION_TRACK,selectProductionCourse,hyperRecordConfig,jumpReleaseAtLeast,raceProgressEnabled0312,CURRENT_RACE_PRESENTATION,wideVaultPreviewEnabled} from "./tracks/shared/production-catalog.mjs";
 import {PMREM_0284,readPmremRelease0284}
  from "./tunnel/pmrem-reflection-pipeline-v0284.mjs";
 import {VAULT_LIGHT_SEAL_0270,vaultLightLevels0270}
@@ -254,9 +254,10 @@ import * as timeTrialAPI from "./core/time-trial-v0160.mjs";
 import {createTimeTrialAPI} from "./core/time-trial.mjs";
 import {readPilotMedal0312,recordPilotMedal0312,pilotMedalText0312} from "./core/pilot-medals-v0312.mjs";
 const raceProgress0312=raceProgressEnabled0312(location.search);
-const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift(),raceProgress0312)):timeTrialAPI;
+const widePreview0310=wideVaultPreviewEnabled(location.search),medalCourse0310=widePreview0310?"wide":isRift();
+const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift(),raceProgress0312,widePreview0310)):timeTrialAPI;
 const {formatTrialTime,formatTrialDelta,updateGhostDelta,ghostAudit}=raceTimeTrialAPI;
-const raceBestKey=raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
+const raceBestKey=widePreview0310?"skyshift-zone-wave-best-wide-vault-0310":raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
 import {createRaceSession,readLegacyRaceBest,updateLegacyRaceBest} from "./core/race-session.mjs";
 import {GHOST_VISUAL_0130,createPersonalGhostVisual}
  from "./ui/ghost-visual-v0130.mjs";
@@ -756,7 +757,7 @@ const runtimeLifetime=createRuntimeLifetime({
   sceneReady=false;
   const cleanup=[()=>clearTimeout(uiState.bannerTimeout),()=>clearTimeout(uiState.toastTimeout),
    ()=>fullscreenController?.destroy(),()=>clearInput(),
-   ()=>{if(!contextLost)gpuClock?.reset();},()=>satinComfort0310?.dispose?.(),()=>pmremPipeline?.dispose?.(),
+   ()=>{if(!contextLost)gpuClock?.reset();},()=>wideRacing0310?.dispose?.(),()=>satinComfort0310?.dispose?.(),()=>pmremPipeline?.dispose?.(),
    ()=>releaseShip(),()=>ghostVisual?.dispose?.(),()=>sharedTunnelRuntime?.dispose?.(),
    ()=>releaseRemainingScene(),()=>{if(velocityExperience)velocityCinematography?.dispose?.();},()=>neonPipeline?.dispose?.(),()=>renderer?.dispose?.(),()=>perfPanel?.remove(),()=>shieldArcs?.dispose()];
   for(const release of cleanup)try{release();}catch(error){teardownReport.errors.push(String(error?.message??error));console.warn("SKYSHIFT cleanup",error);}
@@ -767,7 +768,7 @@ let claritySettings=null,fidelityProfile=null,fidelityDirector=null;
 let neonKit,neonPipeline,velocityCinematography=null,unifiedCinematicGrade=null,finalCohesion=null,unifiedMetalLight=null,premiumReflectionFinish=null,fixtureTransport=null,trueRailWall=null,engineLights=[],engineCore,enginePlumes=[],identitySurface,premiumSurface,spaceBackdrop,shadowTunnel,tunnelBlackout,worldLights,bladeTips;
 let cinematicLighting=null,signatureEnvironment=null,cinematicWorld=null,orbitalHero=null;
 let fullTunnelCircuit=null,vaultMaterialParity=null,vaultArchitecture=null,vaultFullLighting=null,sharedTunnelRuntime=null;
-let satinComfort0310=null;
+let satinComfort0310=null,wideRacing0310=null;
 let sharedRoadLight=null,sharedShipLight=null,pmremPipeline=null,cinematicRoadFinish=null,
  sharedStraightEdgeRoad=null,archRoadReflections=null,archLegacyOverlay=null,
  unifiedCeilingRoad=null,unifiedLegacyRoad=null,roadSpill02895=null,curveContinuity02896=null;
@@ -886,7 +887,7 @@ function refreshTrialMenu(){
  UI.trialStatus.classList.toggle("hidden",!best);
  const medalStatus=$("pilot-medal-status");
  medalStatus.classList.toggle("hidden",!raceProgress0312);
- if(raceProgress0312)medalStatus.textContent="PILOT BEST · "+pilotMedalText0312(readPilotMedal0312(fleetStorage(),isRift()));
+ if(raceProgress0312)medalStatus.textContent="PILOT BEST · "+pilotMedalText0312(readPilotMedal0312(fleetStorage(),medalCourse0310));
  UI.pauseGhostToggle.textContent="GHOST "+(raceSession.ghostEnabled?"ON":"OFF");
  UI.pauseGhostToggle.setAttribute("aria-pressed",String(raceSession.ghostEnabled));
  UI.pauseGhostToggle.setAttribute("aria-label",
@@ -1727,7 +1728,12 @@ async function initScene(){
    road:cinematicComponentEnabled0289("cinematicRoad",location.search)?1:0
   }:null
  });
- satinComfort0310=installSatinComfort0310({enabled:satinComfortEnabled0310(location.search),mode:satinComfortMode0310(location.search),tunnel:trueSharedVault,road:premiumSurface.material,pmrem:pmremPipeline,pipeline:neonPipeline});
+ satinComfort0310=installSatinComfort0310({enabled:!widePreview0310&&satinComfortEnabled0310(location.search),mode:satinComfortMode0310(location.search),tunnel:trueSharedVault,road:premiumSurface.material,pmrem:pmremPipeline,pipeline:neonPipeline});
+ if(widePreview0310){
+  const {installWideRacing}=await import("./tunnel/wide-racing-runtime.mjs");
+  wideRacing0310=installWideRacing(THREE,{tunnel:trueSharedVault,positionAt,sourcePositionAt:createTunnelProfileSampler(positionAt,chamberProfileAt),lap:CIRCUIT.lapLength,roadMesh:world.getObjectByName("Zone Ribbon · integrated PBR racing deck"),pmrem:pmremPipeline,pipeline:neonPipeline,grade:unifiedCinematicGrade,roadOptics:{native:sharedRoadLight,arch:archRoadReflections,cove:unifiedCeilingRoad,spill:roadSpill02895,finish:cinematicRoadFinish},initialWave:zoneWave});
+  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>wideRacing0310.stats();
+ }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});
  if(satinComfort0310.active){
   const badge=document.createElement("div");badge.id="satin-comfort-badge";badge.textContent=sourceClarityEnabled03111(location.search)?"0.30.11.1 · SATIN LIGHT":zoneGeometryEnabled0311(location.search)?"0.30.11 · LUMINOUS ZONE":satinComfortMode0310(location.search)==="soft-satin"?"0.30.10.1 · SOFT SATIN":"0.30.10 · SATIN";
@@ -1914,7 +1920,7 @@ async function initScene(){
    premiumSurface?.setWaveState(zoneWave);
    identitySurface?.setWaveState(zoneWave);
    stationWorld?.updateWave?.(zoneWave);
-   sharedTunnelRuntime?.updateWave?.(zoneWave);
+   sharedTunnelRuntime?.updateWave?.(zoneWave);wideRacing0310?.updateWave(zoneWave);
    archRoadReflections?.updateWave?.(zoneWave);
  unifiedCeilingRoad?.updateWave?.(zoneWave);
  roadSpill02895?.updateWave?.(zoneWave);
@@ -2194,7 +2200,7 @@ async function initScene(){
    zoneWave.lastStepSeconds=18.42;
    premiumSurface?.setWaveState(zoneWave);
    identitySurface?.setWaveState(zoneWave);
-   sharedTunnelRuntime?.updateWave?.(zoneWave);
+   sharedTunnelRuntime?.updateWave?.(zoneWave);wideRacing0310?.updateWave(zoneWave);
  archRoadReflections?.updateWave?.(zoneWave);
  unifiedCeilingRoad?.updateWave?.(zoneWave);
  roadSpill02895?.updateWave?.(zoneWave);
@@ -3803,12 +3809,12 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
-  UI.trackName.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
-  UI.topbarTrack.textContent=(isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
+  const displayedRelease=widePreview0310?"0.31.0":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
+  UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
   UI.trackFeatures.textContent=isRift()?"3 × 3,400 M · TWO JUMPS PER LAP · GRIP APEXES":"3 × 3,400 M · MEGA JUMP · GRIP + STEER IN AIR";
-  document.title="SKYSHIFT · "+(isRift()?"Neon Rift · ":"Vault Mega Jump · ")+displayedRelease;
+  document.title="SKYSHIFT · "+(widePreview0310?"Wide Vault · ":isRift()?"Neon Rift · ":"Vault Mega Jump · ")+displayedRelease;
   if(VAULT_COMPACT_ACTIVE)UI.hud.classList.add('hud-compact-0292');
   if(VAULT_JUMP_POLISH_ACTIVE){
    UI.speed.closest(".hud-module").querySelector(".hud-module-heading").textContent="HASTIGHET";
@@ -3903,7 +3909,7 @@ function resetFlight(){
  tunnelInside=false;tunnelEntries=0;tunnelExits=0;
  tunnelSeconds=0;tunnelMaxIntensity=0;
  zoneWave=newZoneWaveState();stationWorld?.updateWave?.(zoneWave);
- sharedTunnelRuntime?.updateWave?.(zoneWave);
+ sharedTunnelRuntime?.updateWave?.(zoneWave);wideRacing0310?.updateWave(zoneWave);
  archRoadReflections?.updateWave?.(zoneWave);
  unifiedCeilingRoad?.updateWave?.(zoneWave);
  roadSpill02895?.updateWave?.(zoneWave);
@@ -3999,11 +4005,11 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(isRift()?"NEON RIFT":"NEON VAULT")+" · "+(raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.31.0":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);
- const rating=raceProgress0312?recordPilotMedal0312(fleetStorage(),isRift(),{won,shield,laps:flight.lapsCompleted}):{medal:null,best:null};
+ const rating=raceProgress0312?recordPilotMedal0312(fleetStorage(),medalCourse0310,{won,shield,laps:flight.lapsCompleted}):{medal:null,best:null};
  card.dataset.medal=rating.medal??"none";
  $("pilot-medal-icon").textContent=["gold","silver","bronze"].includes(rating.medal)?"◈":"◇";
  $("pilot-medal-result").textContent=rating.medal==="clear"?"FULL CLEAR":rating.medal?rating.medal.toUpperCase():won&&!raceProgress0312?"LEGACY CLEAR":"NO MEDAL";
@@ -4264,7 +4270,7 @@ function updatePalette(dt){
  // Every visual material receives the same single-pass presentation view.
  const visualWave=vaultPolish02899?visualWaveView02899(zoneWave,flight.s):zoneWave;
  stationWorld?.updateWave?.(visualWave);
- sharedTunnelRuntime?.updateWave?.(visualWave);
+ sharedTunnelRuntime?.updateWave?.(visualWave);wideRacing0310?.updateWave(visualWave);
  archRoadReflections?.updateWave?.(visualWave);
  unifiedCeilingRoad?.updateWave?.(visualWave);
  roadSpill02895?.updateWave?.(visualWave);
@@ -5046,6 +5052,7 @@ function installControls(){
   if(!TRACKS_0160.some(t=>t.id===selected))return;
   if(selected==="rift"||(selected==="vault"&&isRift())){location.assign(selectProductionCourse(location.href,selected));return;}
   const uri=new URL(location.href);
+  uri.searchParams.delete("tunnelStyle");
   if(selected==="skyline")uri.searchParams.delete("track");
   else uri.searchParams.set("track",selected);
   uri.searchParams.set("v",selected==="vault"?PRODUCTION_TRACK.version:SKYSHIFT_BUILD_VERSION);
@@ -5335,14 +5342,14 @@ try{
     try{
      for(let stage=0;stage<9;stage++){
       const visual={activeCount:0,shaderBaseStage:stage,playerStage:stage,fronts:[-10000,-10000,-10000],lastStepSeconds:flight.elapsed};
-      sharedTunnelRuntime.updateWave(visual);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
+      sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
       result.push({stage,palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
      }
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};
-     sharedTunnelRuntime.updateWave(moving);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
+     sharedTunnelRuntime.updateWave(moving);wideRacing0310?.updateWave(moving);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
      archRoadReflections?.updateWave(moving);unifiedCeilingRoad?.updateWave(moving);roadSpill02895?.updateWave(moving);sharedShipLight?.update(flight.s,moving);
      neonPipeline.render(0);
      return {zones:result,transition:{front,emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};

@@ -4,7 +4,7 @@ export function pilotRating0312(shield,completed){
  if(!completed||!Number.isFinite(shield)||shield<0||shield>100)return null;
  return shield>=80?"gold":shield>=50?"silver":shield>=20?"bronze":"clear";
 }
-const key=rift=>"skyshift-pilot-medal-"+(rift?"rift":"vault")+"-0312";
+const key=rift=>"skyshift-pilot-medal-"+(rift==="wide"?"wide-vault":rift?"rift":"vault")+"-0312";
 export function readPilotMedal0312(storage,rift=false){
  try{const shield=JSON.parse(storage?.getItem(key(rift))??"null");const medal=pilotRating0312(shield,true);return medal?{shield,medal}:null;}catch{return null;}
 }

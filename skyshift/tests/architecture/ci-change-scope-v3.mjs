@@ -7,7 +7,10 @@ const historicalRunnerGroups=new Map();
 for(const row of ledger.prHistoricalJobs)for(const path of row.runners){
  const groups=historicalRunnerGroups.get(path)||new Set();groups.add(row.cohort);historicalRunnerGroups.set(path,groups);
 }
-const currentOnly=p=>/^(?:skyshift\/(?:flight\/|ui\/|core\/|build\/|tracks\/(?:rift|vault|shared|trials)\/|tests\/unit\/|tests\/architecture\/|docs\/|previews\/|styles\/)|skyshift\/(?:game-v0210\.mjs|boot-v0210\.js|index\.html|README\.md)$)/.test(p)||
+// Studio is a consumer of shared runtime modules, not a historical runner.
+// A mixed diff still selects its mapped historical cohorts or fails safe.
+const studioOnly=p=>p.startsWith('skyshift/studio/')||p==='skyshift/tests/browser/browser-tunnel-studio.mjs';
+const currentOnly=p=>studioOnly(p)||/^(?:skyshift\/(?:flight\/|ui\/|core\/|build\/|tracks\/(?:rift|vault|shared|trials)\/|tests\/unit\/|tests\/architecture\/|docs\/|previews\/|styles\/)|skyshift\/(?:game-v0210\.mjs|boot-v0210\.js|index\.html|README\.md)$)/.test(p)||
  p==='skyshift/rendering/road/skyshield-surface.mjs'||p==='skyshift/rendering/true-velocity-motion-blur.mjs';
 function result(groups,tier){
  return {tier,current:true,...Object.fromEntries(COHORTS.map(g=>[g,groups.has(g)]))};

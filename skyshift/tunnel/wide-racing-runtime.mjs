@@ -1,9 +1,9 @@
 // Opt-in adapter. The game and Studio use the same geometry/material builders.
-import {installTwinHexConcept} from "../studio/twin-hex.mjs";
-import {installWideVault} from "../studio/wide-vault.mjs";
-import {installStudioLighting} from "../studio/lighting.mjs";
-import {installLiveMaterial} from "../studio/live-material.mjs";
-import {HYBRID_ROAD} from "../studio/design.mjs";
+import {installTwinHexConcept} from "./art/twin-hex.mjs";
+import {installWideVault} from "./art/wide-vault.mjs";
+import {installStudioLighting} from "./art/lighting.mjs";
+import {installLiveMaterial} from "./art/live-material.mjs";
+import {HYBRID_ROAD} from "./art/design.mjs";
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {wideRacingDesign,wideInlayPolicy,WIDE_RACING_VERSION} from "./wide-racing-profile.mjs";
 import {VAULT_ELEVATION_KEYS_0270} from "../tracks/vault/full-tunnel-layout-v0270.mjs";

@@ -94,7 +94,7 @@ export async function startStudio(){
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed
  // extra clearance remains intact. No changes to the production sampler.
- const wide=installWideVault(tunnel.root,positionAt,tunnel.modules[0],{sectionWeight:s=>1-chamberBlend(s)});
+ const wide=installWideVault(tunnel.root,positionAt,tunnel.modules[0],{sourcePositionAt,sectionWeight:s=>1-chamberBlend(s)});
  let isolation="normal",inspecting=false,lastInspection=null,inspectionAttempts=0;
  function invalidate(){dirty=true;}
  function applyIsolation(){

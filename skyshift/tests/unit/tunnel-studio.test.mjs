@@ -208,12 +208,13 @@ test("Wide profile optics and form survive switching and save migration",()=>{
  assert.equal(saved.wide.width,117);assert.equal(saved.material.tunnelRoughness,.71);assert.equal(saved.lights.pmrem,true);
 });
 
-import {patchLiveMaterial} from "../../studio/live-material.mjs";
+import {patchLiveMaterial,patchStudioRoadBounce,roadBounceScale} from "../../studio/live-material.mjs";
 import {applyWideReference,MATERIAL_FIELDS,HYBRID_ROAD_MATERIAL} from "../../studio/design.mjs";
 test("Live Material Lab uses stable uniforms in the actual native Satin patch",()=>{
  const fragment="#include <common>\n#include <lights_physical_fragment>\nvec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;\n#include <opaque_fragment>";
  for(const [role,names] of [["tunnel",["TunnelRoughness","TunnelMetalness","TunnelDirectSpecular","TunnelSaturation"]],["road",["RoadRoughness","RoadMetalness","RoadDirectSpecular","RoadIndirectSpecular","RoadSaturation"]],["source",["SourceSaturation"]]]){
-  const f=patchLiveMaterial(fragment,role);for(const name of names)assert.ok(f.includes("uniform float uLab"+name+";"),name);assert.doesNotMatch(f,/91\.0\d\d/);
+  const input=role==="road"?fragment.replace("vec3 totalSpecular =","reflectedLight.directSpecular+=s95Tint*s95Finish*0.19*(0.46+0.54*r263Fresnel);\nvec3 totalSpecular ="):fragment;
+  const f=patchLiveMaterial(input,role);for(const name of names)assert.ok(f.includes("uniform float uLab"+name+";"),name);assert.doesNotMatch(f,/91\.0\d\d/);
  }
 });
 test("Wide reference restores exact owner active settings and new controls migrate independently",()=>{
@@ -226,4 +227,22 @@ test("Wide reference restores exact owner active settings and new controls migra
  selectConcept(d,"wide-vault");assert.equal(d.material.neonHalo,.25);assert.equal(d.material.roadMetalness,.41);
  assert.ok(Object.keys(MATERIAL_FIELDS).every(k=>Number.isFinite(d.material[k])));
  assert.deepEqual(normalizeDesign(JSON.parse(JSON.stringify(d))),d);
+});
+
+test("Studio indirect road response preserves default edge spill and separates actual broad and directional contributions",()=>{
+ for(const energy of ["0.13","0.19"]){
+  const before="reflectedLight.directSpecular+=s95Tint*s95Finish*"+energy+"*(0.46+0.54*r263Fresnel);";
+  const f=patchStudioRoadBounce(before);
+  assert.ok(f.includes("directSpecular+=s95Tint*s95Finish*"+energy+"*0.54*r263Fresnel;"));
+  assert.ok(f.includes("indirectSpecular+=s95Tint*s95Finish*"+energy+"*0.46*uLabRoadBounceScale;"));
+  assert.throws(()=>patchStudioRoadBounce(before+before),/ambiguous/);
+ }
+ assert.throws(()=>patchStudioRoadBounce(""),/missing/);
+ for(const [hybrid,direct,indirect] of [[false,.55,.62],[true,.64,.70]]){
+  for(const fresnel of [0,.5,1]){
+   const old=direct*(.46+.54*fresnel);
+   const next=direct*.54*fresnel+indirect*.46*roadBounceScale(hybrid);
+   assert.ok(Math.abs(old-next)<1e-12);
+  }
+ }
 });

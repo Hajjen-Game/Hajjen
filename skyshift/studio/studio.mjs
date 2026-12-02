@@ -29,7 +29,7 @@ const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:
  conceptSurface:"Koncept 6 · breda paneler",conceptSpine:"Koncept 6 · takkanal / övre sidoljus",conceptHex:"Koncept 6 · hexagonljus",
  roadBase:"Väg · diffus bas",roadEmission:"Väg · guide/boost/våg-emission",other:"Övriga meshlager",bloom:"Bloom",grade:"Cinematic grade"};
 const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Koncept 6",CONCEPT_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
-const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel",roadRoughness:"Golv · roughness",roadMetalness:"Golv · metalness",roadDirectSpecular:"Golv · direkt reflektion",roadIndirectSpecular:"Golv · indirekt reflektion",roadSaturation:"Golv · färgmättnad",neonCore:"Neon · kärnintensitet",neonHalo:"Neon · lokal halo"};
+const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel",roadRoughness:"Golv · roughness",roadMetalness:"Golv · metalness",roadDirectSpecular:"Golv · direkt reflektion",roadIndirectSpecular:"Golv · bred reflektion (kantspill)",roadSaturation:"Golv · färgmättnad",neonCore:"Neon · kärnintensitet",neonHalo:"Neon · lokal halo"};
 export async function startStudio(){
  let storage;try{storage=localStorage;}catch{}
  const q=new URLSearchParams(location.search);
@@ -113,7 +113,7 @@ export async function startStudio(){
   invalidate();
  }
  function applyMaterial(){
-  comfort.apply(materialProfile(d),classic);
+  comfort.apply(materialProfile(d),classic,isHybrid(d.concept));
   applyIsolation();
  }
  function applyWave(front=null){

@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.5"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.6"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -89,7 +89,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  }
  if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.50)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
- if(!twin.archProfile.active||!twin.archProfile.footUnchanged||twin.archProfile.coreWidth!==.52||!twin.recessedReveal)throw Error("Unified arch/recess unavailable "+JSON.stringify(twin));
+ if(!twin.archProfile.active||!twin.archProfile.footUnchanged||twin.archProfile.coreWidth!==.52||twin.archProfile.haloWidth!==3.20||twin.archProfile.glow.hotEnergy!==3.60||twin.recessDepth<.40||!twin.recessedReveal)throw Error("Unified arch/recess unavailable "+JSON.stringify(twin));
  if(!twin.beveledPanels||twin.distanceFiltering!=="coverage-lod"||twin.hexSpans[1][0]<=twin.hexSpans[0][1])throw Error("Concept 5 layout missing");
  await page.locator("#back").click();await page.locator("#back").click();await screenshot("concept5-distance");await page.locator("#concept-focus").click();
  const transfer=(await probe()).concept;if(transfer.shader!=="skyshield-0305-surface-transfer"||transfer.wallMaterial!=="MeshPhysicalMaterial"||!transfer.compiled.every(n=>n>0)||!transfer.surfaceUV)throw Error("Emissive transfer/satin shaders not compiled "+JSON.stringify(transfer));
@@ -97,8 +97,14 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  const prism=await screenshot("concept6-prism");
  const diffPixels=(a,b)=>a.data.reduce((d,x,i)=>d+(i%4===3?0:Math.abs(x-b.data[i])),0);
  if(!diffPixels(twinFrame,prism))throw Error("Concept zone color did not change");
- const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-135")throw Error("Concept wave/hierarchy state did not update");
+ const zoneConcept=(await probe()).concept;if(zoneConcept.stage!==7||zoneConcept.lightHierarchy!=="local-satin-136")throw Error("Concept wave/hierarchy state did not update");
  await page.locator("[data-tab=lights]").click();
+ if(section==="entry"){
+  await page.locator("#light-bloom").uncheck();
+  const noBloom=await screenshot("concept6-local-glow-no-bloom");
+  if(!diffPixels(prism,noBloom))throw Error("Existing bloom has no visible contribution in Concept 6");
+  await page.locator("#light-bloom").check();
+ }
  await page.locator("#light-conceptHex").uncheck();const noHex=await screenshot("concept6-hex-spill-off");
  if((await probe()).concept.spillGates.hex!==0||!diffPixels(prism,noHex))throw Error("Hex source and local spill not isolated");
  await page.locator("#light-conceptHex").check();

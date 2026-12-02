@@ -33,12 +33,12 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
  // Thin bright core, distinct saturated rim, broad but low-energy halo.
  float edge=max(0.0,.5-dist);
  float lod=smoothstep(.12,.70,footprint);
- float hot=mix(studioCoverage(edge,.010,aa),.04,lod);
- float rim=mix(studioCoverage(edge,.027,aa),.108,lod);
- float halo=mix(exp(-pow(edge/.072,2.0)),.18,lod);
+ float hot=mix(studioCoverage(edge,.013,aa),.052,lod);
+ float rim=mix(studioCoverage(edge,.031,aa),.124,lod);
+ float halo=mix(exp(-pow(edge/.090,2.0)),.22,lod);
  vec3 e=studioEnergy(tint);
  vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo);
- return glass+e*(.47*rim+.48*hot)*1.42+mix(e,vec3(1.0),.40)*hot*.48;
+ return glass+e*(.47*rim+.48*hot)*2.65+e*.29*halo+mix(e,vec3(1.0),.48)*hot*1.35;
 }
 // The same source-space core width and phase, on every side/crown facet.
 // Preserve color in the rim, concentrate enough HDR luminance in the
@@ -62,7 +62,7 @@ vec3 studioLinearInlay(vec2 p,vec3 tint,float strength){
  vec2 core=vec2(studioCoverage(q.x,.32,aa.x),studioCoverage(q.y,.40,aa.y));
  float halo=exp(-pow(q.y/.37,2.0))*cell.x;
  vec3 e=studioEnergy(tint);
- return vec3(.004,.007,.012)+e*(.47*cell.x*cell.y+.48*core.x*core.y+.055*halo)*strength;
+ return vec3(.004,.007,.012)+e*(.52*cell.x*cell.y+.24*halo)*strength+mix(e,vec3(1.0),.28)*core.x*core.y*strength*.85;
 }
 `;
 // CPU reference for the same two staggered lattices (test periodicity and bounds).

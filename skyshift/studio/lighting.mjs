@@ -128,6 +128,10 @@ export function installStudioLighting(THREE,root,design){
    // The original guide, foot and all their material/color code stay intact.
    if(role==="arch-guide")output+="\nif(uStudioTwin>.5&&vA93Shape>.5)discard;";
    if(role==="arch-halo")output+="\nif(uStudioTwin>.5)discard;";
+   // Reuse the native colored foot core/halo alpha and straight edge intensity.
+   // Lift HDR radiance, not opacity or the underlying wave color assignment.
+   if(role==="foot")output+="\nif(uStudioTwin>.5){float k=smoothstep(.42,.76,diffuseColor.a);float p=max(.001,max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)));vec3 hue=outgoingLight/p;outgoingLight=outgoingLight*(1.0+.85*(1.0-k))+k*(hue*2.35+mix(hue,vec3(1.0),.48)*2.70)*uStudioGain;}";
+   if(role==="edge")output+="\nif(uStudioTwin>.5){float p=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));float k=smoothstep(.12,.65,p);vec3 hue=outgoingLight/max(p,.001);outgoingLight=outgoingLight*1.38+k*mix(hue,vec3(1.0),.24)*1.20*uStudioGain;}";
    if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
     if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
     const nearest=TUNNEL_PORTALS_0211.map(p=>"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
@@ -136,7 +140,7 @@ export function installStudioLighting(THREE,root,design){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-135-"+role;};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-137-"+role;};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;

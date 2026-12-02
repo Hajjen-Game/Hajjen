@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.6");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.7");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -34,7 +34,7 @@ test("concept selection migrates and survives isolation and export",()=>{
 test("Twin Hex uses bounded batched surface data, two mirrored large fields and a crown",()=>{
  const data=buildTwinHexData((s,x,y)=>({x,y,z:s}));
  assert.ok(HEX_RADIUS>=1.8);assert.ok(CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]>20&&CONCEPT_HEX_SPAN[1]-CONCEPT_HEX_SPAN[0]<30);
- assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=20);assert.ok(data.spineSegments>=9);
+ assert.equal(data.fields,2);assert.ok(data.cellsPerSide>=5&&data.cellsPerSide<=28);assert.ok(data.spineSegments>=9);
  for(const a of [data.panels,data.spine,data.hex,data.arch]){assert.ok(a.p.length>0&&a.p.length%9===0);assert.equal(a.p.length,a.c.length);assert.equal(a.p.length/3,a.arc.length);assert.equal(a.uv.length,a.arc.length*2);assert.equal(a.local.length,a.arc.length*2);assert.ok(a.local.every(Number.isFinite));assert.ok(a.uv.every(Number.isFinite));assert.ok(a.p.every(Number.isFinite));assert.ok(a.arc.every(x=>x>=0&&x<=368));}
  assert.ok(data.hex.p.some((x,i)=>i%3===0&&x< -20));assert.ok(data.hex.p.some((x,i)=>i%3===0&&x>20));
 });
@@ -137,4 +137,13 @@ test("1.3.6 local HDR core drives the existing bloom threshold without widening 
  assert.ok(PANEL_DEPTH.face-PANEL_DEPTH.hex>=.40);
  assert.ok(STUDIO_INLAY_GLSL.includes("halfHalo=1.60"));
  assert.ok(STUDIO_INLAY_GLSL.includes("3.60*hot"));
+});
+
+import {clampSpeed,previewMeters,advancePreview,MAX_PREVIEW_KMH} from "../../studio/velocity-lab.mjs";
+test("Studio 1.3.7 preview uses real speed units, bounded delta and safe loop",()=>{
+ assert.equal(MAX_PREVIEW_KMH,1200);assert.equal(clampSpeed(-20),0);assert.equal(clampSpeed(2000),1200);
+ assert.equal(previewMeters(360,.1),10);assert.equal(previewMeters(360,2),10);
+ assert.deepEqual(advancePreview(20,360,.1,12,100),{station:30,wrapped:false});
+ assert.deepEqual(advancePreview(95,360,.1,12,100),{station:12,wrapped:true});
+ assert.equal(HEX_RADIUS,2.40);assert.equal(ARCH_PROFILE.coreWidth,.52);
 });

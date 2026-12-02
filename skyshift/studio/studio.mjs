@@ -19,6 +19,7 @@ import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {installTwinHexConcept} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
+import {installVelocityLab,advancePreview} from "./velocity-lab.mjs";
 const $=id=>document.getElementById(id);
 const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
 const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
@@ -60,6 +61,16 @@ export async function startStudio(){
  const roadOptics=installSharedRoadOptics(THREE,world,optics,{road:true,cinematic:true,straight:true,arch:true,unifiedSources:true,ceiling:true,ceilingFixtures:true,spill:true,edgeOnly:true},{initialWave:wave});
  const pipeline=createNeonPipeline(THREE,renderer,scene,camera,{lowMemory});
  const grade=installUnifiedCinematicGrade(THREE,pipeline,{enabled:true,lowMemory});
+ const velocity=installVelocityLab(THREE,pipeline,camera,positionAt,{lowMemory});
+ let motionMode="still",motionSpeed=600,motionBlur="high",lastTick=0;
+ function setMotion(mode=motionMode){
+  motionMode=mode;motionSpeed=Number($("motion-speed").value);motionBlur=$("motion-blur").value;
+  $("motion-mode").value=mode;$("motion-speed-value").textContent=motionSpeed+" km/h";
+  $("motion-status").textContent=mode==="drive"?"Kameran kör automatiskt · återgår vid slutet av partiet":mode==="frozen"?"Fryst kamera · simulerad rörelse längs banan":"Stillbild · blur av";
+  velocity.configure(mode,motionSpeed,motionBlur);lastTick=0;
+  if(mode==="drive")place(station,true);
+  invalidate();
+ }
  // Same approved final bloom calibration, without the game's old station-only
  // fixture names. No fake lamp or synthetic reflection map.
  Object.assign(pipeline.bloom,lowMemory?{strength:.44,radius:.21,threshold:1.38}:{strength:.52,radius:.25,threshold:1.28});
@@ -145,11 +156,16 @@ export async function startStudio(){
    // Composer and all existing pass uniforms must use the SAME resolution.
    pipeline.composer.setPixelRatio(ratio);pipeline.internalPixelRatio=ratio;
   }
-  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pipeline.resize(w,h);grade.resize?.(w,h,pipeline.internalPixelRatio);
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();pipeline.resize(w,h);grade.resize?.(w,h,pipeline.internalPixelRatio);velocity.reset();lastTick=0;
   $("preview-resolution").textContent=canvas.width+" × "+canvas.height+" · "+ratio.toFixed(2)+"× · SMAA";
   invalidate();
  }
  const observer=new ResizeObserver(resize);observer.observe(view);controls.addEventListener("change",invalidate);
+ controls.addEventListener("start",()=>{if(motionMode==="drive")setMotion("frozen");});
+ $("motion-mode").onchange=()=>setMotion($("motion-mode").value);
+ $("motion-speed").oninput=()=>setMotion(motionMode==="still"?"frozen":motionMode);
+ $("motion-blur").onchange=()=>setMotion(motionMode==="still"&&$("motion-blur").value!=="off"?"frozen":motionMode);
+ $("motion-stop").onclick=()=>setMotion("still");
  for(const tab of document.querySelectorAll("[data-tab]"))tab.onclick=()=>{for(const t of document.querySelectorAll("[data-tab]"))t.setAttribute("aria-pressed",String(t===tab));for(const p of document.querySelectorAll("[data-panel]"))p.hidden=p.dataset.panel!==tab.dataset.tab;};
  const uiLights={};
  for(const [heading,roles] of groups){
@@ -198,23 +214,34 @@ export async function startStudio(){
  $("zone").onchange=()=>{d.zone=Number($("zone").value);waveStart=performance.now();applyWave();};
  $("section").onchange=()=>{d.section=$("section").value;saveDesign(storage,d);const next=new URL(location.href);next.searchParams.set("section",d.section);location.assign(next.href);};
  $("quality").checked=lowMemory;$("quality").onchange=()=>{saveDesign(storage,d);const next=new URL(location.href);next.searchParams.set("quality",$("quality").checked?"low":"high");location.assign(next.href);};
- $("station").min=section.start+12;$("station").max=section.end-28;$("station").oninput=()=>place(Number($("station").value));
- $("back").onclick=()=>place(station-10);$("forward").onclick=()=>place(station+10);$("camera-reset").onclick=()=>place(section.start+100,true);
+ $("station").min=section.start+12;$("station").max=section.end-28;$("station").oninput=()=>{if(motionMode==="drive")setMotion("frozen");velocity.reset();place(Number($("station").value));};
+ $("back").onclick=()=>{if(motionMode==="drive")setMotion("frozen");velocity.reset();place(station-10);};$("forward").onclick=()=>{if(motionMode==="drive")setMotion("frozen");velocity.reset();place(station+10);};$("camera-reset").onclick=()=>{if(motionMode==="drive")setMotion("frozen");velocity.reset();place(section.start+100,true);};
  $("wave").onchange=()=>{waveEnabled=$("wave").checked;waveStart=performance.now();if(!waveEnabled)applyWave();};
  $("classic").onclick=()=>{classic=!classic;$("classic").setAttribute("aria-pressed",String(classic));$("classic").textContent=classic?"Återgå till design":"Jämför Classic";applyMaterial();};
  $("save").onclick=()=>$("feedback").textContent=saveDesign(storage,d)?"Sparad lokalt i webbläsaren.":"Kunde inte spara lokalt.";
  $("export").onclick=()=>{const blob=new Blob([JSON.stringify(normalizeDesign(d),null,2)+"\n"],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="skyshift-tunnel-design.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$("feedback").textContent="Designprofil exporterad.";};
- $("reset").onclick=()=>{isolation="normal";Object.assign(d,defaultDesign(),{section:section.id});for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];for(const [k,{input,out}] of Object.entries(materialInputs)){input.value=d.material[k];out.textContent=d.material[k].toFixed(2);}$("gain").value=1;$("gain-value").textContent="1.00";$("zone").value=0;$("wave").checked=false;waveEnabled=false;classic=false;$("classic").textContent="Jämför Classic";$("classic").setAttribute("aria-pressed","false");syncLayout();applyMaterial();applyWave();place(section.start+100,true);$("feedback").textContent="Soft Satin återställd."};
+ $("reset").onclick=()=>{$("motion-speed").value="600";$("motion-blur").value="high";setMotion("still");isolation="normal";Object.assign(d,defaultDesign(),{section:section.id});for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];for(const [k,{input,out}] of Object.entries(materialInputs)){input.value=d.material[k];out.textContent=d.material[k].toFixed(2);}$("gain").value=1;$("gain-value").textContent="1.00";$("zone").value=0;$("wave").checked=false;waveEnabled=false;classic=false;$("classic").textContent="Jämför Classic";$("classic").setAttribute("aria-pressed","false");syncLayout();applyMaterial();applyWave();place(section.start+100,true);$("feedback").textContent="Soft Satin återställd."};
  const keydown=e=>{if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLButtonElement)return;if(["w","ArrowUp","s","ArrowDown","a","ArrowLeft","d","ArrowRight"].includes(e.key)){e.preventDefault();if(["w","ArrowUp","s","ArrowDown"].includes(e.key))place(station+(["w","ArrowUp"].includes(e.key)?5:-5));else{const shift=vec(positionAt(station,["a","ArrowLeft"].includes(e.key)?-1:1,0)).sub(vec(positionAt(station,0,0)));camera.position.add(shift);controls.target.add(shift);controls.update();invalidate();}}};
  window.addEventListener("keydown",keydown);
  syncLayout();applyMaterial();applyWave();place(section.start+100,true);resize();
  // Demand rendering when inspecting a still tunnel; animate only during wave.
- function tick(now){if(disposed)return;frame=requestAnimationFrame(tick);if(document.hidden)return;if(waveEnabled){const t=((now-waveStart)/1000)%5;applyWave(section.start-80+t*(span+160)/5);}if(dirty){dirty=false;pipeline.render(0);}}
+ function tick(now){
+  if(disposed)return;frame=requestAnimationFrame(tick);
+  if(document.hidden){lastTick=0;velocity.reset();return;}
+  const dt=lastTick?Math.min(.1,Math.max(.001,(now-lastTick)/1000)):1/60;
+  const stalled=lastTick&&now-lastTick>120;lastTick=now;if(stalled)velocity.reset();
+  if(motionMode==="drive"&&motionSpeed>0){
+   const next=advancePreview(station,motionSpeed,dt,section.start+12,section.end-28);
+   if(next.wrapped)velocity.reset();place(next.station,true);
+  }
+  if(waveEnabled){const t=((now-waveStart)/1000)%5;applyWave(section.start-80+t*(span+160)/5);}
+  if(dirty){dirty=false;velocity.update(station,dt);pipeline.render(dt);}
+ }
  // Verify actual first rendered shader chain before revealing the canvas.
  pipeline.render(0);$("status").hidden=true;frame=requestAnimationFrame(tick);
  // QA captures the actual WebGL output synchronously after a real composer render.
  // DOM overlays (camera buttons, status, labels) cannot contaminate pixel metrics.
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{pipeline.render(0);return canvas.toDataURL("image/png");};
- if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
- window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioFrame=()=>{if(motionMode!=="drive")velocity.update(station,1/60);pipeline.render(0);return canvas.toDataURL("image/png");};
+ if(q.get("studioSmoke")==="1")window.__skyshiftStudioProbe=()=>({version:STUDIO_VERSION,motion:velocity.stats(),isolation,inspecting,inspectionAttempts,lastInspection,section:{...section},modules:tunnel.modules.length,tunnel:tunnel.stats(),satin:comfort?.stats(),lighting:lightControl.stats(),layout:layout.stats(),concept:concept.stats(),pmrem:pmrem.stats(),design:normalizeDesign(d),classic,station,zone:wave.shaderBaseStage,roadVertices:roadGeo.getAttribute("position").count,canvas:{width:canvas.width,height:canvas.height},previewQuality:{ratio:renderer.getPixelRatio(),internalRatio:pipeline.internalPixelRatio,cssWidth:view.clientWidth,cssHeight:view.clientHeight,antialiasing:pipeline.antialiasing,near:camera.near}});
+ window.addEventListener("pagehide",e=>{if(e.persisted)return;disposed=true;cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener("keydown",keydown);controls.dispose();velocity.dispose();comfort?.dispose();lightControl.dispose();concept.dispose();layout.dispose();pmrem.dispose();grade.dispose?.();pipeline.dispose();for(const x of Object.values(roadOptics).reverse())x?.dispose?.();roadGeo.dispose();surface.material.dispose();tunnel.dispose();renderer.dispose();},{once:true});
 }

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.12");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.13");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -293,4 +293,33 @@ test("Obsidian settings persist independently from all prior profiles and respec
  const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"obsidian-vault");assert.equal(saved.material.tunnelRoughness,.31);
  selectConcept(saved,"obsidian-vault",{reset:true});assert.equal(saved.material.tunnelRoughness,obsidianPreset().material.tunnelRoughness);
  assert.equal(saved.variantOptics["wide-vault"].material.tunnelRoughness,.73);
+});
+
+import {HALF_ARCH_PORTALS,halfArchIndices,SLASH_SPANS,SLASH_PROFILE} from "../../studio/twin-hex.mjs";
+import {widePreset} from "../../studio/design.mjs";
+test("Reduced cadence retains alternating complete arch strips and their matched analytic wash",()=>{
+ assert.deepEqual(HALF_ARCH_PORTALS,TUNNEL_PORTALS_0211.filter((_,i)=>i%2===0));
+ const idx=halfArchIndices();assert.equal(idx.length,HALF_ARCH_PORTALS.length*120);
+ for(let i=0;i<idx.length;i++)assert.equal(Math.floor(idx[i]/120)%2,0);
+ assert.ok(satinSpillWeights(43.08,10,true).arch<satinSpillWeights(43.08,10).arch*.01);
+ assert.equal(satinSpillWeights(81.08,10,true).arch,satinSpillWeights(81.08,10).arch);
+});
+test("Slash windows are separately tagged recessed lower-wall fields, with the old hex and arch intact",()=>{
+ const sample=(s,x,y)=>({x,y,z:s}),normal=buildTwinHexData(sample,{hybrid:true}),extra=buildTwinHexData(sample,{hybrid:true,slash:true});
+ assert.equal(extra.slashFields,2);assert.equal(SLASH_PROFILE.count,5);assert.deepEqual(extra.arch,normal.arch);assert.deepEqual(extra.spine,normal.spine);
+ assert.deepEqual(extra.hex.p.slice(0,normal.hex.p.length),normal.hex.p);
+ let left=0,right=0;for(let i=normal.hex.arc.length;i<extra.hex.arc.length;i++){
+  assert.equal(extra.hex.c[i*3+1],1);const side=extra.hex.p[i*3]<0?"left":"right",span=SLASH_SPANS[side];assert.ok(extra.hex.arc[i]>=span[0]&&extra.hex.arc[i]<=span[1]);
+  const f=extra.hex.local[i*2];if(side==="left"){left++;assert.ok(f>5&&f<7);}else{right++;assert.ok(f>23&&f<25);}
+ }
+ assert.ok(left&&right);assert.ok(extra.panels.p.length/9<50000);assert.ok(SLASH_PROFILE.back<SLASH_PROFILE.depth&&SLASH_PROFILE.depth<SLASH_PROFILE.face);
+ assert.ok(STUDIO_INLAY_GLSL.includes("studioSlashInlay"));
+});
+test("Wide cadence and slash layout migrate, persist and never affect Obsidian or original",()=>{
+ const d=defaultDesign();selectConcept(d,"wide-vault");assert.equal(d.archCadence,"half");assert.equal(d.slashPanels,true);assert.equal(d.lights.conceptSlash,true);
+ const old=JSON.parse(JSON.stringify(d));delete old.archCadence;delete old.slashPanels;delete old.lights.conceptSlash;assert.equal(normalizeDesign(old).archCadence,"half");assert.equal(normalizeDesign(old).lights.conceptSlash,true);
+ d.archCadence="full";d.lights.conceptSlash=false;selectConcept(d,"obsidian-vault");assert.equal(d.archCadence,"full");assert.equal(d.slashPanels,false);assert.equal(d.lights.conceptSlash,false);
+ const saved=normalizeDesign(JSON.parse(JSON.stringify(d)));selectConcept(saved,"wide-vault");assert.equal(saved.archCadence,"full");assert.equal(saved.slashPanels,true);assert.equal(saved.lights.conceptSlash,false);
+ selectConcept(saved,"wide-vault",{reset:true});assert.equal(saved.archCadence,widePreset().archCadence);assert.equal(saved.lights.conceptSlash,true);
+ applyWideReference(saved);assert.equal(saved.archCadence,"full");assert.equal(saved.slashPanels,false);assert.equal(saved.lights.conceptSlash,false);
 });

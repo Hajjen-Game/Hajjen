@@ -26,7 +26,7 @@ const vec=p=>new THREE.Vector3(p.x,p.y,p.z);
 const labels={arch:"Bågar · sidor",crown:"Bågar · högst upp i taket",guide:"Längsgående ljuslinjer",roof:"Takarmaturer mellan paneler",wall:"Väggarmaturer mellan paneler",practical:"Äldre portalarmaturer",edge:"Kantbelysning",foot:"Bågarnas golvljus",
  base:"Grafitbas / materialfinish",roofBounce:"Takpanelernas shaderljus",wallBounce:"Väggpanelernas shaderljus",portalBounce:"Portalernas shaderljus",coveBounce:"Övre cove / shaderljus",
  coldGGX:"Metall · kall lokal GGX",warmGGX:"Metall · varm lokal GGX",pmrem:"Miljöreflektion (PMREM)",roadNative:"Väg · lokal metallrespons",roadArch:"Väg · bågreflektion",roadCeiling:"Väg · tak-/väggreflektion",roadSpill:"Väg · kantspill",roadCinematic:"Väg · cinematic glints",
- conceptSurface:"Koncept 6 · breda paneler",conceptSpine:"Koncept 6 · takkanal / ljus i panelskåror",conceptHex:"Koncept 6 · hexagonljus",
+ conceptSurface:"Koncept 6 · breda paneler",conceptSpine:"Koncept 6 · takkanal / ljus i panelskåror",conceptHex:"Koncept 6 · hexagonljus",conceptSlash:"Wide Vault · diagonala väggljus",
  roadBase:"Väg · diffus bas",roadEmission:"Väg · guide/boost/våg-emission",other:"Övriga meshlager",bloom:"Bloom",grade:"Cinematic grade"};
 const groups=[["Synliga ljuskällor",SOURCE_ROLES],["Inbyggt shaderljus / material",SUBSTRATE_ROLES],["Reflektioner och lokal respons",REFLECTION_ROLES],["Koncept 6",CONCEPT_ROLES],["Väg och efterbehandling",[...ROAD_ROLES,"other","bloom","grade"]]];
 const fields={tunnelRoughness:"Roughness",tunnelMetalness:"Metalness",tunnelDirectSpecular:"Direkt specular",tunnelPmrem:"PMREM-reflektion",tunnelSaturation:"Materialmättnad",sourceSaturation:"Neonmättnad",bloomStrength:"Bloomstyrka",bloomRadius:"Bloomradie",bloomThreshold:"Bloomtröskel",roadRoughness:"Golv · roughness",roadMetalness:"Golv · metalness",roadDirectSpecular:"Golv · direkt reflektion",roadIndirectSpecular:"Golv · bred reflektion (kantspill)",roadSaturation:"Golv · färgmättnad",neonCore:"Neon · kärnintensitet",neonHalo:"Neon · lokal halo"};
@@ -92,6 +92,7 @@ export async function startStudio(){
  function applyIsolation(){
   const active=isolatedDesign(d,isolation);
   if(isObsidian(d.concept))for(const k of OBSIDIAN_UNAVAILABLE)active.lights[k]=false;
+  if(d.concept!=="wide-vault"||!d.slashPanels)active.lights.conceptSlash=false;
   lightControl.apply(active);
   const twin=isConcept(d.concept),hybrid=isHybrid(d.concept);
   if(d.concept!=="wide-vault")wide.apply(false,d.wide);
@@ -136,6 +137,8 @@ export async function startStudio(){
   $("concept-obsidian").setAttribute("aria-pressed",String(isOb));$("obsidian-info").hidden=!isOb;
   for(const [role,input] of Object.entries(uiLights)){input.disabled=input.dataset.baseDisabled==="1"||(isOb&&OBSIDIAN_UNAVAILABLE.includes(role));input.parentElement.title=isOb&&OBSIDIAN_UNAVAILABLE.includes(role)?"Ingår inte i Obsidian Vault":input.disabled?"Inget sådant aktivt lager i valt avsnitt":"";input.parentElement.parentElement.querySelector("[data-solo]").disabled=input.disabled;}
   $("concept-wide").setAttribute("aria-pressed",String(isWide));$("wide-controls").hidden=!isWide;
+  $("arch-cadence").value=d.archCadence;$("slash-panels").checked=d.slashPanels;
+  const slashInput=uiLights.conceptSlash;slashInput.disabled=!isWide||!d.slashPanels;slashInput.parentElement.parentElement.querySelector("[data-solo]").disabled=slashInput.disabled;slashInput.parentElement.title=slashInput.disabled?"Aktivera slash-paneler i Wide Vault":"";
   for(const k of Object.keys(WIDE_FIELDS)){$("wide-"+k).value=d.wide[k];$("wide-"+k+"-value").textContent=d.wide[k]+"%";}
   $("concept-six").setAttribute("aria-pressed",String(d.concept==="twin-hex"));$("concept-hybrid").setAttribute("aria-pressed",String(hybrid));$("concept-original").setAttribute("aria-pressed",String(!twin));
   $("view-label").textContent=isOb?"OBSIDIAN VAULT · ANGULAR ARCHITECTURE":isWide?"WIDE VAULT · GEOMETRY LAB":hybrid?"HYBRID SATIN · ARCHITECTURAL DEPTH":twin?"CONCEPT 6 · TWIN HEX SPINE":"SOFT SATIN · LIVE WEBGL";
@@ -144,7 +147,7 @@ export async function startStudio(){
   applyIsolation();
  }
  function switchConcept(id,reset=false){
-  if(d.concept!==id)wide.restore();
+  if(d.concept!==id||reset)wide.restore();
   selectConcept(d,id,{reset});isolation="normal";classic=false;
   $("classic").setAttribute("aria-pressed","false");$("classic").textContent="Jämför Classic";
   for(const [k,input] of Object.entries(uiLights))input.checked=d.lights[k];
@@ -162,6 +165,8 @@ export async function startStudio(){
   input.oninput=()=>out.textContent=input.value+"%";
   input.onchange=()=>{d.wide=normalizeWide({...d.wide,[k]:Number(input.value)});velocity.reset();applyIsolation();};
  }
+ $("arch-cadence").onchange=()=>{d.archCadence=$("arch-cadence").value==="half"?"half":"full";velocity.reset();applyIsolation();};
+ $("slash-panels").onchange=()=>{wide.restore();d.slashPanels=$("slash-panels").checked;d.lights.conceptSlash=d.slashPanels;uiLights.conceptSlash.checked=d.slashPanels;isolation="normal";velocity.reset();syncLayout();};
  $("wide-reset").onclick=()=>{d.wide={...WIDE_DEFAULT};velocity.reset();syncLayout();};
  $("concept-original").onclick=()=>switchConcept("original");
  $("concept-focus").onclick=()=>{if(!isConcept(d.concept))switchConcept("twin-hex");place(concept.focusStation,true);};
@@ -209,7 +214,7 @@ export async function startStudio(){
  }
  $("normal-lights").onclick=()=>{isolation="normal";applyIsolation();};
  $("all-off").onclick=()=>{isolation=isolation==="off"?"normal":"off";applyIsolation();};
- $("all-on").onclick=()=>{isolation="normal";for(const role of LIGHT_ROLES){const available=!(isObsidian(d.concept)&&OBSIDIAN_UNAVAILABLE.includes(role));d.lights[role]=available;uiLights[role].checked=available;}applyIsolation();};
+ $("all-on").onclick=()=>{isolation="normal";for(const role of LIGHT_ROLES){const available=!(isObsidian(d.concept)&&OBSIDIAN_UNAVAILABLE.includes(role))&&(role!=="conceptSlash"||(d.concept==="wide-vault"&&d.slashPanels));d.lights[role]=available;uiLights[role].checked=available;}applyIsolation();};
  const raycaster=new THREE.Raycaster(),ndc=new THREE.Vector2();
  const visible=o=>{for(let node=o;node;node=node.parent)if(!node.visible)return false;return true;};
  function inspect(x,y){

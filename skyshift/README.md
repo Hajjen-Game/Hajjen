@@ -96,6 +96,10 @@ Studio concept side ribbons relocated from panel faces into symmetric longitudin
 
 Fifth Studio-only art profile with a genuinely angular swept shell, broad flat roof, chamfered walls, long white/zone-colored recessed fixtures, dark satin surfaces and optional angular cross-beams. Shared material, wave and Velocity Lab pipeline; independent optics and no production changes. [1.3.12 notes](docs/releases/tunnel-studio-1-3-12.md).
 
+## Tunnel Studio 1.3.13 — Reduced Arch Cadence & Slash Inlay Walls
+
+Wide Vault experiment: alternating illuminated arches with all original foot sources preserved; two lower-wall recessed five-stroke diagonal inlays with independently switched hex/slash lighting and optional old geometry. Existing shader batch and banked deformation reused. [1.3.13 notes](docs/releases/tunnel-studio-1-3-13.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

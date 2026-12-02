@@ -5,7 +5,7 @@ import {adaptSourcePosition0281,createSourceFrameSampler02897} from "../tunnel/t
 import {zoneRolePair} from "../core/zone-wave.mjs";
 import {STUDIO_INLAY_GLSL,ARCH_GLOW} from "./emissive-inlay.mjs";
 import {ARCH_FOOT_0287} from "../tunnel/arch-foot-light-assembly-v0287.mjs";
-export const HEX_RADIUS=3.10;
+export const HEX_RADIUS=2.40;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -229,14 +229,16 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
      vec3 hexWash=studioEnergy(twinHighlight)*hexFalloff*.029*uTwinHex*mix(.24,1.0,smoothstep(.15,.80,twinW.r));
      vec3 wash=archWash+spineWash+hexWash;
      vec3 satinBase=diffuseColor.rgb*(.72+.28*facing);
-     vec3 softSpec=wash*(.22+.65*uTwinSpec)*(.30+.70*uTwinMetal)*(satinLobe+.48*grazing);
+     vec3 softSpec=wash*(.22+.78*uTwinSpec)*(.30+.70*uTwinMetal)*(satinLobe+.65*grazing);
+     // Bounded satin response only where a fixture already lights the face.
+     vec3 grazingSatin=wash*.16*pow(1.0-facing,3.0)*uTwinSpec;
      float edgeSheen=exp(-pow(abs(edgeWidth-.054)/.026,2.0));
-     outgoingLight=(satinBase+wash+softSpec+wash*.19*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.19,1.0,bevel),resolved);
+     outgoingLight=(satinBase+wash+softSpec+grazingSatin+wash*.19*edgeSheen*resolved+outgoingLight*.12)*mix(1.0,mix(.19,1.0,bevel),resolved);
     `+"\n"+out);
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-136-"+i;
+  mat.customProgramCacheKey=()=>"studio-twin-hex-137-"+i;
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  let active=false,stage=0;
@@ -260,7 +262,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap){
    meshes[2].visible=on&&design.lights.conceptHex;
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
   },
-  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-136",archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:true},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,fields:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){for(const o of original)o.m.visible=o.visible;for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

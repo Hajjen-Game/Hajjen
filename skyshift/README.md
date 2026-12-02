@@ -72,6 +72,10 @@ Concept-only replacement of the narrow native arch source and halo by one contin
 
 Concept-only HDR core/halo calibration with unchanged .52 m core, a 3.20 m tapered halo, near-rib satin spill, wider dark recessed hex surrounds and stronger panel edge contrast. Native foot, global gain, bloom configuration, existing distance filtering and production runtime remain unchanged. [1.3.6 notes](docs/releases/tunnel-studio-1-3-6.md).
 
+## Tunnel Studio 1.3.7 — Neon Harmonization & Velocity Lab
+
+Studio-only: retain the 1.3.6 arch profile; HDR-lift native foot/edge emitters while preserving wave roles, refine crown and smaller hex inlays, subtle local satin response. Real production depth-reprojected motion blur with frozen and automatic camera preview at selectable 0–1200 km/h. Still mode defaults to no blur allocation/pass. [1.3.7 notes](docs/releases/tunnel-studio-1-3-7.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

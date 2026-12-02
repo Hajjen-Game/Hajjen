@@ -88,6 +88,10 @@ Fourth Studio profile with adjustable width, height and roof flattening, reversi
 
 Studio-only uniform-driven live wall, road, neon and bloom controls, expanded shader response and owner Wide Vault reference (120/85/30, Z08, gain 1.20). No per-drag shader reinstall or production changes. [1.3.10 notes](docs/releases/tunnel-studio-1-3-10.md).
 
+## Tunnel Studio 1.3.11 — Integrated Seam Lighting
+
+Studio concept side ribbons relocated from panel faces into symmetric longitudinal grooves with narrow clearance, preserved source cadence, locally aligned spill and restrained HDR lift. Existing source batch, light/material controls and Wide deformation retained. Original and production unchanged. [1.3.11 notes](docs/releases/tunnel-studio-1-3-11.md).
+
 ## Active development
 
 Owner decision, 2026-11-27: Engineering Foundation EF01–EF08 is complete. Resume normal game development, not an ongoing EF migration.

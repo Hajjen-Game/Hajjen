@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.10"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.11"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -89,6 +89,9 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  }
  if(preset.design.sourceGain!==.76||preset.satin.profile.bloomStrength!==.50)throw Error("Concept brightness preset not applied");
  const twinFrame=await screenshot("concept6");
+ const verifySeams=async label=>{const samples=await page.evaluate(()=>window.__skyshiftStudioSeamVisibility());if(samples.length!==6||samples.some(s=>!s.clear)||new Set(samples.map(s=>s.triangle)).size<4)throw Error("Panel occludes integrated seam "+label+" "+JSON.stringify(samples));console.log("Integrated seam clearance",quality,section,label,JSON.stringify(samples));};
+ await verifySeams("concept6");
+ if(twin.seam.spans<12||Math.abs(twin.seam.longest-11.6)>1e-5)throw Error("Seam strip length lost");
  if(twin.hexRadius!==2.40||!twin.neonHarmonized||!twin.archProfile.active||!twin.archProfile.footUnchanged||twin.archProfile.coreWidth!==.52||twin.archProfile.haloWidth!==3.20||twin.archProfile.glow.hotEnergy!==3.60||twin.recessDepth<.40||!twin.recessedReveal)throw Error("Unified arch/recess unavailable "+JSON.stringify(twin));
  if(!twin.beveledPanels||twin.distanceFiltering!=="coverage-lod"||twin.hexSpans[1][0]<=twin.hexSpans[0][1])throw Error("Concept 5 layout missing");
  await page.locator("#back").click();await page.locator("#back").click();await screenshot("concept5-distance");await page.locator("#concept-focus").click();
@@ -149,6 +152,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
  if(section==="entry"){
   const beforeHybrid=await screenshot("hybrid-ab-concept"),savedConcept=await probe();
   await page.locator("#concept-hybrid").click();const hybridFrame=await screenshot("hybrid-satin"),hybrid=await probe();
+  await verifySeams("hybrid-satin");
   if(!hybrid.concept.hybrid.active||!hybrid.concept.hybrid.originalPmrem||hybrid.concept.hybrid.pmremIntensity<=0||hybrid.concept.hybrid.panelTriangles<=savedConcept.concept.hybrid.panelTriangles||!diffPixels(beforeHybrid,hybridFrame)||hybrid.station!==savedConcept.station||hybrid.zone!==savedConcept.zone||hybrid.motion.mode!==savedConcept.motion.mode)throw Error("Hybrid real A/B failed "+JSON.stringify(hybrid.concept));
   await page.locator("[data-tab=lights]").click();await page.locator("#light-pmrem").uncheck();const noPmrem=await screenshot("hybrid-pmrem-off");
   if((await probe()).concept.hybrid.pmremIntensity!==0||!diffPixels(hybridFrame,noPmrem))throw Error("Hybrid PMREM isolation failed");
@@ -158,9 +162,10 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(diffPixels(beforeHybrid,back)/beforeHybrid.data.length>1.5)throw Error("Restored Concept render changed unexpectedly");
   await page.locator("#concept-hybrid").click();const preWide=await screenshot("wide-reference-hybrid"),reference=await probe();
   await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
+  await verifySeams("wide-vault");
   if(!w.wide.active||w.wide.profile.width!==110||w.wide.maxShift<1||w.wide.vertices<100||w.roadVertices!==reference.roadVertices||w.station!==reference.station||w.zone!==reference.zone||!diffPixels(preWide,wideFrame))throw Error("Wide Vault real geometry failed "+JSON.stringify(w.wide));
   await page.locator("#wide-width").evaluate(el=>{el.value="120";el.dispatchEvent(new Event("change",{bubbles:true}));});
-  const wider=await screenshot("wide-vault-120");if((await probe()).wide.profile.width!==120||!diffPixels(wideFrame,wider))throw Error("Wide slider did not alter geometry");
+  const wider=await screenshot("wide-vault-120");await verifySeams("wide-vault-120");if((await probe()).wide.profile.width!==120||!diffPixels(wideFrame,wider))throw Error("Wide slider did not alter geometry");
   await page.locator("#wide-reset").click();if((await probe()).wide.profile.width!==110)throw Error("Wide reset failed");
   // Same real scene, stationary camera and fixed zone. No change event: input alone must render.
   // Exercise all endpoints in one existing entry run, not extra historical captures.

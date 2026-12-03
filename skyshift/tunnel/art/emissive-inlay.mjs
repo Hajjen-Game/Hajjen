@@ -13,6 +13,9 @@ vec2 skyshieldHex(vec2 p){
 // Concept 6 only: lift local HDR energy, not the global bloom/gain.
 // The existing .52 m core remains unchanged. Halo is a distinct broad,
 // low-energy surface envelope. Parameters are shared with geometry/tests.
+// Road shield: p=(u*5+.5,ds/1.05), u spans 4.26m; outer cell edge .445.
+// Keep that silhouette and spacing, scale by 3 for the wall, never copy charge fill.
+export const SHIELD_WALL_HEX=Object.freeze({scale:3,acrossPitch:4.26/5*3,alongPitch:1.05*3,edge:.445,hollow:true});
 export const ARCH_GLOW=Object.freeze({haloWidth:3.20,sigma:.74,coreEnergy:2.20,hotEnergy:3.60,hotWhiteMix:.57,rimEnergy:.42,haloEnergy:.78});
 export const STUDIO_INLAY_GLSL=SKYSHIELD_HEX_GLSL+`
 vec3 studioChroma(vec3 rgb,float gain){return max(vec3(0.0),mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,gain));}
@@ -41,6 +44,15 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
  float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
  float footprint=max(fwidth(p.x),fwidth(p.y));
  float edge=max(0.0,.5-dist);
+ return studioHexStroke(edge,footprint,tint);
+}
+// Separate shield-shaped cells, dark centers, same luminous contour response.
+vec3 studioShieldWallHex(vec2 p,vec3 tint){
+ vec2 h=skyshieldHex(p);
+ float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
+ float footprint=max(fwidth(p.x),fwidth(p.y));
+ float edge=abs(dist-${SHIELD_WALL_HEX.edge.toFixed(3)});
+ // Keep the gap between adjacent cells legible; the core/halo controls stay live.
  return studioHexStroke(edge,footprint,tint);
 }
 // x is distance from segment end in source metres; y is signed distance

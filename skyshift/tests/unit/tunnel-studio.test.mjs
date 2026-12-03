@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.20");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.21");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -391,4 +391,39 @@ test("Wide guide remains inside the lower groove, with quiet intervals around ev
  for(let i=0;i<geo.panels.local.length;i+=2)assert.ok(WIDE_GUIDE_SEAM.facets.every(u=>Math.abs(geo.panels.local[i]-u)>=WIDE_GUIDE_SEAM.gapHalf-1e-6),"Wide panel/reveal intrudes guide groove");
  assert.ok(STUDIO_INLAY_GLSL.includes("return studioHexStroke(edge,footprint,tint)"));
  assert.ok(STUDIO_INLAY_GLSL.includes("studioHexStroke(abs(p.y),fwidth(p.y),tint)"));
+});
+
+import {SHIELD_WALL_HEX} from "../../studio/emissive-inlay.mjs";
+import {selectWideGuideSpans} from "../../studio/twin-hex.mjs";
+import {readFileSync as readShieldSource} from "node:fs";
+test("Wide wall cells inherit road shield pitch ratio and separate hollow contour; other inlays stay intact",()=>{
+ const road=readShieldSource(new URL("../../rendering/road/skyshield-surface.mjs",import.meta.url),"utf8");
+ assert.ok(road.includes("vec2 p=vec2(u*5.0+.5,ds/1.05)"));
+ assert.ok(road.includes("float u=(lateral-4.27)/4.26;"));
+ assert.ok(road.includes("smoothstep(.445-aa,.445+aa,dist)"));
+ assert.equal(SHIELD_WALL_HEX.hollow,true);assert.equal(SHIELD_WALL_HEX.edge,.445);
+ assert.equal(SHIELD_WALL_HEX.acrossPitch,4.26/5*3);assert.equal(SHIELD_WALL_HEX.alongPitch,1.05*3);
+ // GLSL generator uses toFixed(3), including the leading zero.
+ assert.ok(STUDIO_INLAY_GLSL.includes("float edge=abs(dist-0.445);"));
+ assert.ok(.5-SHIELD_WALL_HEX.edge>.031,"adjacent cell bright rims must not touch");
+ assert.ok(SHIELD_WALL_HEX.edge>.09,"center stays outside luminous halo");
+ const sample=(s,x,y)=>({x,y,z:s}),bays=[WIDE_INLAY_BAYS[0]],base=buildTwinHexData(sample,{hybrid:true,wide:true,wideBays:bays}),full=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,wideBays:bays});
+ assert.deepEqual(full.hex.uv.slice(0,base.hex.uv.length),base.hex.uv);
+ for(let i=0;i<base.hex.arc.length;i++)assert.ok(Math.abs(base.hex.uv[2*i+1]-(base.hex.arc[i]-(bays[0].span[0]+bays[0].span[1])/2)/SHIELD_WALL_HEX.alongPitch)<1e-8);
+});
+test("Wide guide geometry emits only complete eligible segments",()=>{
+ const module={start:0,meters:368,sourceMeters:368};
+ const policy={straightRanges:[{from:0,to:368}],flatRanges:[{from:0,to:100},{from:140,to:368}],excludedRanges:[{from:200,to:270}]};
+ const spans=selectWideGuideSpans(module,policy);
+ assert.ok(spans.length>0&&spans.length<wideGuideSpans().length);
+ for(const {start,end} of spans){
+  assert.equal(end-start,18);
+  assert.ok(policy.flatRanges.some(r=>start-6>=r.from&&end+6<=r.to));
+  assert.ok(!policy.excludedRanges.some(r=>start-6<r.to&&end+6>r.from));
+ }
+ assert.deepEqual(selectWideGuideSpans(module,{...policy,straightRanges:[]}),[]);
+ assert.deepEqual(selectWideGuideSpans(module,{...policy,flatRanges:[]}),[]);
+ const empty=buildWideGuideData((s,x,y)=>({x,y,z:s}),[]);assert.equal(empty.p.length,0);
+ const geo=buildWideGuideData((s,x,y)=>({x,y,z:s}),spans);
+ assert.ok(geo.arc.every(s=>spans.some(r=>s>=r.start&&s<=r.end)));
 });

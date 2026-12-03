@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {wideRacingDesign,WIDE_RACING_PROFILE,wideInlayPolicy,wideBloomBase,wideGentleGradeRanges,WIDE_INLAY_MAX_GRADE} from "../../tunnel/wide-racing-profile.mjs";
-import {selectWideInlayPlan,WIDE_INLAY_MIN_SPACING,buildTwinHexData} from "../../tunnel/art/twin-hex.mjs";
+import {selectWideInlayPlan,WIDE_INLAY_MIN_SPACING,buildTwinHexData,selectWideGuideSpans,buildWideGuideData} from "../../tunnel/art/twin-hex.mjs";
 import {planTrueSharedTunnel0281} from "../../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {VAULT_SECTIONS_0270,VAULT_ELEVATION_KEYS_0270} from "../../tracks/vault/full-tunnel-layout-v0270.mjs";
 import {VAULT_MEGA_JUMP} from "../../tracks/vault/vault-mega-jump.mjs";
@@ -44,7 +44,7 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  const policy=wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
  assert.equal(modules.length,10);assert.equal(plan.size,10);assert.equal(plan.get(0).length,3);assert.equal(plan.get(1020).length,0);
- let count=0,last=-Infinity,side=1,left=0,right=0;
+ let count=0,last=-Infinity,side=1,left=0,right=0;const guideCounts=[];
  for(const m of modules){const selected=plan.get(m.start),toTrack=s=>m.start+s*m.scale;
   for(const b of selected){const a=toTrack(b.span[0]-.15)-6,z=toTrack(b.span[1]+.15)+6;
    assert.ok(policy.straightRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(policy.flatRanges.some(r=>a>=r.from&&z<=r.to));
@@ -53,6 +53,9 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
    if(side<0)left++;else right++;
    last=toTrack(b.portal);count++;
   }
+  const guide=selectWideGuideSpans(m,policy);guideCounts.push(guide.length);
+  for(const {start,end} of guide){const a=toTrack(start)-6,z=toTrack(end)+6;assert.ok(policy.straightRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(policy.flatRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(!policy.excludedRanges.some(r=>a<r.to&&z>r.from));}
+  const guideGeo=buildWideGuideData((s,x,y)=>({x,y,z:s}),guide);assert.equal(guideGeo.p.length>0,guide.length>0);
   const geo=buildTwinHexData((s,x,y)=>({x,y,z:s}),{hybrid:true,wide:true,half:true,slash:true,wideBays:selected});
   assert.equal(geo.fields,selected.length);assert.equal(geo.slashFields,selected.length);
   for(const b of selected){
@@ -64,6 +67,7 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  }
  const before=selectWideInlayPlan(modules,wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP,{maxGrade:0,minSpacing:112}));
  assert.equal([...before.values()].flat().length,7);
+ assert.equal(guideCounts[0],5);assert.equal(guideCounts[3],0);assert.ok(guideCounts.some(n=>n===0));assert.ok(guideCounts.reduce((a,b)=>a+b,0)<90);
  assert.equal(count,14);assert.equal(left,7);assert.equal(right,7);assert.equal(side,1);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
 });
 

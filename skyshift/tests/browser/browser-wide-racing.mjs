@@ -20,15 +20,16 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.6/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.7/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.31.6");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.31.7");assert.equal(p.modules.length,10);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
+   assert.ok(p.modules.every(m=>{const s=m.concept.smoothVault;return s.enabled&&s.archVertices===3360&&s.ribVertices===3720&&s.ribCoatShared&&s.addedDrawBatches===0&&m.concept.cadence.indexCount===1680&&m.concept.hybrid.panelTriangles<75000;}));
    assert.equal(p.modules[3].concept.slash.fields,0);
    assert.ok(p.modules.every(m=>{const g=m.concept.guide;return String(g.facets)==="7,23"&&g.policy==="relaxed-grade-chord-accent-exclusion"&&g.cadence==="half-lap"&&g.glow==="shared-hex-stroke"&&g.colorRole==="highlight"&&g.active===(g.spans.length>0)&&g.newDrawBatches===Number(g.active)&&(g.vertices>0)===g.active&&m.concept.wallHex.profile==="shield-hollow"&&m.concept.wallHex.hollow;}));
    assert.deepEqual(p.modules.map(m=>m.concept.guide.eligibleCount),[5,6,6,1,7,5,6,6,5,7]);

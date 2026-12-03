@@ -403,7 +403,8 @@ test("Wide wall cells inherit road shield pitch ratio and separate hollow contou
  assert.ok(road.includes("smoothstep(.445-aa,.445+aa,dist)"));
  assert.equal(SHIELD_WALL_HEX.hollow,true);assert.equal(SHIELD_WALL_HEX.edge,.445);
  assert.equal(SHIELD_WALL_HEX.acrossPitch,4.26/5*3);assert.equal(SHIELD_WALL_HEX.alongPitch,1.05*3);
- assert.ok(STUDIO_INLAY_GLSL.includes("float edge=abs(dist-.445)"));
+ // GLSL generator uses toFixed(3), including the leading zero.
+ assert.ok(STUDIO_INLAY_GLSL.includes("float edge=abs(dist-0.445);"));
  assert.ok(.5-SHIELD_WALL_HEX.edge>.031,"adjacent cell bright rims must not touch");
  assert.ok(SHIELD_WALL_HEX.edge>.09,"center stays outside luminous halo");
  const sample=(s,x,y)=>({x,y,z:s}),bays=[WIDE_INLAY_BAYS[0]],base=buildTwinHexData(sample,{hybrid:true,wide:true,wideBays:bays}),full=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,wideBays:bays});

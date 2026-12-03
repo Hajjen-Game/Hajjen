@@ -363,7 +363,11 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  assert.deepEqual(full.seamSpans,original.seamSpans);
  assert.equal(full.spineSegments,original.spineSegments);
  assert.equal(full.arch.arc.length,TUNNEL_PORTALS_0211.length*(20+12*3)*6);
- assert.ok(full.spine.arc.length>original.spine.arc.length);
+ // Narrow spine inserts can already fit inside a single refined interval;
+ // require unchanged station coverage and UV extents, not a larger count.
+ const extent=(d,stride,axis)=>{let lo=Infinity,hi=-Infinity;for(let i=axis;i<d.length;i+=stride){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);}return [lo,hi];};
+ for(const [k,stride] of [["local",2],["uv",2],["arc",1]])for(let axis=0;axis<stride;axis++)assert.deepEqual(extent(full.spine[k],stride,axis),extent(original.spine[k],stride,axis));
+ assert.notDeepEqual(full.spine.p,original.spine.p);
  // Exact lower arch vertices (including all attributes) remain present.
  const archVertex=(d,i)=>[d.arc[i],...d.local.slice(i*2,i*2+2),...d.p.slice(i*3,i*3+3),...d.uv.slice(i*2,i*2+2),...d.c.slice(i*3,i*3+3)];
  const lower=(d,i)=>d.local[i*2]<=9||d.local[i*2]>=21;

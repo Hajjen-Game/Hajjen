@@ -3,6 +3,8 @@ import {existsSync,mkdirSync,writeFileSync} from "node:fs";
 import {setTimeout as sleep} from "node:timers/promises";
 import {chromium} from "playwright-core";
 import {PNG} from "pngjs";
+import {satinCases} from "./satin-comfort-cases.mjs";
+const cases=satinCases(process.env.SKYSHIFT_SATIN_GROUP||"all");
 const executable=[process.env.CHROME_PATH,"/usr/bin/google-chrome","/usr/bin/google-chrome-stable","/usr/bin/chromium"].filter(Boolean).find(existsSync);
 if(!executable)throw Error("Chrome required");
 const server=spawn("python3",["-m","http.server","8879","--bind","127.0.0.1","--directory","skyshift/build/dist"],{stdio:"ignore"});
@@ -10,7 +12,7 @@ let browser;const report=[];const reference=new Map();mkdirSync("skyshift-soft-s
 try{
  await sleep(600);
  browser=await chromium.launch({executablePath:executable,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--enable-webgl","--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
- for(const [track,memory,mode] of [["vault",8,"classic"],["vault",8,"satin"],["vault",8,"soft-satin"],["vault",8,"zone"],["vault",8,"satin-light"],["vault",8,"default"],["vault",4,"classic"],["vault",4,"satin"],["vault",4,"soft-satin"],["vault",4,"zone"],["vault",4,"satin-light"],["vault",4,"default"],["rift",4,"classic"],["rift",4,"satin"],["rift",4,"soft-satin"],["rift",4,"zone"],["rift",4,"satin-light"],["rift",4,"default"]]){
+ for(const [track,memory,mode] of cases){
   const page=await browser.newPage({viewport:{width:1536,height:870}});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"&&/shader|WebGLProgram|INVALID_OPERATION/i.test(m.text()))errors.push(m.text());});
   await page.addInitScript(memory=>Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>memory}),memory);

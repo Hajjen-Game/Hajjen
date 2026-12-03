@@ -27,44 +27,123 @@ on:
       - 'skyshift/tests/unit/structural-tunnel-v0213.test.mjs'
       - 'skyshift/tests/unit/satin-comfort-v0310.test.mjs'
       - 'skyshift/tests/browser/browser-satin-comfort-v0310.mjs'
+      - 'skyshift/tests/browser/satin-comfort-cases.mjs'
       - '.github/workflows/skyshift-satin-comfort-v0310.yml'
+  workflow_dispatch:
+concurrency:
+  group: skyshift-satin-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
-  compare:
+  prepare:
+    name: Satin / unit gates and verified build
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs skyshift/tests/unit/tunnel-studio.test.mjs skyshift/tests/unit/wide-racing.test.mjs
+      - run: node --test skyshift/tests/unit/satin-comfort-v0310.test.mjs skyshift/tests/unit/structural-tunnel-v0213.test.mjs skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs skyshift/tests/unit/build-version-v02204.test.mjs skyshift/tests/unit/race-progress-v0312.test.mjs skyshift/tests/unit/tunnel-studio.test.mjs skyshift/tests/unit/wide-racing.test.mjs skyshift/tests/architecture/ci-change-scope-v3.test.mjs
       - name: Fetch immutable station and entry comparison archives
         run: |
           git fetch --no-tags --depth=1 origin 06754fc69e87b23e63b73e1552f99883fadc3897
           git fetch --no-tags --depth=1 origin 89b1ca990b72a3321303585fa48b924b3e04ed5e
       - run: npm ci --no-audit --no-fund && npm run build && npm run verify
         working-directory: skyshift/build
-      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
-      - run: node skyshift/tests/browser/browser-tunnel-studio.mjs
-      - run: node skyshift/tests/browser/browser-wide-racing.mjs
-      - run: node skyshift/tests/browser/browser-satin-comfort-v0310.mjs
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: skyshift-soft-satin-standard-comparison
-          path: skyshift-soft-satin-standard-proof/
-          if-no-files-found: warn
+          name: skyshift-satin-verified-build
+          path: skyshift/build/dist/
+          if-no-files-found: error
+  webgl:
+    name: Satin WebGL / ${{ matrix.suite }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [studio, wide-racing, vault-8gb, vault-4gb, rift-4gb]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: skyshift-satin-verified-build
+          path: skyshift/build/dist
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.56.1 pngjs@7.0.0
+      - if: matrix.suite == 'studio'
+        run: node skyshift/tests/browser/browser-tunnel-studio.mjs
+      - if: matrix.suite == 'wide-racing'
+        run: node skyshift/tests/browser/browser-wide-racing.mjs
+      - if: matrix.suite != 'studio' && matrix.suite != 'wide-racing'
+        env:
+          SKYSHIFT_SATIN_GROUP: ${{ matrix.suite }}
+        run: node skyshift/tests/browser/browser-satin-comfort-v0310.mjs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.suite == 'studio'
         with:
           name: skyshift-tunnel-studio-proof
           path: skyshift-tunnel-studio-proof/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.suite == 'wide-racing'
         with:
           name: skyshift-wide-racing-proof
           path: skyshift-wide-racing-proof/
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.suite != 'studio' && matrix.suite != 'wide-racing'
+        with:
+          name: skyshift-satin-shard-${{ matrix.suite }}
+          path: skyshift-soft-satin-standard-proof/
+          if-no-files-found: warn
+  compare:
+    # Preserve the previous check name; fail closed if any shard is not green.
+    name: compare
+    if: always()
+    needs: [prepare, webgl]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every original comparison workload to pass
+        env:
+          PREPARE: ${{ needs.prepare.result }}
+          WEBGL: ${{ needs.webgl.result }}
+        run: test "$PREPARE" = success && test "$WEBGL" = success
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: skyshift-satin-shard-*
+          path: satin-shards
+      - name: Restore complete original Satin evidence artifact
+        run: |
+          node --input-type=module <<'JS'
+          import {mkdirSync,readFileSync,readdirSync,copyFileSync,writeFileSync,existsSync} from "node:fs";
+          import {SATIN_GROUPS,combineSatinReports} from "./skyshift/tests/browser/satin-comfort-cases.mjs";
+          const out="skyshift-soft-satin-standard-proof";
+          mkdirSync(out,{recursive:true});
+          const reports=[];
+          for(const group of SATIN_GROUPS){
+            const dir="satin-shards/skyshift-satin-shard-"+group;
+            reports.push(JSON.parse(readFileSync(dir+"/proof.json","utf8")));
+            for(const name of readdirSync(dir)){
+              if(name==="proof.json")continue;
+              if(existsSync(out+"/"+name))throw Error("Duplicate Satin artifact: "+name);
+              copyFileSync(dir+"/"+name,out+"/"+name);
+            }
+          }
+          writeFileSync(out+"/proof.json",JSON.stringify(combineSatinReports(reports),null,2));
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skyshift-soft-satin-standard-comparison
+          path: skyshift-soft-satin-standard-proof/
+          if-no-files-found: error

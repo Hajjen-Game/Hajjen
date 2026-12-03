@@ -6,6 +6,16 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - 'skyshift/tunnel/**'
+      # Modern opt-in art is covered by the dedicated Satin/Studio/Wide matrix.
+      - '!skyshift/tunnel/art/design.mjs'
+      - '!skyshift/tunnel/art/emissive-inlay.mjs'
+      - '!skyshift/tunnel/art/lighting.mjs'
+      - '!skyshift/tunnel/art/live-material.mjs'
+      - '!skyshift/tunnel/art/obsidian-vault.mjs'
+      - '!skyshift/tunnel/art/twin-hex.mjs'
+      - '!skyshift/tunnel/art/wide-vault.mjs'
+      - '!skyshift/tunnel/wide-racing-profile.mjs'
+      - '!skyshift/tunnel/wide-racing-runtime.mjs'
       - 'skyshift/rendering/**'
       - '!skyshift/rendering/road/skyshield-surface.mjs'
       - '!skyshift/rendering/true-velocity-motion-blur.mjs'
@@ -18,6 +28,9 @@ on:
       - 'skyshift/tests/browser/**'
       # Studio has independent real WebGL coverage in the satin workflow.
       - '!skyshift/tests/browser/browser-tunnel-studio.mjs'
+      - '!skyshift/tests/browser/browser-wide-racing.mjs'
+      - '!skyshift/tests/browser/browser-satin-comfort-v0310.mjs'
+      - '!skyshift/tests/browser/satin-comfort-cases.mjs'
       - 'skyshift/qa/**'
       - 'skyshift/tests/unit/ceiling-fixture-cohesion-v02892.test.mjs'
       - 'skyshift/tests/unit/cinematic-metal-neon-v0289.test.mjs'

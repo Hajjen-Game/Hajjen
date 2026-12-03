@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MANTA_REBIRTH,MANTA_MATERIAL_CORRECTION,mantaLeadingInlayPath,mantaWingSurfaces,buildMantaRebirthData,buildMantaVisualRebirth} from '../../ships/manta-visual-rebirth.mjs';
+import {MANTA_REBIRTH,MANTA_MATERIAL_CORRECTION,MANTA_SILHOUETTE_POLISH,MANTA_SATIN_FINISH,mantaLeadingInlayPath,mantaWingSurfaces,buildMantaRebirthData,buildMantaVisualRebirth} from '../../ships/manta-visual-rebirth.mjs';
 import {ENGINE_SOCKETS} from '../../ships/manta-blade-v0484.mjs';
 test('rebirth is finite, mirrored and within original wing beam, with genuinely volumetric facets',()=>{
  const w=mantaWingSurfaces();
@@ -20,12 +20,35 @@ import {separateBladeTipMaterial,createTunnelBlackoutController} from '../../tun
 // ship fixture. Native WebGL coverage remains in vault-jump-browser.
 test('rebirth integrates with the real two-tip blackout contract without dimming the permanent inlays',()=>{
  class Color{clone(){return new Color()}copy(){return this}multiplyScalar(){return this}}
- class Material{constructor(options={}){Object.assign(this,options);this.color=new Color();this.opacity=options.opacity??1;}clone(){return new Material(this)}}
+ class Material{constructor(options={}){Object.assign(this,options);this.initialColor=options.color;this.color=new Color();this.opacity=options.opacity??1;}clone(){return new Material(this)}}
  class Geometry{constructor(){this.index={count:168};this.attributes={};}setAttribute(k,v){this.attributes[k]=v;return this}computeVertexNormals(){}computeBoundingSphere(){}}
  class Mesh{constructor(geometry,material){this.geometry=geometry;this.material=material;this.rotation={};this.position={set(){}};this.isMesh=true;}}
  class Group{constructor(){this.children=[]}add(o){this.children.push(o)}traverse(fn){fn(this);for(const o of this.children)fn(o);}}
- const THREE={Group,Mesh,BufferGeometry:Geometry,Float32BufferAttribute:class{constructor(a,n){this.count=a.length/n}},MeshPhysicalMaterial:Material,MeshBasicMaterial:Material,CylinderGeometry:Geometry,BoxGeometry:Geometry,DoubleSide:2};
+ const THREE={Group,Mesh,BufferGeometry:Geometry,Float32BufferAttribute:class{constructor(a,n){this.count=a.length/n;this.array=a.slice()}},MeshPhysicalMaterial:Material,MeshBasicMaterial:Material,CylinderGeometry:Geometry,BoxGeometry:Geometry,DoubleSide:2};
  const glow=new Material(),craft=buildMantaVisualRebirth(THREE,glow),previous=buildMantaVisualRebirth(THREE,glow,{corrected:false});
+ const polished=buildMantaVisualRebirth(THREE,glow,{silhouettePolish:true});
+ assert.equal(polished.spec,MANTA_SILHOUETTE_POLISH);
+ assert.equal(polished.spec.version,"0.31.9");
+ assert.equal(polished.spec.geometryUnchanged,true);
+ assert.equal(polished.triangles,craft.triangles);
+ assert.deepEqual(polished.engineSockets,craft.engineSockets);
+ assert.equal(polished.polishStats().baseHullDrawCalls,craft.polishStats().baseHullDrawCalls);
+ for(let i=0;i<craft.polishSurfaces.length;i++){
+  assert.equal(polished.polishSurfaces[i].name,craft.polishSurfaces[i].name);
+  assert.deepEqual(polished.polishSurfaces[i].geometry.attributes.position.array,craft.polishSurfaces[i].geometry.attributes.position.array);
+ }
+ for(const [key,[color,metalness,roughness,clearcoat]] of Object.entries(MANTA_SATIN_FINISH)){
+  const m=polished.materials[key],old=craft.materials[key];
+  assert.equal(m.initialColor,color);assert.equal(m.metalness,metalness);assert.equal(m.roughness,roughness);assert.equal(m.clearcoat,clearcoat);
+  assert.ok(m.roughness>old.roughness&&m.clearcoat<old.clearcoat);
+  assert.equal(m.emissiveIntensity,0);
+ }
+ for(const key of ["glass","cyan"]){
+  const m=polished.materials[key],old=craft.materials[key];
+  assert.equal(m.initialColor,old.initialColor);assert.equal(m.roughness,old.roughness);assert.equal(m.opacity,old.opacity);
+ }
+ assert.equal(polished.enginePlumes[0].material,glow);
+ assert.equal(buildMantaVisualRebirth(THREE,glow,{corrected:false,silhouettePolish:true}).spec,MANTA_REBIRTH);
  assert.equal(craft.spec.version,"0.29.5.1");assert.equal(previous.spec.version,"0.29.5");
  for(const key of ["titanium","chamfer","graphite","turbine"]){
   assert.ok(craft.materials[key].color);assert.ok(craft.materials[key].roughness>previous.materials[key].roughness);

@@ -73,9 +73,24 @@ export function zoneRolePair(wave,role="primary",active=COLOR_WAVE_ACTIVE){
  return {from:zoneRoleColor(stage,role,active),to:zoneRoleColor(Math.min(8,stage+1),role,active),
  front:wave?.fronts?.[0]??-10000,active:wave?.activeCount>0?1:0};
 }
+// Presentation-only asymmetric feather. The scheduler and its crossing
+// remain the authority for zone progression. Legacy callers keep 66/66.
+export const CINEMATIC_WAVE_0320=Object.freeze({
+ version:"0.32.0",leadingMeters:90,minTrailingMeters:102,maxTrailingMeters:144,
+ launchSpeedMin:44,launchSpeedMax:145,whiteScale:.44,pulseDistanceScale:.65
+});
+export function cinematicWaveTrailMeters(speed){
+ const p=CINEMATIC_WAVE_0320,t=Math.max(0,Math.min(1,((Number.isFinite(speed)?speed:p.launchSpeedMin)-p.launchSpeedMin)/(p.launchSpeedMax-p.launchSpeedMin)));
+ return p.minTrailingMeters+(p.maxTrailingMeters-p.minTrailingMeters)*t;
+}
+export function cinematicWaveMix(signed,trail,lead=CINEMATIC_WAVE_0320.leadingMeters){
+ const x=Math.max(0,Math.min(1,(signed/(signed<0?trail:lead)+1)*.5));
+ return 1-x*x*(3-2*x);
+}
 export function roleWaveMix(arc,wave,lap=3400){
  if(!wave?.activeCount)return 0;
  const d=((arc-wave.fronts[0]+lap*.5)%lap+lap)%lap-lap*.5;
+ if(Number.isFinite(wave.visualWaveTrailMeters))return cinematicWaveMix(d,wave.visualWaveTrailMeters);
  const x=Math.max(0,Math.min(1,(d+66)/132));
  return 1-x*x*(3-2*x);
 }
@@ -125,7 +140,7 @@ function frontPaletteBlend(state,playerS){
  if(!state.waves.length)return {from:0,to:0,mix:0};
  const stage=state.waves.at(-1).index;
  const signed=playerS-state.fronts[0];
- const mix=1-smooth((signed+ZONE_WAVE.atmosphereTransitionMeters)/
+ const mix=Number.isFinite(state.visualWaveTrailMeters)?cinematicWaveMix(signed,state.visualWaveTrailMeters):1-smooth((signed+ZONE_WAVE.atmosphereTransitionMeters)/
   (2*ZONE_WAVE.atmosphereTransitionMeters));
  return {from:stage-1,to:stage,mix};
 }

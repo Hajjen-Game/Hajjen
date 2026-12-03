@@ -24,11 +24,11 @@ vec3 chromaticSatinHue(vec3 color){
  vec3 c=max(color,vec3(0.0));
  return c/max(.001,max(c.r,max(c.g,c.b)));
 }
-float chromaticSatinPulse(float signedDistance,float active){
- return active*(1.0-smoothstep(${CHROMATIC_SATIN.frontCore.toFixed(1)},${CHROMATIC_SATIN.frontFalloff.toFixed(1)},abs(signedDistance)));
+float chromaticSatinPulse(float signedDistance,float waveEnabled{
+ return waveEnabled*(1.0-smoothstep(${CHROMATIC_SATIN.frontCore.toFixed(1)},${CHROMATIC_SATIN.frontFalloff.toFixed(1)},abs(signedDistance)));
 }
-float chromaticSatinTrail(float signedDistance,float active){
- return active*smoothstep(${CHROMATIC_SATIN.trailStart.toFixed(1)},${CHROMATIC_SATIN.trailPeak.toFixed(1)},signedDistance)*(1.0-smoothstep(${CHROMATIC_SATIN.trailPeak.toFixed(1)},0.0,signedDistance));
+float chromaticSatinTrail(float signedDistance,float waveEnabled{
+ return waveEnabled*smoothstep(${CHROMATIC_SATIN.trailStart.toFixed(1)},${CHROMATIC_SATIN.trailPeak.toFixed(1)},signedDistance)*(1.0-smoothstep(${CHROMATIC_SATIN.trailPeak.toFixed(1)},0.0,signedDistance));
 }
 `;
 export const STUDIO_INLAY_GLSL=SKYSHIELD_HEX_GLSL+CHROMATIC_SATIN_GLSL+`

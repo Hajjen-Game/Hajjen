@@ -464,7 +464,13 @@ test("Chromatic Satin keeps Inferno palette and uses one bounded spatial wave",(
  assert.equal(zoneRolePair(wave,"primary",true).to,p.primary);
  assert.equal(roleWaveMix(5,wave,3400),.5);assert.equal(roleWaveMix(3405,wave,3400),.5);
  assert.equal(roleWaveMix(100,wave,3400),0);assert.equal(roleWaveMix(3300,wave,3400),1);
- assert.ok(CHROMATIC_SATIN_GLSL.includes("active*(1.0-smoothstep(5.0,24.0,abs(signedDistance)))"));
- assert.ok(CHROMATIC_SATIN_GLSL.includes("active*smoothstep(-65.0,-12.0,signedDistance)"));
+ assert.ok(CHROMATIC_SATIN_GLSL.includes("waveEnabled*(1.0-smoothstep(5.0,24.0,abs(signedDistance)))"));
+ assert.ok(CHROMATIC_SATIN_GLSL.includes("waveEnabled*smoothstep(-65.0,-12.0,signedDistance)"));
  assert.ok(STUDIO_INLAY_GLSL.includes(CHROMATIC_SATIN_GLSL));
+});
+
+test("Chromatic Satin GLSL avoids reserved active identifier before WebGL build",()=>{
+ assert.doesNotMatch(CHROMATIC_SATIN_GLSL,/\bactive\b/);
+ assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinPulse\(float signedDistance,float waveEnabled\)/);
+ assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinTrail\(float signedDistance,float waveEnabled\)/);
 });

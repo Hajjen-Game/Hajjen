@@ -27,6 +27,12 @@ try{
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
    const p=await read();assert.equal(p.version,"0.31.9");assert.equal(p.modules.length,10);
+   assert.equal(p.manta.version,"0.31.9");assert.equal(p.manta.physicsChanged,false);
+   assert.equal(p.manta.baseHullDrawCalls,11);assert.ok(p.manta.geometryTriangles<=1800);
+   assert.deepEqual(p.manta.sockets,[[-1.99,.035,2.52],[1.99,.035,2.52]]);
+   assert.equal(p.manta.additionalLights,0);assert.equal(p.manta.additionalTextures,0);
+   assert.equal(p.manta.finish.titanium.roughness,.52);assert.equal(p.manta.finish.chamfer.roughness,.46);
+   assert.equal(p.manta.finish.chamfer.clearcoat,.03);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.ok(p.modules.every(m=>{const s=m.concept.smoothVault;return s.enabled&&s.archVertices===3360&&s.ribVertices===3720&&s.ribCoatShared&&s.addedDrawBatches===0&&m.concept.cadence.indexCount===1680&&m.concept.hybrid.panelTriangles<75000;}));

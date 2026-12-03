@@ -42,19 +42,27 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  const policy=wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
  assert.equal(modules.length,10);assert.equal(plan.size,10);assert.equal(plan.get(0).length,3);assert.equal(plan.get(1020).length,0);
- let count=0,last=-Infinity;
+ let count=0,last=-Infinity,side=1,left=0,right=0;
  for(const m of modules){const selected=plan.get(m.start),toTrack=s=>m.start+s*m.scale;
   for(const b of selected){const a=toTrack(b.span[0]-.15)-6,z=toTrack(b.span[1]+.15)+6;
    assert.ok(policy.straightRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(policy.flatRanges.some(r=>a>=r.from&&z<=r.to));
    assert.ok(!policy.excludedRanges.some(r=>a<r.to&&z>r.from));assert.ok(toTrack(b.portal)-last>=WIDE_INLAY_MIN_SPACING*m.scale-1e-8);
+   assert.equal(b.hexSide,-side);side=b.hexSide;
+   if(side<0)left++;else right++;
    last=toTrack(b.portal);count++;
   }
   const geo=buildTwinHexData((s,x,y)=>({x,y,z:s}),{hybrid:true,wide:true,half:true,slash:true,wideBays:selected});
   assert.equal(geo.fields,selected.length);assert.equal(geo.slashFields,selected.length);
+  for(const b of selected){
+   const vertices=geo.hex.arc.map((s,i)=>({s,i})).filter(v=>v.s>=b.span[0]&&v.s<=b.span[1]);
+   assert.ok(vertices.some(({i})=>geo.hex.c[i*3+1]===0&&Math.sign(geo.hex.p[i*3])===b.hexSide));
+   assert.ok(vertices.some(({i})=>geo.hex.c[i*3+1]===1&&Math.sign(geo.hex.p[i*3])===-b.hexSide));
+   assert.ok(vertices.every(({i})=>Math.sign(geo.hex.p[i*3])===(geo.hex.c[i*3+1]===1?-b.hexSide:b.hexSide)));
+  }
  }
  const before=selectWideInlayPlan(modules,wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP,{maxGrade:0,minSpacing:112}));
  assert.equal([...before.values()].flat().length,7);
- assert.equal(count,14);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
+ assert.equal(count,14);assert.equal(left,7);assert.equal(right,7);assert.equal(side,1);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
 });
 
 test("gentle-grade windows bound the real quintic slope in both directions",()=>{

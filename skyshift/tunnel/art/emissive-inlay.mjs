@@ -17,7 +17,21 @@ vec2 skyshieldHex(vec2 p){
 // Keep that silhouette and spacing, scale by 3 for the wall, never copy charge fill.
 export const SHIELD_WALL_HEX=Object.freeze({scale:3,acrossPitch:4.26/5*3,alongPitch:1.05*3,edge:.445,hollow:true});
 export const ARCH_GLOW=Object.freeze({haloWidth:3.20,sigma:.74,coreEnergy:2.20,hotEnergy:3.60,hotWhiteMix:.57,rimEnergy:.42,haloEnergy:.78});
-export const STUDIO_INLAY_GLSL=SKYSHIELD_HEX_GLSL+`
+// Wide-only chromatic finish; bounded LINEAR RGB energy, not extra light sources.
+export const CHROMATIC_SATIN=Object.freeze({wallTint:.022,roofTint:.018,floorTint:.009,frontEnergy:.044,afterglowEnergy:.013,frontCore:5,frontFalloff:24,trailStart:-65,trailPeak:-12,sourcePulseGain:.12});
+export const CHROMATIC_SATIN_GLSL=`
+vec3 chromaticSatinHue(vec3 color){
+ vec3 c=max(color,vec3(0.0));
+ return c/max(.001,max(c.r,max(c.g,c.b)));
+}
+float chromaticSatinPulse(float signedDistance,float active){
+ return active*(1.0-smoothstep(${CHROMATIC_SATIN.frontCore.toFixed(1)},${CHROMATIC_SATIN.frontFalloff.toFixed(1)},abs(signedDistance)));
+}
+float chromaticSatinTrail(float signedDistance,float active){
+ return active*smoothstep(${CHROMATIC_SATIN.trailStart.toFixed(1)},${CHROMATIC_SATIN.trailPeak.toFixed(1)},signedDistance)*(1.0-smoothstep(${CHROMATIC_SATIN.trailPeak.toFixed(1)},0.0,signedDistance));
+}
+`;
+export const STUDIO_INLAY_GLSL=SKYSHIELD_HEX_GLSL+CHROMATIC_SATIN_GLSL+`
 vec3 studioChroma(vec3 rgb,float gain){return max(vec3(0.0),mix(vec3(dot(rgb,vec3(.2126,.7152,.0722))),rgb,gain));}
 vec3 studioEnergy(vec3 tint){
  vec3 e=max(tint,vec3(0.0));

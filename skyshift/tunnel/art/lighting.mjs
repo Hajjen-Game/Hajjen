@@ -1,6 +1,7 @@
 // Diagnostic layer wrappers on the actual mounted Studio materials only.
 // No changes to the game renderer or the original fixture geometry.
 import {SOURCE_ROLES,SUBSTRATE_ROLES,LIGHT_ROLES,isConcept} from "./design.mjs";
+import {CHROMATIC_SATIN,CHROMATIC_SATIN_GLSL} from "./emissive-inlay.mjs";
 import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211} from "../tunnel-megastructure-v0211.mjs";
 const COMMON="#include <common>",BEGIN="#include <begin_vertex>",OUT="#include <opaque_fragment>";
 const u=k=>"uStudio"+k[0].toUpperCase()+k.slice(1);
@@ -146,6 +147,12 @@ export function installStudioLighting(THREE,root,design,module){
    if(role==="edge")output+="\nif(uStudioTwin>.5){float p=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));float k=smoothstep(.12,.65,p);vec3 hue=outgoingLight/max(p,.001);outgoingLight=outgoingLight*1.38*mix(uLabNativeHalo,uLabNativeCore,k)+k*mix(hue,vec3(1.0),.24)*1.20*uStudioGain*uLabNativeCore;}";
    if(role==="substrate"&&mesh.name==="Tunnel / CLOSED_SHELL"){
     if(!f.includes("varying vec2 vNeonLocalSection;")||!f.includes("varying float vRebirthTrack;")||!f.includes("vec3 rebirthPalette()"))throw Error("Studio shoulder spill source coordinates missing");
+    // Native source-space arc is already remapped by the shared 0.28.5
+    // wave adapter. Only Wide's non-driving shoulders receive this finish.
+    if(!f.includes("vaultSignedWave0285(vRebirthTrack,uRebirthFront)"))throw Error("Chromatic floor needs synchronized native wave coordinates");
+    f=f.replace(COMMON,COMMON+"\n"+CHROMATIC_SATIN_GLSL);
+    output+="\nif(uStudioWideGuide>.5&&uStudioBase>.5){float cSide=abs(vNeonLocalSection.x);float cFloor=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,cSide);float cSigned=vaultSignedWave0285(vRebirthTrack,uRebirthFront);outgoingLight+=chromaticSatinHue(rebirthPalette())*cFloor*("+CHROMATIC_SATIN.floorTint.toFixed(3)+"+.40*("+CHROMATIC_SATIN.frontEnergy.toFixed(3)+"*chromaticSatinPulse(cSigned,uRebirthActive)+"+CHROMATIC_SATIN.afterglowEnergy.toFixed(3)+"*chromaticSatinTrail(cSigned,uRebirthActive)));}";
+    compiled.chromaticFloor=(compiled.chromaticFloor??0)+1;
     const nearest=TUNNEL_PORTALS_0211.map((p,i)=>(i%2?"if(uStudioHalf<.5)":"")+"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
     output+="\nif(uStudioTwin>.5&&uStudioRoadSpill>.5&&uStudioFoot>.5){float studioFootD=1000.0;\n"+nearest+"\nfloat side=abs(vNeonLocalSection.x);float floorMask=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,side);float footPool=exp(-pow(studioFootD/4.7,2.0))*exp(-pow(abs(side-22.0)/4.2,2.0))*floorMask;vec3 floorTint=max(rebirthPalette(),vec3(0.0));floorTint/=max(.001,max(floorTint.r,max(floorTint.g,floorTint.b)));outgoingLight+=floorTint*footPool*.145*uStudioGain;}";
    }
@@ -155,7 +162,7 @@ export function installStudioLighting(THREE,root,design,module){
    shader.fragmentShader=f.replace(OUT,output+"\n"+OUT);
    Object.assign(shader.uniforms,uniforms,materialUniforms);compiled[role]=(compiled[role]??0)+1;
   };
-  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1319-"+role+(role==="road"&&module?"-"+(Array.isArray(module)?module:[module]).map(m=>m.start+":"+m.meters).join(","):"");};
+  m.customProgramCacheKey=function(){return key.call(this)+"|studio-isolation-1324-"+role+(role==="road"&&module?"-"+(Array.isArray(module)?module:[module]).map(m=>m.start+":"+m.meters).join(","):"");};
   m.needsUpdate=true;entries.push(()=>{m.onBeforeCompile=old;m.customProgramCacheKey=key;m.needsUpdate=true;});
  });
  counts.bloom=1;counts.grade=1;

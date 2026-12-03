@@ -20,13 +20,13 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.5\.2/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.6/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.31.5.2");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.31.6");assert.equal(p.modules.length,10);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.equal(p.modules[3].concept.slash.fields,0);
@@ -41,6 +41,7 @@ try{
     assert.ok(a>=1360||z<=1085);
    }
    assert.equal(p.lighting.uniforms.uStudioWideGuide,1);
+   assert.ok(p.modules.every(m=>m.concept.chromatic.enabled&&m.concept.chromatic.addedLights===0&&m.concept.chromatic.addedPasses===0));
    assert.equal(p.design.lights.guide,true); // owner-approved harmonized guide
    assert.equal(p.lighting.uniforms.uStudioGuide,1);
    assert.ok(p.lighting.counts.guide>=10);
@@ -61,10 +62,15 @@ try{
    }
    if(memory===8){
     await page.evaluate(()=>window.__skyshiftTrackRepairTeleport(30));
-    const wave=await page.evaluate(()=>window.__skyshiftColorWaveProof().zones.map(z=>({stage:z.stage,wideStages:z.wideStages})));
-    assert.equal(wave.length,9);assert.ok(wave.every(z=>z.wideStages?.length===10&&z.wideStages.every(s=>s===z.stage)));
+    const proof=await page.evaluate(()=>{const p=window.__skyshiftColorWaveProof();return {zones:p.zones.map(z=>({stage:z.stage,wideStages:z.wideStages,wideChromatic:z.wideChromatic,palette:z.palette,png:z.png})),transition:p.transition};});
+    const wave=proof.zones;assert.equal(wave.length,9);assert.ok(wave.every(z=>z.wideStages?.length===10&&z.wideStages.every(s=>s===z.stage)));
+    for(const z of wave)assert.ok(z.wideChromatic.length===10&&z.wideChromatic.every(c=>c.enabled&&c.waveActive===0&&c.primaryFrom===z.palette.primary&&c.secondaryFrom===z.palette.secondary&&c.highlightFrom===z.palette.highlight));
+    assert.deepEqual([wave[6].palette.primary,wave[6].palette.secondary,wave[6].palette.highlight],[0xff583d,0xffbd35,0x27e9db]);
+    assert.ok(proof.transition.wideChromatic.every(c=>c.waveActive===1&&c.front===proof.transition.front));
+    for(const z of wave)writeFileSync(dir+"/8gb-chromatic-zone-"+(z.stage+1)+".png",Buffer.from(z.png.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-chromatic-wave.png",Buffer.from(proof.transition.png.split(",")[1],"base64"));
    }
-   const final=await read();assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0);
+   const final=await read();assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
    assert.ok(final.lighting.compiled.guide>0&&final.modules.some(m=>m.concept.compiled[4]>0),"Approved seam guide did not compile in the rendered race");
    assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
   }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}

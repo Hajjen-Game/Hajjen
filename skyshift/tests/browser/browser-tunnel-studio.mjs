@@ -120,7 +120,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
    return {...frame,png:PNG.sync.read(bytes)};
   };
   const frozen=await motionCapture("velocity-frozen-800"),blurred=frozen.png,motion=frozen.motion;
-  if(motion.mode!=="frozen"||!motion.controller?.enabled||!motion.controller.depthBound||motion.controller.actualHistory||!diffPixels(prism,blurred))throw Error("Frozen real depth blur failed "+JSON.stringify(motion));
+  if(motion.mode!=="frozen"||motion.controller?.refinement!=="0.31.8"||!motion.controller?.enabled||!motion.controller.depthBound||motion.controller.actualHistory||!diffPixels(prism,blurred))throw Error("Frozen real depth blur failed "+JSON.stringify(motion));
   await page.locator("#motion-blur").selectOption("off");const stopped=await motionCapture("velocity-frozen-off"),sharp=stopped.png;
   if(stopped.motion.controller.enabled||stopped.station!==frozen.station||!diffPixels(blurred,sharp))throw Error("Blur off failed");
   await page.locator("#motion-blur").selectOption("high");await page.locator("#motion-mode").selectOption("drive");

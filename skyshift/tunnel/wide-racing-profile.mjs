@@ -1,7 +1,7 @@
 // Owner export skyshift-tunnel-design (6).json, Studio 1.3.16;
 // 0.31.4: owner-approved harmonized longitudinal guide enabled.
  // Zone and camera are lab state, not race settings.
-export const WIDE_RACING_VERSION="0.31.5";
+export const WIDE_RACING_VERSION="0.31.5.1";
 export const WIDE_RACING_PROFILE=Object.freeze({
  schema:5,concept:"wide-vault",archCadence:"half",slashPanels:true,
  wide:Object.freeze({width:120,height:85,flat:30}),
@@ -18,6 +18,7 @@ export function wideRacingDesign(){
 // gradeAt uses 30*t^2*(1-t)^2*dy/length. At t=.5 its peak is 1.875*dy/length.
 // Only permit complete inlay windows in the resulting low-grade intervals.
 export const WIDE_INLAY_MAX_GRADE=.02;
+export const WIDE_GUIDE_MAX_GRADE=.04;
 export function wideGentleGradeRanges(elevationKeys,maxGrade=WIDE_INLAY_MAX_GRADE){
  const ranges=[];
  const add=(from,to)=>{
@@ -37,7 +38,7 @@ export function wideGentleGradeRanges(elevationKeys,maxGrade=WIDE_INLAY_MAX_GRAD
  return ranges;
 }
 export function wideInlayPolicy(straightRanges,elevationKeys,jump,{maxGrade=WIDE_INLAY_MAX_GRADE,minSpacing}={}){
- return {straightRanges,flatRanges:wideGentleGradeRanges(elevationKeys,maxGrade),minSpacing,
+ return {straightRanges,flatRanges:wideGentleGradeRanges(elevationKeys,maxGrade),guideGradeRanges:wideGentleGradeRanges(elevationKeys,WIDE_GUIDE_MAX_GRADE),minSpacing,
   excludedRanges:[{from:Math.min(jump.approachStart,jump.chamberStart),to:jump.chamberEnd}]};
 }
 

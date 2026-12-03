@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.21");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.22");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -411,19 +411,26 @@ test("Wide wall cells inherit road shield pitch ratio and separate hollow contou
  assert.deepEqual(full.hex.uv.slice(0,base.hex.uv.length),base.hex.uv);
  for(let i=0;i<base.hex.arc.length;i++)assert.ok(Math.abs(base.hex.uv[2*i+1]-(base.hex.arc[i]-(bays[0].span[0]+bays[0].span[1])/2)/SHIELD_WALL_HEX.alongPitch)<1e-8);
 });
-test("Wide guide geometry emits only complete eligible segments",()=>{
+import {wideGuideDeviation,GUIDE_MAX_CHORD_DEVIATION,GUIDE_ACCENT_CLEARANCE} from "../../studio/twin-hex.mjs";
+test("Wide guide accepts gentle curves, rejects actual bends, jump and paired accent overlap",()=>{
  const module={start:0,meters:368,sourceMeters:368};
- const policy={straightRanges:[{from:0,to:368}],flatRanges:[{from:0,to:100},{from:140,to:368}],excludedRanges:[{from:200,to:270}]};
- const spans=selectWideGuideSpans(module,policy);
+ const policy={straightRanges:[],flatRanges:[],guideGradeRanges:[{from:0,to:100},{from:140,to:368}],excludedRanges:[{from:200,to:270}]};
+ const sample=(s,x,y)=>({x,y,z:s}),bays=[{span:[51,75.5]}];
+ const spans=selectWideGuideSpans(module,policy,bays,sample);
  assert.ok(spans.length>0&&spans.length<wideGuideSpans().length);
  for(const {start,end} of spans){
   assert.equal(end-start,18);
-  assert.ok(policy.flatRanges.some(r=>start-6>=r.from&&end+6<=r.to));
-  assert.ok(!policy.excludedRanges.some(r=>start-6<r.to&&end+6>r.from));
+  assert.ok(policy.guideGradeRanges.some(r=>start-2>=r.from&&end+2<=r.to));
+  assert.ok(!policy.excludedRanges.some(r=>start-2<r.to&&end+2>r.from));
+  assert.ok(!bays.some(b=>start<b.span[1]+GUIDE_ACCENT_CLEARANCE&&end>b.span[0]-GUIDE_ACCENT_CLEARANCE));
+  assert.ok(wideGuideDeviation(sample,start,end)<=GUIDE_MAX_CHORD_DEVIATION);
  }
- assert.deepEqual(selectWideGuideSpans(module,{...policy,straightRanges:[]}),[]);
- assert.deepEqual(selectWideGuideSpans(module,{...policy,flatRanges:[]}),[]);
- const empty=buildWideGuideData((s,x,y)=>({x,y,z:s}),[]);assert.equal(empty.p.length,0);
- const geo=buildWideGuideData((s,x,y)=>({x,y,z:s}),spans);
+ assert.deepEqual(selectWideGuideSpans(module,{...policy,guideGradeRanges:[]},[],sample),[]);
+ assert.deepEqual(selectWideGuideSpans(module,policy,[],undefined),[]);
+ const curve=(s,x,y)=>({x:x+2*Math.sin(s*Math.PI/18),y,z:s});
+ assert.ok(wideGuideDeviation(curve,12,30)>GUIDE_MAX_CHORD_DEVIATION);
+ assert.ok(!selectWideGuideSpans(module,policy,[],curve).some(s=>s.start===12));
+ const empty=buildWideGuideData(sample,[]);assert.equal(empty.p.length,0);
+ const geo=buildWideGuideData(sample,spans);
  assert.ok(geo.arc.every(s=>spans.some(r=>s>=r.start&&s<=r.end)));
 });

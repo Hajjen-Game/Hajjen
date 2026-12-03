@@ -45,7 +45,7 @@ export const TRIAL=Object.freeze({
  ...(VAULT_JUMP_POLISH_ACTIVE?{railShieldDamage:VAULT_RAIL_SHIELD_DAMAGE}:{}),
  ...(VAULT_HYPER_VELOCITY_ACTIVE?{surfaceRelativeLandingImpact:true}:{}),
  ...(isRift()?{multipleJumps:true}:{}),
- ...(raceProgressEnabled0312()?{standingRaceLaunch:true,safeVaultJumpRecovery:isVault()&&!isRift()}:{}),
+ ...(raceProgressEnabled0312()?{standingRaceLaunch:true,safeVaultJumpRecovery:isVault()&&!isRift(),groundedGripSteering:true}:{}),
  ...(VAULT_JUMP_POLISH_ACTIVE&&jumpReleaseAtLeast(VAULT_JUMP_VERSION,"0.30.7.1")?{jumpEdgeValidation:true}:{}),
  startSpeed:SPEED_PROFILE.startSpeed,endSpeed:SPEED_PROFILE.endSpeed,
  zoneSpeedStep:SPEED_PROFILE.zoneSpeedStep,zoneAccelerationSeconds:.85,targetDurationSeconds:SPEED_PROFILE.targetDurationSeconds,

@@ -64,7 +64,7 @@ function applyApprovedDelta(source,before,after){
  assert.equal(source.split(before).length-1,1,'approved delta must match exactly once: '+before);
  return source.replace(before,after);
 }
-test('EF04 flight body retains original formulas plus explicitly approved deltas through 0.30.12',()=>{
+test('EF04 flight body retains original formulas plus explicitly approved deltas through 0.31.5.1',()=>{
  const original=readHistoricalTrialMigrationSource();
  const engine=readFileSync(new URL('../../flight/flight-physics.mjs',import.meta.url),'utf8');
  const start=original.indexOf('export function newFlightState(){');
@@ -115,6 +115,11 @@ test('EF04 flight body retains original formulas plus explicitly approved deltas
  // Keep exact historical formulas when the respective configured rule is off.
  expected=applyApprovedDelta(expected,"zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.startSpeed,zoneSpeedEvents:[]\n }),TRIAL.startSpeed));","zoneSpeedStage:0,zoneCruiseSpeed:TRIAL.standingRaceLaunch?0:TRIAL.startSpeed,zoneSpeedEvents:[]\n }),TRIAL.standingRaceLaunch?0:TRIAL.startSpeed));");
  expected=applyApprovedDelta(expected,"   const recover=Math.min(TRIAL.raceLength-.5,st.checkpoint+8),\n      p=positionAt(recover,0,0);","   const recover=TRIAL.safeVaultJumpRecovery?safeVaultRecovery0312({crashS:st.s,checkpoint:st.checkpoint,lapLength:CIRCUIT.lapLength,raceLength:TRIAL.raceLength,jump:SKYLINE_LEAP,cruiseSpeed:st.zoneCruiseSpeed,maxCruiseSpeed:TRIAL.endSpeed,onRoad}):Math.min(TRIAL.raceLength-.5,st.checkpoint+8),\n      p=positionAt(recover,0,0);");
+ // 0.31.5.1: owner-requested grounded GRIP repair. Only configured current
+ // rules retain full steering during prearm; historical and airborne yaw stay exact.
+ expected=applyApprovedDelta(expected,
+  "  ((!st.grounded&&st.trickLaunchLap>0)||preArming);",
+  "  ((!st.grounded&&st.trickLaunchLap>0)||(preArming&&!TRIAL.groundedGripSteering));\n // Current race rules retain full pilot yaw on solid road, even while\n // preparing a trick. Only actual airborne trick steering is attenuated.");
  assert.ok(engine.includes(expected),'Unapproved change to original physics body');
  const adapter=readFileSync(new URL('../../tracks/trials/trial-v0165.mjs',import.meta.url),'utf8');
  assert.match(adapter,/export const \{newFlightState,stepFlight\}=createFlightPhysics\(/);

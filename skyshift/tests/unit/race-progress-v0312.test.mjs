@@ -63,3 +63,31 @@ for(const course of ["vault","rift"])test("real fixed-step launch and Vault fail
  const run=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});
  assert.equal(run.status,0,run.stderr);console.log(run.stdout);
 });
+
+// The live log showed prearmed GRIP losing 93.5% yaw before the lip.
+for(const course of ["vault","rift"])test("current "+course+" keeps ground GRIP through jump approach and retains air trick yaw gate",()=>{
+ const code=`
+ globalThis.location={search:"?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12"+(${JSON.stringify(course)}==="rift"?"&course=rift":"")};
+ const assert=(await import("node:assert/strict")).default,route=await import("./skyshift/tracks/trials/trial-v0165.mjs");
+ const dt=1/120,j=route.GAPS[0],T=route.TRIAL;
+ assert.equal(T.groundedGripSteering,true);
+ for(const lap of [0,2])for(const side of [-1,1]){
+  const s=lap*3400+j.start-30,speed=lap?96.3:60;
+  const make=(arc,grounded,grip)=>{
+   const f=route.newFlightState(),lateral=side*(route.guardrailLateralLimit(arc)-.1),p=route.positionAt(arc,lateral);
+   Object.assign(f,{s:arc,worldX:p.x,worldZ:p.z,lateral,heading:route.headingAt(arc)+side*.105,y:route.surfaceHeightAt(arc,lateral)+T.hoverHeight+(grounded?0:4),vy:grounded?0:8,grounded,currentSpeed:speed,zoneCruiseSpeed:speed,zoneSpeedStage:lap?5:0,lap:lap+1,lapsCompleted:lap,gripIntensity:grip?1:0});
+   return f;
+  };
+  const steer=-side*.74,normal=make(s,true,false),grip=make(s,true,true);
+  route.stepFlight(normal,dt,{steer,grip:false});route.stepFlight(grip,dt,{steer,grip:true});
+  const k=1-Math.exp(-dt*T.turnResponse),expected=route.shapeSteer(steer)*T.maxYawRate*route.yawAuthorityAt(speed,grip.gripIntensity)*k;
+  assert.ok(Math.abs(grip.yawRate-expected)<1e-8,JSON.stringify({actual:grip.yawRate,expected}));
+  assert.ok(Math.abs(grip.yawRate)>Math.abs(normal.yawRate));assert.ok(grip.gripPreArmTicks>0);assert.equal(grip.gripYawSuppressedTicks,0);
+  const air=make(lap*3400+j.start+2,false,true);air.trickLaunchLap=lap+1;air.lastJumpLap=lap+1;
+  route.stepFlight(air,dt,{steer,grip:true});
+  const airExpected=route.shapeSteer(steer)*T.maxYawRate*route.yawAuthorityAt(speed,air.gripIntensity)*k*route.AIR_TRICKS.yawAuthorityWhileTricking;
+  assert.ok(Math.abs(air.yawRate-airExpected)<1e-8);assert.equal(air.gripYawSuppressedTicks,1);
+ }
+ `;
+ const run=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});assert.equal(run.status,0,run.stderr);
+});

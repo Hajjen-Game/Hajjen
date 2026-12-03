@@ -223,7 +223,12 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
    // Native inset convention seats this on the existing curved rib.
    const v=(s,u)=>{
     const [x,y]=wide?smoothVaultProfile(s,u):tunnelProfilePoint0211(u,s),inset=ARCH_PROFILE.inset;
-    const p=sample(s,x-Math.sign(x)*inset*(Math.abs(x)>10?1:.45),y-(y>12?inset*.7:0));
+    // Avoid reintroducing a sharp notch at the old x=10 inset threshold
+    // or centerline when the Wide arch is sampled between native vertices.
+    const blend=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+    const roundedInset=wide&&u>9.5&&u<20.5;
+    const dx=roundedInset?inset*clamp(x/4.45,-1,1)*(.45+.55*blend((Math.abs(x)-8)/4)):Math.sign(x)*inset*(Math.abs(x)>10?1:.45);
+    const p=sample(s,x-dx,y-(y>12?inset*.7:0));
     arch.p.push(p.x,p.y,p.z);arch.c.push(1,1,1);arch.arc.push(s);
     arch.uv.push((s-center),j>=12&&j<=17?1:0);arch.local.push(u,s);
    };

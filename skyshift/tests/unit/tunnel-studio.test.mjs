@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.22");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.23");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -433,4 +433,22 @@ test("Wide guide accepts gentle curves, rejects actual bends, jump and paired ac
  const empty=buildWideGuideData(sample,[]);assert.equal(empty.p.length,0);
  const geo=buildWideGuideData(sample,spans);
  assert.ok(geo.arc.every(s=>spans.some(r=>s>=r.start&&s<=r.end)));
+});
+
+import {selectWideGuidePlan} from "../../studio/twin-hex.mjs";
+test("Calm guide cadence carries parity across empty sections and leaves odd lap seam clear",()=>{
+ const modules=[0,368,736].map(start=>({start,meters:368,sourceMeters:368}));
+ const policy={guideGradeRanges:[{from:0,to:1104}],excludedRanges:[{from:368,to:736}]};
+ const inlayPlan=new Map(modules.map(m=>[m.start,[]]));
+ const sample=(s,x,y)=>({x,y,z:s});
+ const plan=selectWideGuidePlan(modules,policy,inlayPlan,sample);
+ const eligible=modules.flatMap(m=>selectWideGuideSpans(m,policy,[],(s,x,y)=>sample(m.start+s,x,y)).map(g=>({module:m.start,...g})));
+ const actual=[...plan].flatMap(([module,p])=>p.spans.map(g=>({module,...g})));
+ assert.equal(plan.get(368).eligibleCount,0);assert.equal(plan.get(368).spans.length,0);
+ assert.equal(eligible.length,18);assert.equal(actual.length,9);
+ assert.deepEqual(actual,eligible.filter((_,i)=>i%2===0));
+ const odd=selectWideGuidePlan([modules[0]],policy,inlayPlan,sample);
+ assert.equal(odd.get(0).eligibleCount,9);assert.equal(odd.get(0).spans.length,4);
+ assert.deepEqual(odd.get(0).spans,wideGuideSpans().filter((_,i)=>i<8&&i%2===0));
+ assert.throws(()=>selectWideGuidePlan(modules,policy,new Map(),sample));
 });

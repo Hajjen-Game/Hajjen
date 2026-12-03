@@ -1,5 +1,5 @@
 // Opt-in adapter. The game and Studio use the same geometry/material builders.
-import {installTwinHexConcept,selectWideInlayPlan} from "./art/twin-hex.mjs";
+import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan} from "./art/twin-hex.mjs";
 import {installWideVault} from "./art/wide-vault.mjs";
 import {installStudioLighting} from "./art/lighting.mjs";
 import {installLiveMaterial} from "./art/live-material.mjs";
@@ -12,13 +12,14 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
  if(!tunnel?.active||!pmrem?.active||!roadMesh||tunnel.root.children.length!==tunnel.modules.length)throw Error("Wide racing needs the complete mounted Vault source and PMREM");
  const d=wideRacingDesign(),policy=wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const plan=selectWideInlayPlan(tunnel.modules,policy);
+ const guidePlan=selectWideGuidePlan(tunnel.modules,policy,plan,sourcePositionAt);
  const concepts=[],deformations=[];let lighting=null,material=null,disposed=false;
  function dispose(){if(disposed)return;disposed=true;material?.dispose();lighting?.dispose();for(const w of deformations.reverse())w.dispose();for(const c of concepts.reverse())c.dispose();}
  try{
   // Exactly one fixed design per source module: do not allocate lab variants.
   for(const [i,module] of tunnel.modules.entries()){
    const root=tunnel.root.children[i];
-   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start)},d);
+   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
    const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true});

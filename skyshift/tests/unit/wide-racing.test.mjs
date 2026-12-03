@@ -77,7 +77,7 @@ test("gentle-grade windows bound the real quintic slope in both directions",()=>
 });
 
 import {spawnSync} from "node:child_process";
-test("actual Vault wall guide geometry: more coverage, no accent overlap or jump intrusion",()=>{
+test("actual Vault wall guide geometry: exact half-lap cadence, no accent overlap or jump intrusion",()=>{
  const code=`
  globalThis.location={search:"?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12&tunnelStyle=wide"};
  const assert=(await import("node:assert/strict")).default;
@@ -87,11 +87,15 @@ test("actual Vault wall guide geometry: more coverage, no accent overlap or jump
  const {wideInlayPolicy}=await import("./skyshift/tunnel/wide-racing-profile.mjs");
  const {vaultStraightRanges02891}=await import("./skyshift/tunnel/shared-straight-edge-parity-v02891.mjs");
  const {planTrueSharedTunnel0281,adaptSourcePosition0281}=await import("./skyshift/tunnel/true-shared-tunnel-renderer-v0281.mjs");
- const {selectWideInlayPlan,selectWideGuideSpans,wideGuideDeviation,GUIDE_MAX_CHORD_DEVIATION,GUIDE_ACCENT_CLEARANCE,buildWideGuideData}=await import("./skyshift/tunnel/art/twin-hex.mjs");
+ const {selectWideInlayPlan,selectWideGuideSpans,selectWideGuidePlan,wideGuideDeviation,GUIDE_MAX_CHORD_DEVIATION,GUIDE_ACCENT_CLEARANCE,buildWideGuideData}=await import("./skyshift/tunnel/art/twin-hex.mjs");
  const policy=wideInlayPolicy(vaultStraightRanges02891(),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP),modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
- let total=0,curved=0;const counts=[];
+ const guidePlan=selectWideGuidePlan(modules,policy,plan,route.positionAt);
+ const candidates=[],retained=[];let total=0,curved=0;const counts=[],eligibleCounts=[];
  for(const m of modules){
-  const sample=adaptSourcePosition0281(route.positionAt,m),bays=plan.get(m.start),spans=selectWideGuideSpans(m,policy,bays,sample);counts.push(spans.length);total+=spans.length;
+  const sample=adaptSourcePosition0281(route.positionAt,m),bays=plan.get(m.start),eligible=selectWideGuideSpans(m,policy,bays,sample),selected=guidePlan.get(m.start),spans=selected.spans;
+  assert.equal(selected.eligibleCount,eligible.length);eligibleCounts.push(eligible.length);
+  candidates.push(...eligible.map(g=>({module:m.start,...g})));retained.push(...spans.map(g=>({module:m.start,...g})));
+  counts.push(spans.length);total+=spans.length;
   for(const {start,end} of spans){
    const from=m.start+start*m.scale-2,to=m.start+end*m.scale+2;
    assert.ok(policy.guideGradeRanges.some(r=>from>=r.from&&to<=r.to));
@@ -102,9 +106,13 @@ test("actual Vault wall guide geometry: more coverage, no accent overlap or jump
   }
   assert.equal(buildWideGuideData(sample,spans).p.length>0,spans.length>0);
  }
- assert.ok(total>22&&total<90,JSON.stringify({total,counts}));assert.ok(curved>0);
+ assert.deepEqual(eligibleCounts,[5,6,6,1,7,5,6,6,5,7]);
+ assert.equal(candidates.length,54);assert.equal(total,27);assert.ok(curved>0);
+ assert.deepEqual(counts,[3,3,3,0,4,2,3,3,3,3]);
+ assert.deepEqual(retained,candidates.filter((_,i)=>i%2===0));
+ assert.deepEqual([...selectWideGuidePlan([...modules].reverse(),policy,plan,route.positionAt)],[...guidePlan]);
  assert.equal(plan.get(0).length,3);assert.equal([...plan.values()].flat().length,14);
- console.log("03151 guide coverage",JSON.stringify({total,curved,counts}));
+ console.log("03152 guide cadence",JSON.stringify({eligible:candidates.length,total,curved,counts}));
  `;
  const run=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});assert.equal(run.status,0,run.stderr);console.log(run.stdout);
 });

@@ -1,6 +1,6 @@
 import {SOFT_SATIN_03101} from "../../rendering/cinematic-satin-comfort-v0310.mjs";
 import {WIDE_DEFAULT,normalizeWide} from "./wide-vault.mjs";
-export const STUDIO_VERSION="1.3.22";
+export const STUDIO_VERSION="1.3.23";
 export const SOURCE_ROLES=Object.freeze(["arch","crown","guide","roof","wall","practical","edge","foot"]);
 export const SUBSTRATE_ROLES=Object.freeze(["base","roofBounce","wallBounce","portalBounce","coveBounce"]);
 export const REFLECTION_ROLES=Object.freeze(["coldGGX","warmGGX","pmrem","roadNative","roadArch","roadCeiling","roadSpill","roadCinematic"]);

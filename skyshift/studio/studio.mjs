@@ -19,7 +19,7 @@ import {defaultDesign,normalizeDesign,materialProfile,readDesign,saveDesign,SECT
 import {installStudioLighting,hitLayer} from "./lighting.mjs";
 import {installStudioLayout} from "./layout.mjs";
 import {wideRacingDesign,wideInlayPolicy,wideBloomBase} from "../tunnel/wide-racing-profile.mjs";
-import {installTwinHexConcept,selectWideInlayPlan} from "./twin-hex.mjs";
+import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan} from "./twin-hex.mjs";
 import {previewPixelRatio} from "./preview-quality.mjs";
 import {installWideVault,WIDE_DEFAULT,WIDE_FIELDS,normalizeWide} from "./wide-vault.mjs";
 import {installVelocityLab,advancePreview,previewDelta} from "./velocity-lab.mjs";
@@ -88,8 +88,10 @@ export async function startStudio(){
  // intervals. Only use those intervals, with the entire jump approach and
  // chamber excluded even when the ordinary elevation is level.
  const inlayPolicy=wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
- const fullPlan=selectWideInlayPlan(planTrueSharedTunnel0281(CIRCUIT.lapLength),inlayPolicy);
- const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{...inlayPolicy,selectedBays:fullPlan.get(section.start)});
+ const fullModules=planTrueSharedTunnel0281(CIRCUIT.lapLength);
+ const fullPlan=selectWideInlayPlan(fullModules,inlayPolicy);
+ const guidePlan=selectWideGuidePlan(fullModules,inlayPolicy,fullPlan,sourcePositionAt);
+ const concept=installTwinHexConcept(THREE,tunnel,sourcePositionAt,CIRCUIT.lapLength,{...inlayPolicy,selectedBays:fullPlan.get(section.start),selectedGuide:guidePlan.get(section.start)});
  lightControl=installStudioLighting(THREE,world,d,tunnel.modules[0]);
  comfort=installLiveMaterial({tunnel,road:surface.material,pmrem,pipeline});
  // Fade form changes out inside the existing jump chamber: its designed

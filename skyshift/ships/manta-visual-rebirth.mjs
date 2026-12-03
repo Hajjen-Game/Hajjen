@@ -6,6 +6,17 @@ export const MANTA_REBIRTH=Object.freeze({...MANTA_IDENTITY,version:"0.29.5",max
  sculptedWings:true,recessedChannels:true,engineHousings:2,addedLights:0,addedTextures:0,addedPasses:0,physicsChanged:false});
 export const MANTA_MATERIAL_CORRECTION=Object.freeze({...MANTA_REBIRTH,version:"0.29.5.1",
  materials:"dark satin graphite metal, restrained gunmetal chamfers, smoked canopy, HDR cyan wing inlays"});
+// 0.31.9: modest material separation, not a second hull or luminous rim.
+// Existing bevels catch the actual tunnel lighting and PMREM environment.
+export const MANTA_SILHOUETTE_POLISH=Object.freeze({...MANTA_MATERIAL_CORRECTION,version:"0.31.9",
+ materials:"dark satin graphite, neutral titanium edge reflections, smoked canopy, original cyan inlays",
+ geometryUnchanged:true});
+export const MANTA_SATIN_FINISH=Object.freeze({
+ titanium:Object.freeze([0x1d282f,.84,.52,.025]),
+ chamfer:Object.freeze([0x43535c,.86,.46,.03]),
+ graphite:Object.freeze([0x10191f,.82,.62,.01]),
+ turbine:Object.freeze([0x3e4a53,.90,.44,.025])
+});
 // Move along the actual wing's forward contour, inset inside its shoulder.
 // The geometry and material batches are shared by both release profiles.
 export function mantaLeadingInlayPath(side){
@@ -118,16 +129,17 @@ function mesh(THREE,ship,name,data,material){
  geometry.computeVertexNormals();geometry.computeBoundingSphere();
  const m=new THREE.Mesh(geometry,material);m.name=name;ship.add(m);return m;
 }
-export function buildMantaVisualRebirth(THREE,shipGlow,{corrected=true}={}){
- const spec=corrected?MANTA_MATERIAL_CORRECTION:MANTA_REBIRTH;
+export function buildMantaVisualRebirth(THREE,shipGlow,{corrected=true,silhouettePolish=false}={}){
+ const polished=corrected&&silhouettePolish;
+ const spec=polished?MANTA_SILHOUETTE_POLISH:corrected?MANTA_MATERIAL_CORRECTION:MANTA_REBIRTH;
  const ship=new THREE.Group();ship.name="Manta Blade · graphite visual rebirth";
  const phys=(color,metalness,roughness,clearcoat,emissive=0x000000,emissiveIntensity=0)=>new THREE.MeshPhysicalMaterial({
   color,metalness,roughness,clearcoat,clearcoatRoughness:.23,emissive,emissiveIntensity,flatShading:true,side:THREE.DoubleSide});
- const titanium=corrected?phys(0x172129,.88,.48,.035):phys(0x465764,.79,.32,.38,0x263542,.055);
- const wings=titanium,graphite=corrected?phys(0x0d141b,.84,.59,.015):phys(0x18232e,.68,.44,.18,0x14222a,.06);
- const chamfer=corrected?phys(0x34424b,.92,.43,.045):phys(0x8597a1,.82,.26,.45,0x34414b,.035);
+ const titanium=polished?phys(...MANTA_SATIN_FINISH.titanium):corrected?phys(0x172129,.88,.48,.035):phys(0x465764,.79,.32,.38,0x263542,.055);
+ const wings=titanium,graphite=polished?phys(...MANTA_SATIN_FINISH.graphite):corrected?phys(0x0d141b,.84,.59,.015):phys(0x18232e,.68,.44,.18,0x14222a,.06);
+ const chamfer=polished?phys(...MANTA_SATIN_FINISH.chamfer):corrected?phys(0x34424b,.92,.43,.045):phys(0x8597a1,.82,.26,.45,0x34414b,.035);
  const glass=phys(0x092331,.36,.15,.82,0x0b3542,.12);
- const turbine=corrected?phys(0x39454f,.92,.39,.04):phys(0x64717e,.88,.25,.32);
+ const turbine=polished?phys(...MANTA_SATIN_FINISH.turbine):corrected?phys(0x39454f,.92,.39,.04):phys(0x64717e,.88,.25,.32);
  // Legacy edge FX owns the translucent tip material; the precision inlays
  // use their own opaque material and stay readable inside the sealed tunnel.
  const cyan=new THREE.MeshBasicMaterial({color:0x82ced7,transparent:true,opacity:.63,toneMapped:true,side:THREE.DoubleSide});

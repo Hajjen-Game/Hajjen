@@ -1,11 +1,12 @@
-// Active values from owner export skyshift-tunnel-design (6).json, Studio 1.3.16.
+// Owner export skyshift-tunnel-design (6).json, Studio 1.3.16;
+// 0.31.4: owner-approved harmonized longitudinal guide enabled.
  // Zone and camera are lab state, not race settings.
-export const WIDE_RACING_VERSION="0.31.3.1";
+export const WIDE_RACING_VERSION="0.31.4";
 export const WIDE_RACING_PROFILE=Object.freeze({
  schema:5,concept:"wide-vault",archCadence:"half",slashPanels:true,
  wide:Object.freeze({width:120,height:85,flat:30}),
  layout:Object.freeze({openRoof:false,hexWall:false}),
- lights:Object.freeze({arch:true,crown:true,guide:false,roof:false,wall:false,practical:false,edge:true,foot:true,base:true,roofBounce:false,wallBounce:true,portalBounce:true,coveBounce:false,coldGGX:true,warmGGX:true,pmrem:true,roadNative:true,roadArch:true,roadCeiling:true,roadSpill:true,roadCinematic:true,roadBase:true,roadEmission:true,conceptSurface:true,conceptSpine:true,conceptHex:true,conceptSlash:true,other:false,bloom:true,grade:true}),
+ lights:Object.freeze({arch:true,crown:true,guide:true,roof:false,wall:false,practical:false,edge:true,foot:true,base:true,roofBounce:false,wallBounce:true,portalBounce:true,coveBounce:false,coldGGX:true,warmGGX:true,pmrem:true,roadNative:true,roadArch:true,roadCeiling:true,roadSpill:true,roadCinematic:true,roadBase:true,roadEmission:true,conceptSurface:true,conceptSpine:true,conceptHex:true,conceptSlash:true,other:false,bloom:true,grade:true}),
  sourceGain:1,
  material:Object.freeze({tunnelRoughness:.69,tunnelMetalness:.56,tunnelDirectSpecular:.55,tunnelPmrem:.48,tunnelSaturation:1.12,sourceSaturation:1.2,bloomStrength:.5,bloomRadius:1,bloomThreshold:1.08,roadRoughness:.84,roadMetalness:.78,roadDirectSpecular:.64,roadIndirectSpecular:.7,roadSaturation:1.12,neonCore:1,neonHalo:1})
 });

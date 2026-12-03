@@ -20,18 +20,21 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.5\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.5\.2/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.31.5.1");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.31.5.2");assert.equal(p.modules.length,10);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.equal(p.modules[3].concept.slash.fields,0);
-   assert.ok(p.modules.every(m=>{const g=m.concept.guide;return String(g.facets)==="7,23"&&g.policy==="relaxed-grade-chord-accent-exclusion"&&g.glow==="shared-hex-stroke"&&g.colorRole==="highlight"&&g.active===(g.spans.length>0)&&g.newDrawBatches===Number(g.active)&&(g.vertices>0)===g.active&&m.concept.wallHex.profile==="shield-hollow"&&m.concept.wallHex.hollow;}));
-   assert.ok(p.modules.reduce((n,m)=>n+m.concept.guide.spans.length,0)>22);
+   assert.ok(p.modules.every(m=>{const g=m.concept.guide;return String(g.facets)==="7,23"&&g.policy==="relaxed-grade-chord-accent-exclusion"&&g.cadence==="half-lap"&&g.glow==="shared-hex-stroke"&&g.colorRole==="highlight"&&g.active===(g.spans.length>0)&&g.newDrawBatches===Number(g.active)&&(g.vertices>0)===g.active&&m.concept.wallHex.profile==="shield-hollow"&&m.concept.wallHex.hollow;}));
+   assert.deepEqual(p.modules.map(m=>m.concept.guide.eligibleCount),[5,6,6,1,7,5,6,6,5,7]);
+   assert.deepEqual(p.modules.map(m=>m.concept.guide.spans.length),[3,3,3,0,4,2,3,3,3,3]);
+   assert.equal(p.modules.reduce((n,m)=>n+m.concept.guide.spans.length,0),27);
+   assert.ok(p.modules.every(m=>m.concept.guide.vertices===288*m.concept.guide.spans.length));
    for(const m of p.modules)for(const g of m.concept.guide.spans){
     assert.ok(!m.concept.slash.bays.some(b=>g.start<b.span[1]+2&&g.end>b.span[0]-2));
     const a=m.module.start+g.start*m.module.scale-2,z=m.module.start+g.end*m.module.scale+2;

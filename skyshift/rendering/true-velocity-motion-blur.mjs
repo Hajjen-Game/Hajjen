@@ -8,6 +8,21 @@ export const TRUE_VELOCITY=Object.freeze({
 });
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,Number.isFinite(x)?x:a));
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+// Keep the accepted shutter envelope, endpoint and pair weights. Only
+// interior taps are redistributed at long spans, with no frame-time seed.
+export const CINEMATIC_SHUTTER=Object.freeze({
+ version:"0.31.8",startSpan:.018,fullSpan:.065,phaseFraction:.32,
+ pattern:"stable-screen-interleaved-symmetric"
+});
+export function cinematicShutterPairs(samples,span,phase){
+ if(![3,5,7].includes(samples))throw RangeError("Unsupported shutter sample count");
+ const n=(samples-1)/2,step=.5/n;
+ const shift=CINEMATIC_SHUTTER.phaseFraction*step*smooth(CINEMATIC_SHUTTER.startSpan,CINEMATIC_SHUTTER.fullSpan,span)*clamp(phase,-1,1);
+ return Array.from({length:n},(_,k)=>{
+  const i=k+1,nominal=i*step;
+  return {offset:nominal+(i<n?(i%2===1?shift:-shift):0),weight:1-.8*nominal};
+ });
+}
 export function trueVelocityResponse({playing=false,mode="high",speedMultiplier=1,boostMultiplier=1,adaptiveLevel=0,comparison=1,dt=1/60}={}){
  const m=Object.hasOwn(TRUE_VELOCITY.modes,mode)?TRUE_VELOCITY.modes[mode]:TRUE_VELOCITY.modes.off;
  // Zero at the actual 44m/s launch speed, even when boost signal is present.
@@ -64,11 +79,22 @@ export const TRUE_VELOCITY_SHADER={
   if(length(velocity*vec2(uAspect,1.0))<0.00025){gl_FragColor=clean;return;}
   float z=linearDepth(depth);
   vec3 sum=clean.rgb;float weights=1.0;
+  // A fixed screen-space phase breaks regular long-span tap replicas.
+  // Never jitter in time, shift the center/endpoints or add texture reads.
+  // Short spans and the three-tap thermal fallback retain exact old taps.
+  float boundedSpan=min(span,uMaxSpan)*mask;
+  float spread=smoothstep(${CINEMATIC_SHUTTER.startSpan},${CINEMATIC_SHUTTER.fullSpan},boundedSpan);
+  float phase=2.0*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715))))-1.0;
   // Symmetric shutter taps; reject samples on other depth layers and
   // protected craft pixels. No color/luminance selection or artificial glow.
   for(int i=1;i<=3;i++){
    if(i>(uSamples-1)/2)break;
-   float t=float(i)/float((uSamples-1)/2)*0.5;
+   float nominal=float(i)/float((uSamples-1)/2)*0.5;
+   float t=nominal;
+   if(i<(uSamples-1)/2){
+    float stepSize=0.5/float((uSamples-1)/2);
+    t+=${CINEMATIC_SHUTTER.phaseFraction}*stepSize*spread*phase*(i==1?1.0:-1.0);
+   }
    for(int signIndex=0;signIndex<2;signIndex++){
     vec2 uv=vUv+velocity*t*(signIndex==0?-1.0:1.0);
     if(any(lessThan(uv,vec2(0.001)))||any(greaterThan(uv,vec2(0.999))))continue;
@@ -76,7 +102,7 @@ export const TRUE_VELOCITY_SHADER={
     if(d>=0.999999||d<=0.0)continue;
     float sampleZ=linearDepth(d);
     float relative=abs(sampleZ-z)/max(0.1,min(z,sampleZ));
-    float w=(1.0-smoothstep(0.08,0.32,relative))*(1.0-protect(uv))*(1.0-0.8*t);
+    float w=(1.0-smoothstep(0.08,0.32,relative))*(1.0-protect(uv))*(1.0-0.8*nominal);
     if(w>0.0001){sum+=texture2D(tDiffuse,uv).rgb*w;weights+=w;}
    }
   }
@@ -208,7 +234,7 @@ export function installTrueVelocityMotionBlur(THREE,pipeline,camera,{mode="high"
   setQualityLevel(level){quality=clamp(level,0,4);apply(true);},
   resize(w,h){u.uAspect.value=w/Math.max(1,h);invalidate();},
   reset(){frame={};invalidate();peak=activeFrames=boostFrames=historyResets=depthFrames=0;depthBound=false;apply(true);},
-  stats(){return {version:TRUE_VELOCITY.version,technique:TRUE_VELOCITY.technique,mode,active:true,enabled:pass.enabled,
+  stats(){return {version:TRUE_VELOCITY.version,refinement:CINEMATIC_SHUTTER.version,shutterPattern:CINEMATIC_SHUTTER.pattern,technique:TRUE_VELOCITY.technique,mode,active:true,enabled:pass.enabled,
    speedGate:response.speedGate,exposureGain:amount,peakExposureGain:peak,intensity:amount,
    maxSpanFractionOfHeight:response.maxSpan,activeFrames,boostFrames,comparison,qualityLevel:quality,
    aspect:u.uAspect.value,craft:{x:u.uCraft.value.x,y:u.uCraft.value.y,radius:u.uCraftRadius.value},

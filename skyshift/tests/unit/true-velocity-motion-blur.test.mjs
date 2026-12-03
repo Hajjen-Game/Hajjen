@@ -46,3 +46,44 @@ test("sharp telemetry bypasses center and rejects marked shutter taps, original 
  assert.doesNotMatch(original,/clean\.a<0\.999/);
  assert.match(sharp,/uPreviousClipFromView\*view/);
 });
+
+import {cinematicShutterPairs,CINEMATIC_SHUTTER,TRUE_VELOCITY} from '../../rendering/true-velocity-motion-blur.mjs';
+test('cinematic shutter retains sample budget, endpoints, weight sum and short-span taps',()=>{
+ for(const samples of [3,5,7]){
+  const n=(samples-1)/2,old=Array.from({length:n},(_,k)=>({offset:(k+1)/n*.5,weight:1-.8*((k+1)/n*.5)}));
+  for(const phase of [-1,-.5,0,.5,1]){
+   const short=cinematicShutterPairs(samples,.01,phase),long=cinematicShutterPairs(samples,.12,phase);
+   assert.equal(long.length,n);assert.equal(long.at(-1).offset,.5);
+   for(let i=0;i<n;i++){
+    assert.ok(Math.abs(short[i].offset-old[i].offset)<1e-12);
+    assert.ok(Math.abs(long[i].weight-old[i].weight)<1e-12);
+    assert.ok(long[i].offset>0&&long[i].offset<=.5);
+    if(i>0)assert.ok(long[i].offset>long[i-1].offset);
+   }
+   if(samples===3)assert.deepEqual(long,short);
+   const rms=p=>Math.sqrt(2*p.reduce((s,t)=>s+t.weight*t.offset**2,0)/(1+2*p.reduce((s,t)=>s+t.weight,0)));
+   assert.ok(Math.abs(rms(long)/rms(old)-1)<.09);
+  }
+  if(samples>3)assert.notDeepEqual(cinematicShutterPairs(samples,.12,-1),cinematicShutterPairs(samples,.12,1));
+ }
+ assert.equal(CINEMATIC_SHUTTER.version,'0.31.8');
+ assert.equal(TRUE_VELOCITY.maxSamples,7);
+});
+test('existing exposure and span for every quality and mode stay on approved response at representative speeds',()=>{
+ for(const kmh of [200,400,600,800,1000,1200])for(const mode of Object.keys(TRUE_VELOCITY.modes))for(const adaptiveLevel of [0,1,2]){
+  const t=Math.max(0,Math.min(1,(kmh/3.6/44-1)/2.15)),q=[1,.82,.65][adaptiveLevel],m=TRUE_VELOCITY.modes[mode];
+  const r=trueVelocityResponse({playing:true,mode,speedMultiplier:kmh/3.6/44,adaptiveLevel});
+  assert.ok(Math.abs(r.gain-t*t*(3-2*t)*m[0]*q)<1e-12);
+  assert.equal(r.maxSpan,m[1]*q);assert.equal(r.samples,[7,5,3][adaptiveLevel]);
+ }
+});
+test('shader retains symmetric depth-aware gather and stable screen phase',()=>{
+ const s=TRUE_VELOCITY_SHADER.fragmentShader;
+ assert.match(s,/floor\(gl_FragCoord\.xy\)/);
+ assert.match(s,/smoothstep\(0\.018,0\.065,boundedSpan\)/);
+ assert.match(s,/if\(i<\(uSamples-1\)\/2\)/);
+ assert.match(s,/signIndex==0\?-1\.0:1\.0/);
+ assert.match(s,/smoothstep\(0\.08,0\.32,relative\)/);
+ assert.match(s,/1\.0-0\.8\*nominal/);
+ assert.doesNotMatch(s,/uniform\s+float\s+uTime/);
+});

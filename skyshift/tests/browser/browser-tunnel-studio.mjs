@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.24"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.25"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -163,6 +163,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#concept-hybrid").click();const preWide=await screenshot("wide-reference-hybrid"),reference=await probe();
   await page.locator("#concept-wide").click();const wideFrame=await screenshot("wide-vault"),w=await probe();
   await verifySeams("wide-vault");
+  if(!w.concept.smoothVault.enabled||w.concept.smoothVault.archVertices!==3360||w.concept.smoothVault.ribVertices!==3720||!w.concept.smoothVault.ribCoatShared||w.concept.smoothVault.addedDrawBatches!==0)throw Error("Smooth Vault shared geometry unavailable");
   if(!w.concept.guide.vertices||String(w.concept.guide.facets)!=="7,23"||w.concept.guide.spans.length!==3||w.concept.guide.eligibleCount!==5||w.concept.guide.cadence!=="half-lap"||w.concept.guide.spans.some(g=>w.concept.slash.bays.some(b=>g.start<b.span[1]+2&&g.end>b.span[0]-2))||w.concept.guide.policy!=="relaxed-grade-chord-accent-exclusion"||w.concept.wallHex.profile!=="shield-hollow"||!w.concept.wallHex.hollow||w.concept.guide.colorRole!=="highlight"||w.concept.guide.glow!=="shared-hex-stroke"||w.lighting.uniforms.uStudioWideGuide!==1)throw Error("Wide harmonized guide unavailable");
   if(w.concept.cadence.mode!=="half"||w.concept.cadence.drawnArches*2!==w.concept.cadence.sourceArches||!w.concept.slash.active||w.concept.slash.fields!==3||w.concept.fields!==3||w.concept.slash.gain<=0)throw Error("Wide arch/slash defaults missing");
   if(w.concept.cadence.nativeBatches.length!==3||w.concept.cadence.nativeBatches.some(x=>x.drawn*2!==x.full)||w.lighting.uniforms.uStudioHalf!==1||w.concept.cadence.footUnchanged)throw Error("Incomplete half portal cleanup");
@@ -221,7 +222,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   await page.locator("#normal-lights").click();
   await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption(String(priorZone));
   await page.locator("[data-tab=design]").click();
-  await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
+  await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||(await probe()).concept.smoothVault.enabled||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
   await page.locator("#concept-six").click();
  }
  if(section==="jump"){

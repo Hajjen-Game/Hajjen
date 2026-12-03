@@ -1,5 +1,55 @@
-// Studio-only reversible cross-section deformation in the actual banked
+// Shared reversible cross-section deformation in the actual banked
 // road frame. Never mutate the road deck, track sampler or collision data.
+import {tunnelProfilePoint0211,TUNNEL_PORTALS_0211,TUNNEL_PROFILE_0211} from "../tunnel-megastructure-v0211.mjs";
+// Smooth only the upper vault: the road, arch feet and lower accents keep
+// their approved coordinates. Mid-facet joins have matching tangents.
+// The quadratic stays inside the old convex shell, so the closed native
+// backing and its original floor remain a safe uninterrupted enclosure.
+export const SMOOTH_VAULT=Object.freeze({firstCorner:10,lastCorner:20,cornerRadius:.5,panelSubdivisions:2,archSubdivisions:4});
+const lerp=(a,b,t)=>a+(b-a)*t;
+export function linearVaultProfile(s,u){
+ const j=Math.min(29,Math.floor(u)),t=u-j,a=tunnelProfilePoint0211(j,s),b=tunnelProfilePoint0211(j+1,s);
+ return [lerp(a[0],b[0],t),lerp(a[1],b[1],t)];
+}
+export function smoothVaultProfile(s,u){
+ const j=Math.round(u);
+ if(j<SMOOTH_VAULT.firstCorner||j>SMOOTH_VAULT.lastCorner)return linearVaultProfile(s,u);
+ const t=u-j+.5,p=tunnelProfilePoint0211(j-1,s),q=tunnelProfilePoint0211(j,s),r=tunnelProfilePoint0211(j+1,s);
+ return [0,1].map(k=>.5*(1-t)*(1-t)*(p[k]+q[k])+2*t*(1-t)*q[k]+.5*t*t*(q[k]+r[k]));
+}
+export function smoothVaultFacetSteps(j,arch=false){
+ return j>=SMOOTH_VAULT.firstCorner-1&&j<=SMOOTH_VAULT.lastCorner?(arch?SMOOTH_VAULT.archSubdivisions:SMOOTH_VAULT.panelSubdivisions):1;
+}
+// Reuse the native rib's exact positions, station data and all material
+// attributes, interpolating just the upper cross-section quads. One new
+// geometry replaces the old one in both substrate and shared PBR coat.
+export function smoothVaultRibData(g,sample){
+ const facets=TUNNEL_PROFILE_0211.length-5,attrs=g.attributes,pos=attrs.position,track=attrs.trackS;
+ if(g.index||!pos||!track||pos.count!==TUNNEL_PORTALS_0211.length*facets*6)throw Error("Smooth Vault native rib topology changed");
+ const data=Object.fromEntries(Object.keys(attrs).map(k=>[k,[]]));
+ for(let i=0;i<pos.count;i+=6){
+  const facet=2+Math.floor(i/6)%facets,steps=smoothVaultFacetSteps(facet,true);
+  // Original quad order is a,b,c,a,c,d; sides a-b and d-c run across the vault.
+  if(Math.abs(track.getX(i)-track.getX(i+1))>1e-5||Math.abs(track.getX(i+2)-track.getX(i+5))>1e-5)throw Error("Smooth Vault rib station layout changed");
+  const vertex=(t,far)=>{
+   const a=far?i+5:i,b=far?i+2:i+1,s=track.getX(a),u=facet+t;
+   const old=linearVaultProfile(s,u),next=smoothVaultProfile(s,u);
+   const p=sample(s,next[0]-old[0],next[1]-old[1]),o=sample(s,0,0);
+   for(const [k,attr] of Object.entries(attrs)){
+    for(let n=0;n<attr.itemSize;n++){
+     let value=lerp(attr.array[a*attr.itemSize+n],attr.array[b*attr.itemSize+n],t);
+     if(k==="position")value+=n===0?p.x-o.x:n===1?p.y-o.y:p.z-o.z;
+     data[k].push(value);
+    }
+   }
+  };
+  for(let k=0;k<steps;k++){
+   const a=k/steps,b=(k+1)/steps;
+   for(const [t,far] of [[a,false],[b,false],[b,true],[a,false],[b,true],[a,true]])vertex(t,far);
+  }
+ }
+ return data;
+}
 // Lower wall groove directly above the slash row, symmetric on both walls.
 export const WIDE_GUIDE_SEAM=Object.freeze({facets:Object.freeze([7,23]),gapHalf:.10,depth:.98,stripHalf:.09,halfLength:9,endFade:.80,portalClearance:4});
 export const WIDE_DEFAULT=Object.freeze({width:110,height:87,flat:55});

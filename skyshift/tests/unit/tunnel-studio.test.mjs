@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.24");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.25");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -101,7 +101,7 @@ test("Studio 1.3.4 bounded higher DPI and recessed staggered inlays",()=>{
 
 import {ARCH_PROFILE} from "../../studio/twin-hex.mjs";
 import {ARCH_FOOT_0287} from "../../tunnel/arch-foot-light-assembly-v0287.mjs";
-import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211,tunnelProfilePoint0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
 test("1.3.5 continuous source width matches upright foot without replacing its palette or geometry",()=>{
  assert.equal(ARCH_PROFILE.coreWidth,ARCH_FOOT_0287.longitudinalEmitterWidth);
  assert.equal(ARCH_PROFILE.coreWidth,.52);
@@ -351,7 +351,28 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  const empty=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,wideBays:[]});
  const original=buildTwinHexData(sample,{hybrid:true});
  assert.equal(full.fields,3);assert.equal(full.slashFields,3);assert.equal(empty.hex.p.length,0);
- assert.deepEqual(half.hex,full.hex);assert.deepEqual(full.arch,original.arch);assert.deepEqual(full.spine,original.spine);
+ assert.deepEqual(half.hex,full.hex);
+ // 0.31.7 intentionally changes the upper arch and spine geometry, but
+ // changing the inlay allocation or half cadence must not alter either
+ // full source batch. Cadence is applied with the existing portal indices.
+ for(const variant of [half,noSlash,empty]){
+  assert.deepEqual(variant.arch,full.arch);
+  assert.deepEqual(variant.spine,full.spine);
+  assert.deepEqual(variant.seamSpans,full.seamSpans);
+ }
+ assert.deepEqual(full.seamSpans,original.seamSpans);
+ assert.equal(full.spineSegments,original.spineSegments);
+ assert.equal(full.arch.arc.length,TUNNEL_PORTALS_0211.length*(20+12*3)*6);
+ // Narrow spine inserts can already fit inside a single refined interval;
+ // require unchanged station coverage and UV extents, not a larger count.
+ const extent=(d,stride,axis)=>{let lo=Infinity,hi=-Infinity;for(let i=axis;i<d.length;i+=stride){lo=Math.min(lo,d[i]);hi=Math.max(hi,d[i]);}return [lo,hi];};
+ for(const [k,stride] of [["local",2],["uv",2],["arc",1]])for(let axis=0;axis<stride;axis++)assert.deepEqual(extent(full.spine[k],stride,axis),extent(original.spine[k],stride,axis));
+ assert.notDeepEqual(full.spine.p,original.spine.p);
+ // Exact lower arch vertices (including all attributes) remain present.
+ const archVertex=(d,i)=>[d.arc[i],...d.local.slice(i*2,i*2+2),...d.p.slice(i*3,i*3+3),...d.uv.slice(i*2,i*2+2),...d.c.slice(i*3,i*3+3)];
+ const lower=(d,i)=>d.local[i*2]<=9||d.local[i*2]>=21;
+ const retained=new Set(full.arch.arc.flatMap((_,i)=>lower(full.arch,i)?[JSON.stringify(archVertex(full.arch,i))]:[]));
+ for(let i=0;i<original.arch.arc.length;i++)if(lower(original.arch,i))assert.ok(retained.has(JSON.stringify(archVertex(original.arch,i))),"Original lower arch vertex changed");
  assert.equal(noSlash.fields,3);assert.equal(noSlash.slashFields,0);assert.deepEqual(noSlash.hex.p,full.hex.p.slice(0,noSlash.hex.p.length));
  const seen=new Map(wideBays.map(b=>[b.portal,[0,0]]));
  for(let i=0;i<full.hex.arc.length;i++){
@@ -361,7 +382,7 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
   assert.ok(u>lo&&u<lo+2);seen.get(b.portal)[tag]++;
  }
  assert.ok([...seen.values()].every(([hex,slash])=>hex>0&&slash>0));
- assert.ok(full.hex.p.length/9<7500);assert.ok(full.panels.p.length/9<50000);
+ assert.ok(full.hex.p.length/9<7500);assert.ok(full.panels.p.length/9<75000);
 });
 
 import {WIDE_GUIDE_SEAM} from "../../studio/wide-vault.mjs";
@@ -473,4 +494,43 @@ test("Chromatic Satin GLSL avoids reserved active identifier before WebGL build"
  assert.doesNotMatch(CHROMATIC_SATIN_GLSL,/\bactive\b/);
  assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinPulse\(float signedDistance,float waveEnabled\)/);
  assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinTrail\(float signedDistance,float waveEnabled\)/);
+});
+
+import {SMOOTH_VAULT,linearVaultProfile,smoothVaultProfile,smoothVaultFacetSteps,smoothVaultRibData} from "../../studio/wide-vault.mjs";
+test("Smooth Vault preserves lower wall, width, symmetry and gently rounds upper corner tangents",()=>{
+ for(const s of [0,84,184,368]){
+  for(let u=0;u<=30;u+=.25){
+   const p=smoothVaultProfile(s,u),q=smoothVaultProfile(s,30-u),old=linearVaultProfile(s,u);
+   assert.ok(p.every(Number.isFinite));assert.ok(Math.abs(p[0]+q[0])<1e-8&&Math.abs(p[1]-q[1])<1e-8);
+   assert.ok(Math.hypot(p[0]-old[0],p[1]-old[1])<.6);
+   if(u<=9.5||u>=20.5)assert.ok(Math.hypot(p[0]-old[0],p[1]-old[1])<1e-8);
+  }
+  for(let u=10;u<=20;u+=.5){
+   const a=smoothVaultProfile(s,u-.0001),b=smoothVaultProfile(s,u),c=smoothVaultProfile(s,u+.0001);
+   assert.ok(Math.hypot((b[0]-a[0])-(c[0]-b[0]),(b[1]-a[1])-(c[1]-b[1]))<1e-6);
+  }
+ }
+ assert.equal(smoothVaultFacetSteps(7,true),1);assert.equal(smoothVaultFacetSteps(11,true),4);
+ const sample=(s,x,y)=>({x,y,z:s}),old=buildTwinHexData(sample,{hybrid:true}),wide=buildTwinHexData(sample,{hybrid:true,wide:true,wideBays:[]});
+ assert.equal(old.arch.arc.length,TUNNEL_PORTALS_0211.length*120);
+ assert.equal(wide.arch.arc.length,TUNNEL_PORTALS_0211.length*(20+12*3)*6);
+ assert.ok(wide.arch.p.every(Number.isFinite));
+ assert.ok(wide.panels.p.length/9<75000);
+ const angles=(data,corner)=>{
+  const v=[];for(let i=0;i<data.arch.arc.length;i++){if(data.arch.arc[i]===data.arch.arc[0]&&Math.abs(data.arch.local[2*i]-corner)<=1)v.push([data.arch.local[2*i],data.arch.p[3*i],data.arch.p[3*i+1]]);}
+  const points=[...new Map(v.map(p=>[p[0],p])).values()].sort((a,b)=>a[0]-b[0]);let max=0;
+  for(let i=1;i<points.length-1;i++){const a=points[i-1],b=points[i],c=points[i+1];let ux=b[1]-a[1],uy=b[2]-a[2],vx=c[1]-b[1],vy=c[2]-b[2];max=Math.max(max,Math.acos(Math.max(-1,Math.min(1,(ux*vx+uy*vy)/(Math.hypot(ux,uy)*Math.hypot(vx,vy))))));}return max;
+ };
+ assert.ok(angles(wide,12)<angles(old,12));
+});
+test("Smooth Vault native rib refinement keeps source attributes and full/half portal grouping",()=>{
+ const positions=[],stations=[],colors=[],facets=TUNNEL_PROFILE_0211.length-5;
+ for(const start of TUNNEL_PORTALS_0211){const end=Math.min(start+2.1,368);for(let j=2;j<2+facets;j++)for(const [s,u] of [[start,j],[start,j+1],[end,j+1],[start,j],[end,j+1],[end,j]]){positions.push(...tunnelProfilePoint0211(u,s),s);stations.push(s);colors.push(.2,.3,.4);}}
+ const attr=(array,itemSize)=>({array:Float32Array.from(array),itemSize,count:array.length/itemSize,getX(i){return this.array[i*itemSize];}});
+ const data=smoothVaultRibData({index:null,attributes:{position:attr(positions,3),trackS:attr(stations,1),color:attr(colors,3)}},(s,x,y)=>({x,y,z:s}));
+ const count=TUNNEL_PORTALS_0211.length*(facets+12*3)*6;
+ assert.equal(data.trackS.length,count);assert.equal(data.position.length,count*3);assert.equal(data.color.length,count*3);assert.ok(data.position.every(Number.isFinite));
+ assert.ok(data.color.every((v,i)=>Math.abs(v-colors[i%3])<1e-6));
+ assert.equal(halfPortalIndices(count).length,count/2);
+ assert.deepEqual(data.position.slice(0,6*3),Array.from(Float32Array.from(positions.slice(0,6*3))));
 });

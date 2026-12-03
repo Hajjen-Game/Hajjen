@@ -1,0 +1,9 @@
+# 0.31.9 — Manta Silhouette & Material Polish
+
+Owner authorized the previously planned subtle improvement to Manta's outline readability. Baseline 0.31.8 main 9de55b338f109d2fb5cdb39176b80cea0b0d5a75: track logic, publication guard and Pages all green.
+
+Keep the exact Manta model: 5.8 m beam, full vertex positions, existing faceted edges, canopy, cyan inlay geometry and gain, flap mounts, engine sockets and exhaust, tip blackout ownership, shared tunnel/ship lighting and PMREM. In the existing builder select a bounded material-only finish on Wide Vault (hangar and race); preserve original Vault/Rift and explicit historical QA comparison materials. No extra shaders, meshes, texture assets, lights, draw batches or render passes. No changes to camera, flight, collisions, HUD, tunnel, palette or 0.31.8 blur.
+
+Material decision: raise dark graphite armor from 0x172129 to 0x1d282f; existing bevel from 0x34424b to 0x43535c; dark recess 0x0d141b to 0x10191f; turbine 0x39454f to 0x3e4a53. Increase roughness modestly and reduce metalness and already-low clearcoat to favor diffuse readability and broader restrained reflection rather than plastic shine. No extra rim emission; actual lighting acts on the existing bevel. Canopy and cyan unchanged. These are authored values, not measured display luminance. Artistic hypothesis: better differentiation against dark Wide Vault without overpowering the cockpit/engines. May be too subtle in dark zones or still too light in hangar; owner visual acceptance pending.
+
+Unit tests compare the real builder's full surface vertex arrays, sockets, triangle and draw-call counts, material parameters, canopy and tip owners; existing real WebGL Wide race screenshot sequence now verifies mounted Manta finish and hull budget. No claim of physical GPU or thermal measurement. CI and player acceptance pending. Rollback pinned baseline; no second model.

@@ -534,3 +534,56 @@ test("Smooth Vault native rib refinement keeps source attributes and full/half p
  assert.equal(halfPortalIndices(count).length,count/2);
  assert.deepEqual(data.position.slice(0,6*3),Array.from(Float32Array.from(positions.slice(0,6*3))));
 });
+
+
+import {CINEMATIC_WAVE_0320,cinematicWaveTrailMeters,cinematicWaveMix,SPECTRAL_FRONT_GLSL} from "../../core/zone-wave.mjs";
+import {patchCinematicWave0320,installCinematicWave0320} from "../../tunnel/cinematic-color-wave.mjs";
+test("cinematic feather bounds and launch-speed lock preserve physical crossing and lap seam",()=>{
+ assert.equal(cinematicWaveTrailMeters(44),102);assert.equal(cinematicWaveTrailMeters(145),144);
+ assert.equal(cinematicWaveTrailMeters(NaN),102);assert.equal(cinematicWaveTrailMeters(999),144);
+ for(const speed of [44,70,100,145,200]){
+  const trail=cinematicWaveTrailMeters(speed);
+  assert.equal(cinematicWaveMix(-trail,trail),1);assert.equal(cinematicWaveMix(0,trail),.5);assert.equal(cinematicWaveMix(90,trail),0);
+  assert.ok(cinematicWaveMix(-66,trail)<1&&cinematicWaveMix(66,trail)>0);
+  const wave={activeCount:1,fronts:[3420],visualWaveTrailMeters:trail};
+  for(let d=-trail;d<=90;d+=3){
+   assert.ok(Math.abs(roleWaveMix(3420+d,wave)-cinematicWaveMix(d,trail))<1e-10);
+   assert.ok(Math.abs(roleWaveMix(20+d,wave)-cinematicWaveMix(d,trail))<1e-10);
+  }
+  assert.equal(roleWaveMix(20,{...wave,activeCount:0}),0);
+ }
+ assert.ok(650+CINEMATIC_WAVE_0320.maxTrailingMeters<900);
+ assert.equal(roleWaveMix(100,{activeCount:1,fronts:[100]}),.5);
+ assert.equal(roleWaveMix(166,{activeCount:1,fronts:[100]}),0);
+});
+test("cinematic patch preserves coordinate expressions and non-wave white cores",()=>{
+ const source="#include <common>\n"+SPECTRAL_FRONT_GLSL+CHROMATIC_SATIN_GLSL+
+  "\nfloat twinMix=1.0-smoothstep(-66.0,66.0,twinSigned);float road=smoothstep(-66.0, 66.0,mod(s-uCWFront,lap));float permanentCore=1.0;";
+ const p=patchCinematicWave0320(source);
+ assert.equal(p.feathers,2);assert.equal(p.white,3);assert.equal(p.pulses,2);
+ assert.match(p.source,/1\.0-cw0320Feather\(twinSigned\)/);
+ assert.match(p.source,/cw0320Feather\(mod\(s-uCWFront,lap\)\)/);
+ assert.match(p.source,/permanentCore=1\.0/);
+ assert.match(p.source,/float spectralWhiteCore\(float signedDistance\)/);
+ assert.match(p.source,/return uCW0320White\*\(1\.0-smoothstep\(0\.7,2\.9,abs\(signedDistance\)\)\);/);
+ assert.match(p.source,/float chromaticSatinTrail\(float signedDistance,float waveEnabled\)/);
+ assert.match(p.source,/signedDistance\*uCW0320Pulse/);
+ assert.equal(patchCinematicWave0320("#include <common>\nfloat noWave=1.0;").source,"#include <common>\nfloat noWave=1.0;");
+});
+test("one shader controller shares uniforms, freezes width per front and restores existing hooks",()=>{
+ class Material{onBeforeCompile(){}customProgramCacheKey(){return this.onBeforeCompile.toString()}}
+ const a=new Material(),b=new Material(),idle=new Material();
+ const old=function(shader){shader.fragmentShader="#include <common>\nfloat wave1Color=1.0-smoothstep(-66.0,66.0,arc);";};
+ a.onBeforeCompile=old;b.onBeforeCompile=old;
+ const root={traverse(fn){for(const material of [a,b,a,idle])fn({isMesh:true,material});}};
+ const ctrl=installCinematicWave0320({Material},root),wave={activeCount:1,shaderBaseStage:0,fronts:[100]};
+ const s1={uniforms:{}},s2={uniforms:{}};a.onBeforeCompile(s1);b.onBeforeCompile(s2);
+ assert.equal(s1.uniforms.uCW0320Trail,s2.uniforms.uCW0320Trail);
+ assert.equal(ctrl.stats().compiledMaterials,2);
+ ctrl.update(wave,44);assert.equal(ctrl.stats().trail,102);
+ ctrl.update(wave,145);assert.equal(ctrl.stats().trail,102);
+ wave.shaderBaseStage=1;ctrl.update(wave,145);assert.equal(ctrl.stats().trail,144);
+ ctrl.setComparison(false);assert.equal(ctrl.stats().trail,66);assert.equal(ctrl.stats().whiteScale,1);
+ ctrl.setComparison(true);assert.equal(ctrl.stats().trail,144);assert.equal(ctrl.stats().whiteScale,.44);
+ ctrl.dispose();assert.equal(a.onBeforeCompile,old);assert.equal(b.onBeforeCompile,old);assert.equal(idle.onBeforeCompile,Material.prototype.onBeforeCompile);
+});

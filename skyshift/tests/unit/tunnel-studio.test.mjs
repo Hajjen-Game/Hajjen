@@ -351,7 +351,24 @@ test("Wide emits sparse original-size opposite inlays only inside level straight
  const empty=buildTwinHexData(sample,{hybrid:true,wide:true,slash:true,wideBays:[]});
  const original=buildTwinHexData(sample,{hybrid:true});
  assert.equal(full.fields,3);assert.equal(full.slashFields,3);assert.equal(empty.hex.p.length,0);
- assert.deepEqual(half.hex,full.hex);assert.deepEqual(full.arch,original.arch);assert.deepEqual(full.spine,original.spine);
+ assert.deepEqual(half.hex,full.hex);
+ // 0.31.7 intentionally changes the upper arch and spine geometry, but
+ // changing the inlay allocation or half cadence must not alter either
+ // full source batch. Cadence is applied with the existing portal indices.
+ for(const variant of [half,noSlash,empty]){
+  assert.deepEqual(variant.arch,full.arch);
+  assert.deepEqual(variant.spine,full.spine);
+  assert.deepEqual(variant.seamSpans,full.seamSpans);
+ }
+ assert.deepEqual(full.seamSpans,original.seamSpans);
+ assert.equal(full.spineSegments,original.spineSegments);
+ assert.equal(full.arch.arc.length,TUNNEL_PORTALS_0211.length*(20+12*3)*6);
+ assert.ok(full.spine.arc.length>original.spine.arc.length);
+ // Exact lower arch vertices (including all attributes) remain present.
+ const archVertex=(d,i)=>[d.arc[i],...d.local.slice(i*2,i*2+2),...d.p.slice(i*3,i*3+3),...d.uv.slice(i*2,i*2+2),...d.c.slice(i*3,i*3+3)];
+ const lower=(d,i)=>d.local[i*2]<=9||d.local[i*2]>=21;
+ const retained=new Set(full.arch.arc.flatMap((_,i)=>lower(full.arch,i)?[JSON.stringify(archVertex(full.arch,i))]:[]));
+ for(let i=0;i<original.arch.arc.length;i++)if(lower(original.arch,i))assert.ok(retained.has(JSON.stringify(archVertex(original.arch,i))),"Original lower arch vertex changed");
  assert.equal(noSlash.fields,3);assert.equal(noSlash.slashFields,0);assert.deepEqual(noSlash.hex.p,full.hex.p.slice(0,noSlash.hex.p.length));
  const seen=new Map(wideBays.map(b=>[b.portal,[0,0]]));
  for(let i=0;i<full.hex.arc.length;i++){

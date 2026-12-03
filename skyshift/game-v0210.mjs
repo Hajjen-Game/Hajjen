@@ -5360,9 +5360,10 @@ try{
      neonPipeline.render(0);
      let cinematicComparison=null;
      if(cinematicWave0320){
+      renderer.info.reset();neonPipeline.render(0);
       const refinedPng=renderer.domElement.toDataURL("image/png"),refinedWork={...renderer.info.render},profile=cinematicWave0320.stats();
       cinematicWave0320.setComparison(false);
-      try{neonPipeline.render(0);cinematicComparison={profile,refinedPng,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork,classicWork:{...renderer.info.render}};}
+      try{renderer.info.reset();neonPipeline.render(0);cinematicComparison={profile,refinedPng,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork,classicWork:{...renderer.info.render}};}
       finally{cinematicWave0320.setComparison(true);neonPipeline.render(0);}
      }
      return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};

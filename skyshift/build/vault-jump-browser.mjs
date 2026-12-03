@@ -398,7 +398,7 @@ try{
      assert.ok(velocity.extreme.blur.exposureGain>velocity.ultra.blur.exposureGain);
      assert.ok(velocity.boost.blur.exposureGain>velocity.extreme.blur.exposureGain);
      for(const name of ['high','ultra','extreme','boost']){
-      const row=velocity[name];assert.equal(row.blur.renderPasses,1);assert.equal(row.blur.samples,7);
+      const row=velocity[name];assert.equal(row.blur.renderPasses,1);assert.equal(row.blur.samples,7);assert.equal(row.blur.refinement,'0.31.8');assert.equal(row.blur.shutterPattern,'stable-screen-interleaved-symmetric');
       assert.equal(row.blur.depthBound,true);assert.ok(row.blur.passIndex<row.blur.bloomIndex);
       assert.equal(row.blur.newSceneRenders,0);
       assert.equal(row.work.calls,velocity.off.work.calls+1);

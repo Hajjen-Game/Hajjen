@@ -25,14 +25,9 @@ vec3 studioEnergy(vec3 tint){
 float studioCoverage(float d,float w,float a){
  return clamp((min(d+a,w)-max(d-a,-w))/max(2.0*a,.00001),0.0,1.0);
 }
-vec3 studioHexInlay(vec2 p,vec3 tint){
- vec2 h=skyshieldHex(p);
- float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
- float footprint=max(fwidth(p.x),fwidth(p.y));
+// One resolved HDR stroke response, shared by hex rims and Wide seam accents.
+vec3 studioHexStroke(float edge,float footprint,vec3 tint){
  float aa=clamp(footprint*.5,.0025,.50);
- // Distance from the shared edge, not distance from the cell center.
- // Thin bright core, distinct saturated rim, broad but low-energy halo.
- float edge=max(0.0,.5-dist);
  float lod=smoothstep(.12,.70,footprint);
  float hot=mix(studioCoverage(edge,.013,aa),.052,lod);
  float rim=mix(studioCoverage(edge,.031,aa),.124,lod);
@@ -40,6 +35,18 @@ vec3 studioHexInlay(vec2 p,vec3 tint){
  vec3 e=studioEnergy(tint);
  vec3 glass=vec3(.004,.006,.011)+e*(.012+.105*halo*uTwinHalo);
  return glass+uTwinCore*(e*(.47*rim+.48*hot)*2.65+mix(e,vec3(1.0),.48)*hot*1.35)+e*.29*halo*uTwinHalo;
+}
+vec3 studioHexInlay(vec2 p,vec3 tint){
+ vec2 h=skyshieldHex(p);
+ float dist=max(abs(h.x),dot(abs(h),vec2(.5,.8660254)));
+ float footprint=max(fwidth(p.x),fwidth(p.y));
+ float edge=max(0.0,.5-dist);
+ return studioHexStroke(edge,footprint,tint);
+}
+// x is distance from segment end in source metres; y is signed distance
+// from the groove center in the same pitch units as the hex edge.
+vec3 studioGuideInlay(vec2 p,vec3 tint){
+ return studioHexStroke(abs(p.y),fwidth(p.y),tint)*smoothstep(0.0,.80,p.x);
 }
 // The same source-space core width and phase, on every side/crown facet.
 // Preserve color in the rim, concentrate enough HDR luminance in the

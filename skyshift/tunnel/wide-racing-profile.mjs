@@ -1,6 +1,6 @@
 // Active values from owner export skyshift-tunnel-design (6).json, Studio 1.3.16.
  // Zone and camera are lab state, not race settings.
-export const WIDE_RACING_VERSION="0.31.2";
+export const WIDE_RACING_VERSION="0.31.3";
 export const WIDE_RACING_PROFILE=Object.freeze({
  schema:5,concept:"wide-vault",archCadence:"half",slashPanels:true,
  wide:Object.freeze({width:120,height:85,flat:30}),

@@ -9,7 +9,7 @@ test("Studio profile defaults match approved Soft Satin exactly and bounds untru
 });
 
 test("1.1 isolates transiently without rewriting saved designs and migrates arch switches",()=>{
- const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.23");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
+ const d=normalizeDesign({schema:1,lights:{arch:false,roof:false}});assert.equal(d.lights.crown,false);assert.equal(d.lights.roofBounce,true);assert.equal(d.schema,5);assert.equal(d.studio,"1.3.24");assert.equal(d.concept,"original");assert.deepEqual(d.layout,{openRoof:false,hexWall:false});
  const before=JSON.stringify(d),off=isolatedDesign(d,"off"),solo=isolatedDesign(d,"crown");assert.ok(Object.values(off.lights).every(v=>!v));assert.deepEqual(Object.keys(solo.lights).filter(k=>solo.lights[k]),["crown"]);assert.equal(JSON.stringify(d),before);assert.throws(()=>isolatedDesign(d,"unknown"));
 });
 
@@ -451,4 +451,26 @@ test("Calm guide cadence carries parity across empty sections and leaves odd lap
  assert.equal(odd.get(0).eligibleCount,9);assert.equal(odd.get(0).spans.length,4);
  assert.deepEqual(odd.get(0).spans,wideGuideSpans().filter((_,i)=>i<8&&i%2===0));
  assert.throws(()=>selectWideGuidePlan(modules,policy,new Map(),sample));
+});
+
+import {CHROMATIC_SATIN,CHROMATIC_SATIN_GLSL} from "../../studio/emissive-inlay.mjs";
+import {COLOR_WAVE_PALETTES,zoneRolePair,roleWaveMix} from "../../core/zone-wave.mjs";
+test("Chromatic Satin keeps Inferno palette and uses one bounded spatial wave",()=>{
+ const p=COLOR_WAVE_PALETTES[6];assert.deepEqual([p.primary,p.secondary,p.highlight],[0xff583d,0xffbd35,0x27e9db]);
+ const c=CHROMATIC_SATIN;assert.ok(c.floorTint<c.roofTint&&c.roofTint<c.wallTint&&c.wallTint<.03);
+ assert.ok(c.frontEnergy+c.afterglowEnergy+c.wallTint<.1&&c.sourcePulseGain<=.12);
+ assert.ok(c.frontCore<c.frontFalloff&&c.frontFalloff<66&&c.trailStart===-65&&c.trailPeak===-12);
+ const wave={shaderBaseStage:5,activeCount:1,fronts:[3405]};
+ assert.equal(zoneRolePair(wave,"primary",true).to,p.primary);
+ assert.equal(roleWaveMix(5,wave,3400),.5);assert.equal(roleWaveMix(3405,wave,3400),.5);
+ assert.equal(roleWaveMix(100,wave,3400),0);assert.equal(roleWaveMix(3300,wave,3400),1);
+ assert.ok(CHROMATIC_SATIN_GLSL.includes("waveEnabled*(1.0-smoothstep(5.0,24.0,abs(signedDistance)))"));
+ assert.ok(CHROMATIC_SATIN_GLSL.includes("waveEnabled*smoothstep(-65.0,-12.0,signedDistance)"));
+ assert.ok(STUDIO_INLAY_GLSL.includes(CHROMATIC_SATIN_GLSL));
+});
+
+test("Chromatic Satin GLSL avoids reserved active identifier before WebGL build",()=>{
+ assert.doesNotMatch(CHROMATIC_SATIN_GLSL,/\bactive\b/);
+ assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinPulse\(float signedDistance,float waveEnabled\)/);
+ assert.match(CHROMATIC_SATIN_GLSL,/chromaticSatinTrail\(float signedDistance,float waveEnabled\)/);
 });

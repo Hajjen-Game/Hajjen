@@ -25,7 +25,7 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   if(png.width<1||png.height<1)throw Error("Empty WebGL output");
   return png;
  };
- if(baseline.version!=="1.3.23"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
+ if(baseline.version!=="1.3.24"||!baseline.lighting.compiled.substrate||!baseline.lighting.compiled.physical||!baseline.lighting.compiled.road||!baseline.lighting.counts.crown)throw Error("missing isolation layers "+JSON.stringify(baseline.lighting));
  const before=await screenshot("soft-satin");
  const pq=baseline.previewQuality;
  if(!pq||pq.antialiasing!=="SMAA"||Math.abs(pq.ratio-pq.internalRatio)>.001||Math.abs(baseline.canvas.width-pq.cssWidth*pq.ratio)>1.1||Math.abs(baseline.canvas.height-pq.cssHeight*pq.ratio)>1.1)throw Error("Studio composer DPI mismatch "+JSON.stringify(pq));
@@ -201,6 +201,25 @@ for(const [quality,section,width,height] of [["high","entry",1280,720],["low","b
   }
   console.log("Live Material Lab pixel metrics",JSON.stringify(labMetrics));
   const afterLab=await probe();if(JSON.stringify(afterLab.satin.compiled)!==JSON.stringify(labBaseline.satin.compiled)||JSON.stringify(afterLab.concept.compiled)!==JSON.stringify(labBaseline.concept.compiled))throw Error("Material drag recompiled shaders");
+  // Actual isolated broad satin pixels change with the palette even with
+  // all emissive sources disabled. Capture a deterministic moving front.
+  const priorZone=(await probe()).zone;
+  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("6");
+  await page.locator("[data-tab=lights]").click();await page.locator('[data-solo=conceptSurface]').click();
+  const inferno=await screenshot("chromatic-inferno-surface"),infernoState=await probe();
+  if(!infernoState.concept.chromatic.enabled||infernoState.concept.chromatic.primaryFrom!==0xff583d||infernoState.concept.chromatic.secondaryFrom!==0xffbd35||infernoState.concept.chromatic.highlightFrom!==0x27e9db||peak(inferno)<=3)throw Error("Inferno chromatic surface unavailable");
+  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption("5");
+  const blue=await screenshot("chromatic-hyper-blue-surface");
+  if(pixelEnergy(inferno,blue).count<100)throw Error("Isolated material palette did not change");
+  const front=(await probe()).station+25;
+  const pulse=await page.evaluate(s=>window.__skyshiftStudioWaveAt(s),front);
+  const waveFrame=await screenshot("chromatic-wave-front");
+  if(pulse.front!==front||pulse.waveActive!==1||pulse.primaryTo!==0xff583d||pixelEnergy(blue,waveFrame).count<100)throw Error("Chromatic wave surface proof failed");
+  await page.evaluate(()=>window.__skyshiftStudioWaveAt(null));
+  await page.locator("[data-tab=lights]").click();await page.locator("#all-off").click();
+  if(peak(await screenshot("chromatic-wide-blackout"))>3)throw Error("Chromatic Wide isolation blackout failed");
+  await page.locator("#normal-lights").click();
+  await page.locator("[data-tab=scene]").click();await page.locator("#zone").selectOption(String(priorZone));
   await page.locator("[data-tab=design]").click();
   await page.locator("#concept-hybrid").click();const restoredWide=await screenshot("wide-restored-hybrid");if((await probe()).wide.active||diffPixels(preWide,restoredWide)/preWide.data.length>1.5)throw Error("Wide restore changed Hybrid");
   await page.locator("#concept-six").click();

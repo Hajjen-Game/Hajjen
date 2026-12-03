@@ -7,7 +7,8 @@ import {STUDIO_INLAY_GLSL,ARCH_GLOW,SHIELD_WALL_HEX} from "./emissive-inlay.mjs"
 import {ARCH_FOOT_0287} from "../arch-foot-light-assembly-v0287.mjs";
 import {isHybrid,isObsidian} from "./design.mjs";
 import {buildObsidianData,OBSIDIAN_STYLE} from "./obsidian-vault.mjs";
-import {WIDE_GUIDE_SEAM} from "./wide-vault.mjs";
+import {WIDE_GUIDE_SEAM,widePoint} from "./wide-vault.mjs";
+import {WIDE_RACING_PROFILE} from "../wide-racing-profile.mjs";
 export const HEX_RADIUS=2.40;
 export const CONCEPT_HEX_SPAN=Object.freeze([165.0,189.5]);
 const groups=[[5,7],[7,9],[9,11],[11,14],[16,19],[19,21],[21,23],[23,25]];
@@ -109,9 +110,36 @@ export function wideGuideSpans(){
   return end-start>=2?[{start,end}]:[];
  });
 }
-// Complete segments only: no shortening, curved remnants or jump-chamber emission.
-export function selectWideGuideSpans(module,policy){
- return wideGuideSpans().filter(({start,end})=>wideWindowAllowed(module,start,end,policy));
+// Guide accents are short enough to allow modest curves. Measure the actual
+// widened seam in 3D, not the "straight" label of the track section.
+export const GUIDE_MAX_CHORD_DEVIATION=.65;
+export const GUIDE_ACCENT_CLEARANCE=2;
+export function wideGuideDeviation(sample,start,end){
+ let maximum=0;
+ for(const facet of WIDE_GUIDE_SEAM.facets){
+  const at=s=>{const [x,y]=localPoint(s,facet,WIDE_GUIDE_SEAM.depth),[wx,wy]=widePoint(x,y,WIDE_RACING_PROFILE.wide);return sample(s,wx,wy);};
+  const a=at(start),b=at(end),dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,den=dx*dx+dy*dy+dz*dz;
+  if(!(den>0))return Infinity;
+  for(let i=1;i<12;i++){
+   const p=at(mix(start,end,i/12)),t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy+(p.z-a.z)*dz)/den,0,1);
+   maximum=Math.max(maximum,Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t,p.z-a.z-dz*t));
+  }
+ }
+ return maximum;
+}
+export function selectWideGuideSpans(module,policy={},bays=policy.selectedBays??selectWideInlayBays(module,policy),sample){
+ // Fail closed on missing geometry; the Studio and race supply the same source frame.
+ if(typeof sample!=="function")return [];
+ const toTrack=s=>module.start+s*module.meters/module.sourceMeters;
+ return wideGuideSpans().filter(({start,end})=>{
+  const from=toTrack(start)-2,to=toTrack(end)+2;
+  if(!(policy.guideGradeRanges??policy.flatRanges??[]).some(r=>from>=r.from&&to<=r.to))return false;
+  if((policy.excludedRanges??[]).some(r=>from<r.to&&to>r.from))return false;
+  // Paired hex/slash occupy opposite walls at the same station. Reserve
+  // both walls even when a Studio comparison temporarily hides one pattern.
+  if(bays.some(b=>start<b.span[1]+GUIDE_ACCENT_CLEARANCE&&end>b.span[0]-GUIDE_ACCENT_CLEARANCE))return false;
+  return wideGuideDeviation(sample,start,end)<=GUIDE_MAX_CHORD_DEVIATION;
+ });
 }
 export function buildWideGuideData(sample,spans=wideGuideSpans()){
  const data=empty(),pitch=Math.sqrt(3)*HEX_RADIUS;
@@ -298,7 +326,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
  if(tunnel.modules.length!==1||!module)throw Error("Concept 6 needs one mounted Studio module");
  const wideBays=inlayPolicy?.selectedBays??selectWideInlayBays(module,inlayPolicy);
  const frame=createSourceFrameSampler02897(adaptSourcePosition0281(positionAt,module));
- const guideData=buildWideGuideData(frame,selectWideGuideSpans(module,inlayPolicy));
+ const guideData=buildWideGuideData(frame,selectWideGuideSpans(module,inlayPolicy,wideBays,frame));
  const data=buildTwinHexData(frame,fixedDesign?{hybrid:true,wide:true,slash:fixedDesign.slashPanels,half:fixedDesign.archCadence==="half",wideBays}:undefined),hybridPanels=fixedDesign?null:buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
  const original=[],nativeObsidian=[],nativeCadence=[];
  tunnel.root.traverse(m=>{
@@ -501,7 +529,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
    meshes[4].visible=wide&&design.lights.guide&&guideData.spans.length>0;
   },
-  stats:()=>({active,stage,inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"straight-gentle-grade",newDrawBatches:meshes[4].visible?1:0},cadence:{mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:conceptGeometries[3].index?.count??conceptGeometries[3].getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.count,drawn:r.g.index?.count??r.count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"relaxed-grade-chord-accent-exclusion",newDrawBatches:meshes[4].visible?1:0},cadence:{mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:conceptGeometries[3].index?.count??conceptGeometries[3].getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.count,drawn:r.g.index?.count??r.count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){applyNativeCadence(false);restoreObsidian();for(const o of original)o.m.visible=o.visible;for(let i=0;i<meshes.length;i++)meshes[i].geometry=conceptGeometries[i];alternateGeometry?.dispose();for(const g of obsidianGeometry??[])g.dispose();for(const pair of slashGeometries.values())for(const g of pair)g?.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

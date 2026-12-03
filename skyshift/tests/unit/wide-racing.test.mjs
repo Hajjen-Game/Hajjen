@@ -44,7 +44,7 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  const policy=wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
  assert.equal(modules.length,10);assert.equal(plan.size,10);assert.equal(plan.get(0).length,3);assert.equal(plan.get(1020).length,0);
- let count=0,last=-Infinity,side=1,left=0,right=0;const guideCounts=[];
+ let count=0,last=-Infinity,side=1,left=0,right=0;
  for(const m of modules){const selected=plan.get(m.start),toTrack=s=>m.start+s*m.scale;
   for(const b of selected){const a=toTrack(b.span[0]-.15)-6,z=toTrack(b.span[1]+.15)+6;
    assert.ok(policy.straightRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(policy.flatRanges.some(r=>a>=r.from&&z<=r.to));
@@ -53,9 +53,6 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
    if(side<0)left++;else right++;
    last=toTrack(b.portal);count++;
   }
-  const guide=selectWideGuideSpans(m,policy);guideCounts.push(guide.length);
-  for(const {start,end} of guide){const a=toTrack(start)-6,z=toTrack(end)+6;assert.ok(policy.straightRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(policy.flatRanges.some(r=>a>=r.from&&z<=r.to));assert.ok(!policy.excludedRanges.some(r=>a<r.to&&z>r.from));}
-  const guideGeo=buildWideGuideData((s,x,y)=>({x,y,z:s}),guide);assert.equal(guideGeo.p.length>0,guide.length>0);
   const geo=buildTwinHexData((s,x,y)=>({x,y,z:s}),{hybrid:true,wide:true,half:true,slash:true,wideBays:selected});
   assert.equal(geo.fields,selected.length);assert.equal(geo.slashFields,selected.length);
   for(const b of selected){
@@ -67,7 +64,6 @@ test("real full-lap inlay schedule stays sparse and clear across module joins",(
  }
  const before=selectWideInlayPlan(modules,wideInlayPolicy(vaultStraightRanges02891(segments),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP,{maxGrade:0,minSpacing:112}));
  assert.equal([...before.values()].flat().length,7);
- assert.equal(guideCounts[0],5);assert.equal(guideCounts[3],0);assert.ok(guideCounts.some(n=>n===0));assert.ok(guideCounts.reduce((a,b)=>a+b,0)<90);
  assert.equal(count,14);assert.equal(left,7);assert.equal(right,7);assert.equal(side,1);assert.ok(3400+modules[0].start-last>WIDE_INLAY_MIN_SPACING*modules[0].scale);
 });
 
@@ -78,4 +74,37 @@ test("gentle-grade windows bound the real quintic slope in both directions",()=>
  assert.ok(ranges.some(r=>r.from===0));assert.ok(ranges.some(r=>r.to===300));
  for(let s=0;s<=300;s+=.25)assert.equal(ranges.some(r=>s>=r.from&&s<=r.to),grade(s)<=WIDE_INLAY_MAX_GRADE+1e-12);
  assert.deepEqual(wideGentleGradeRanges(keys,0),[{from:200,to:300}]);
+});
+
+import {spawnSync} from "node:child_process";
+test("actual Vault wall guide geometry: more coverage, no accent overlap or jump intrusion",()=>{
+ const code=`
+ globalThis.location={search:"?track=vault&v=0.30.8&vaultJump=1&gameplay=0.30.12&tunnelStyle=wide"};
+ const assert=(await import("node:assert/strict")).default;
+ const route=await import("./skyshift/tracks/trials/trial-v0165.mjs");
+ const {VAULT_ELEVATION_KEYS_0270}=await import("./skyshift/tracks/vault/full-tunnel-layout-v0270.mjs");
+ const {VAULT_MEGA_JUMP}=await import("./skyshift/tracks/vault/vault-mega-jump.mjs");
+ const {wideInlayPolicy}=await import("./skyshift/tunnel/wide-racing-profile.mjs");
+ const {vaultStraightRanges02891}=await import("./skyshift/tunnel/shared-straight-edge-parity-v02891.mjs");
+ const {planTrueSharedTunnel0281,adaptSourcePosition0281}=await import("./skyshift/tunnel/true-shared-tunnel-renderer-v0281.mjs");
+ const {selectWideInlayPlan,selectWideGuideSpans,wideGuideDeviation,GUIDE_MAX_CHORD_DEVIATION,GUIDE_ACCENT_CLEARANCE,buildWideGuideData}=await import("./skyshift/tunnel/art/twin-hex.mjs");
+ const policy=wideInlayPolicy(vaultStraightRanges02891(),VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP),modules=planTrueSharedTunnel0281(3400),plan=selectWideInlayPlan(modules,policy);
+ let total=0,curved=0;const counts=[];
+ for(const m of modules){
+  const sample=adaptSourcePosition0281(route.positionAt,m),bays=plan.get(m.start),spans=selectWideGuideSpans(m,policy,bays,sample);counts.push(spans.length);total+=spans.length;
+  for(const {start,end} of spans){
+   const from=m.start+start*m.scale-2,to=m.start+end*m.scale+2;
+   assert.ok(policy.guideGradeRanges.some(r=>from>=r.from&&to<=r.to));
+   assert.ok(!policy.excludedRanges.some(r=>from<r.to&&to>r.from));
+   assert.ok(!bays.some(b=>start<b.span[1]+GUIDE_ACCENT_CLEARANCE&&end>b.span[0]-GUIDE_ACCENT_CLEARANCE));
+   assert.ok(wideGuideDeviation(sample,start,end)<=GUIDE_MAX_CHORD_DEVIATION);
+   if(!policy.straightRanges.some(r=>from>=r.from&&to<=r.to))curved++;
+  }
+  assert.equal(buildWideGuideData(sample,spans).p.length>0,spans.length>0);
+ }
+ assert.ok(total>22&&total<90,JSON.stringify({total,counts}));assert.ok(curved>0);
+ assert.equal(plan.get(0).length,3);assert.equal([...plan.values()].flat().length,14);
+ console.log("03151 guide coverage",JSON.stringify({total,curved,counts}));
+ `;
+ const run=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});assert.equal(run.status,0,run.stderr);console.log(run.stdout);
 });

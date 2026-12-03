@@ -90,7 +90,9 @@ function stepFlight(st,dt,control={}){
   lapS>=approaching.approachStart-40&&lapS<approaching.start&&
   (TRIAL.multipleJumps?(st.lastJumpLap!==st.lap||st.lastJumpId!==approaching.id):st.lastJumpLap!==st.lap);
  const tricking=control.grip===true&&
-  ((!st.grounded&&st.trickLaunchLap>0)||preArming);
+  ((!st.grounded&&st.trickLaunchLap>0)||(preArming&&!TRIAL.groundedGripSteering));
+ // Current race rules retain full pilot yaw on solid road, even while
+ // preparing a trick. Only actual airborne trick steering is attenuated.
  if(preArming)st.gripPreArmTicks++;
  if(tricking)st.gripYawSuppressedTicks++;
  // Normal steering loses authority gradually with actual speed, including

@@ -71,3 +71,37 @@ test('Studio browser runner exclusion is exact; its own real browser gate remain
  assert.match(historic,/workflow_dispatch:/);
  assert.match(historic,/options: \[all, metal, tunnel, edges, startup, grip\]/);
 });
+
+import {SATIN_GROUPS,SATIN_MODES,satinCases,combineSatinReports} from '../browser/satin-comfort-cases.mjs';
+test('CI 4.0 preserves each original Satin comparison family and rejects incomplete evidence',()=>{
+ const groups=['vault-8gb','vault-4gb','rift-4gb'];
+ const modes=['classic','satin','soft-satin','zone','satin-light','default'];
+ assert.deepEqual(SATIN_GROUPS,groups);assert.deepEqual(SATIN_MODES,modes);
+ const cases=[...groups].flatMap(g=>modes.map(m=>[g.split('-')[0],parseInt(g.split('-')[1]),m]));
+ assert.deepEqual(satinCases(),cases);
+ assert.deepEqual(groups.flatMap(g=>satinCases(g)),cases);
+ assert.throws(()=>satinCases('unknown'));
+ const reports=groups.map(g=>satinCases(g).map(([track,memory,mode])=>({track,memory,mode,proof:{},pose:{}})));
+ assert.deepEqual(combineSatinReports(reports),reports.flat());
+ assert.throws(()=>combineSatinReports(reports.slice(1)));
+ assert.throws(()=>combineSatinReports([...reports,reports[0]]));
+ const satin=workflow('skyshift-satin-comfort-v0310.yml');
+ assert.match(satin,/suite: \[studio, wide-racing, vault-8gb, vault-4gb, rift-4gb\]/);
+ assert.match(satin,/needs: \[prepare, webgl\]/);
+ assert.match(satin,/test "\$PREPARE" = success && test "\$WEBGL" = success/);
+ assert.match(satin,/fail-fast: false/);
+ for(const runner of ['browser-tunnel-studio.mjs','browser-wide-racing.mjs','browser-satin-comfort-v0310.mjs'])assert.ok(satin.includes('node skyshift/tests/browser/'+runner));
+ for(const name of ['skyshift-tunnel-studio-proof','skyshift-wide-racing-proof','skyshift-soft-satin-standard-comparison'])assert.ok(satin.includes('name: '+name));
+});
+test('CI 4.0 exact modern Wide and Satin files retain current gates without unrelated historical cohorts',()=>{
+ const paths=["skyshift/tunnel/art/design.mjs","skyshift/tunnel/art/emissive-inlay.mjs","skyshift/tunnel/art/lighting.mjs","skyshift/tunnel/art/live-material.mjs","skyshift/tunnel/art/obsidian-vault.mjs","skyshift/tunnel/art/twin-hex.mjs","skyshift/tunnel/art/wide-vault.mjs","skyshift/tunnel/wide-racing-profile.mjs","skyshift/tunnel/wide-racing-runtime.mjs","skyshift/tests/browser/browser-wide-racing.mjs","skyshift/tests/browser/browser-satin-comfort-v0310.mjs","skyshift/tests/browser/satin-comfort-cases.mjs"];
+ const historic=workflow('skyshift-historical-visual.yml'),satin=workflow('skyshift-satin-comfort-v0310.yml');
+ for(const p of paths){
+  assert.deepEqual(enabled(classifyChanges([p])),[],p);
+  assert.ok(historic.includes("- '!"+p+"'"),p);
+  assert.ok(satin.includes("- '"+p+"'")||satin.includes("- 'skyshift/tunnel/art/**'")&&p.startsWith('skyshift/tunnel/art/')||satin.includes("- 'skyshift/tunnel/wide-racing-*.mjs'")&&p.startsWith('skyshift/tunnel/wide-racing-'),p);
+ }
+ assert.equal(classifyChanges([...paths,'skyshift/game-v0210.mjs','skyshift/ui/instant-menu.mjs','skyshift/tests/unit/wide-racing.test.mjs']).tier,'current-only');
+ for(const p of ['skyshift/tunnel/art/unknown.mjs','skyshift/tunnel/true-shared-tunnel-renderer-v0281.mjs','skyshift/rendering/cinematic-satin-comfort-v0310.mjs'])assert.deepEqual(enabled(classifyChanges([...paths,p])),COHORTS,p);
+ for(const row of ledger.prHistoricalJobs)for(const p of row.runners)assert.ok(classifyChanges([...paths,p])[row.cohort],p);
+});

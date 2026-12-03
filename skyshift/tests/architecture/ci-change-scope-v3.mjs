@@ -10,7 +10,23 @@ for(const row of ledger.prHistoricalJobs)for(const path of row.runners){
 // Studio is a consumer of shared runtime modules, not a historical runner.
 // A mixed diff still selects its mapped historical cohorts or fails safe.
 const studioOnly=p=>p.startsWith('skyshift/studio/')||p==='skyshift/tests/browser/browser-tunnel-studio.mjs';
-const currentOnly=p=>studioOnly(p)||/^(?:skyshift\/(?:flight\/|ui\/|core\/|build\/|tracks\/(?:rift|vault|shared|trials)\/|tests\/unit\/|tests\/architecture\/|docs\/|previews\/|styles\/)|skyshift\/(?:game-v0210\.mjs|boot-v0210\.js|index\.html|README\.md)$)/.test(p)||
+// CI 4.0: explicit modern opt-in consumers only. Unknown shared source
+// still fails safe; historical runner matching takes precedence.
+const modernVisual=new Set([
+ "skyshift/tunnel/art/design.mjs",
+ "skyshift/tunnel/art/emissive-inlay.mjs",
+ "skyshift/tunnel/art/lighting.mjs",
+ "skyshift/tunnel/art/live-material.mjs",
+ "skyshift/tunnel/art/obsidian-vault.mjs",
+ "skyshift/tunnel/art/twin-hex.mjs",
+ "skyshift/tunnel/art/wide-vault.mjs",
+ "skyshift/tunnel/wide-racing-profile.mjs",
+ "skyshift/tunnel/wide-racing-runtime.mjs",
+ "skyshift/tests/browser/browser-wide-racing.mjs",
+ "skyshift/tests/browser/browser-satin-comfort-v0310.mjs",
+ "skyshift/tests/browser/satin-comfort-cases.mjs"
+]);
+const currentOnly=p=>studioOnly(p)||modernVisual.has(p)||/^(?:skyshift\/(?:flight\/|ui\/|core\/|build\/|tracks\/(?:rift|vault|shared|trials)\/|tests\/unit\/|tests\/architecture\/|docs\/|previews\/|styles\/)|skyshift\/(?:game-v0210\.mjs|boot-v0210\.js|index\.html|README\.md)$)/.test(p)||
  p==='skyshift/rendering/road/skyshield-surface.mjs'||p==='skyshift/rendering/true-velocity-motion-blur.mjs';
 function result(groups,tier){
  return {tier,current:true,...Object.fromEntries(COHORTS.map(g=>[g,groups.has(g)]))};

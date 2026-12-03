@@ -20,19 +20,21 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.3\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.4/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.31.3.1");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.31.4");assert.equal(p.modules.length,10);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.equal(p.modules[3].concept.slash.fields,0);
-   assert.ok(p.modules.every(m=>m.concept.guide.vertices>0&&String(m.concept.guide.facets)==="7,23"&&m.concept.guide.spans.length===9&&m.concept.guide.glow==="shared-hex-stroke"&&!m.concept.guide.active));
+   assert.ok(p.modules.every(m=>m.concept.guide.vertices>0&&String(m.concept.guide.facets)==="7,23"&&m.concept.guide.spans.length===9&&m.concept.guide.glow==="shared-hex-stroke"&&m.concept.guide.colorRole==="highlight"&&m.concept.guide.active&&m.concept.guide.newDrawBatches===1));
    assert.equal(p.lighting.uniforms.uStudioWideGuide,1);
-   assert.equal(p.design.lights.guide,false); // owner's pinned racing switch is unchanged
+   assert.equal(p.design.lights.guide,true); // owner-approved harmonized guide
+   assert.equal(p.lighting.uniforms.uStudioGuide,1);
+   assert.ok(p.lighting.counts.guide>=10);
    assert.equal(p.modules.reduce((n,m)=>n+m.concept.slash.fields,0),14);
    const bays=p.modules.flatMap(m=>m.concept.slash.bays);
    assert.deepEqual(bays.map(b=>b.hexSide),Array.from({length:14},(_,i)=>i%2===0?-1:1));
@@ -54,6 +56,7 @@ try{
     assert.equal(wave.length,9);assert.ok(wave.every(z=>z.wideStages?.length===10&&z.wideStages.every(s=>s===z.stage)));
    }
    const final=await read();assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0);
+   assert.ok(final.lighting.compiled.guide>0&&final.modules.some(m=>m.concept.compiled[4]>0),"Approved seam guide did not compile in the rendered race");
    assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
   }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}
   finally{await page.close();}

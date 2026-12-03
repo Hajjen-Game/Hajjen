@@ -14,9 +14,11 @@ test("owner profile is exact, cloned, shared by Studio and racing",()=>{
  const d=wideRacingDesign();assert.deepEqual(d.wide,{width:120,height:85,flat:30});
  assert.equal(d.archCadence,"half");assert.equal(d.slashPanels,true);assert.equal(d.sourceGain,1);
  assert.equal(d.material.roadRoughness,.84);
- assert.deepEqual(Object.keys(d.lights).filter(k=>!d.lights[k]),["guide","roof","wall","practical","roofBounce","coveBounce","other"]);
+ assert.equal(d.lights.guide,true);assert.equal(WIDE_RACING_PROFILE.lights.guide,true);
+ assert.deepEqual(Object.keys(d.lights).filter(k=>!d.lights[k]),["roof","wall","practical","roofBounce","coveBounce","other"]);
  const studio=defaultDesign();selectConcept(studio,"wide-vault");Object.assign(studio,d);
  const normalized=normalizeDesign(studio);for(const k of ["wide","lights","material","archCadence","slashPanels","sourceGain"])assert.deepEqual(normalized[k],d[k]);
+ d.lights.guide=false;assert.equal(WIDE_RACING_PROFILE.lights.guide,true);
  d.material.roadRoughness=.1;assert.equal(WIDE_RACING_PROFILE.material.roadRoughness,.84);
  assert.deepEqual(wideBloomBase(true),{strength:.44,radius:.21,threshold:1.38});
 });

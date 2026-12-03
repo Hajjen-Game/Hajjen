@@ -536,7 +536,7 @@ test("Smooth Vault native rib refinement keeps source attributes and full/half p
 });
 
 
-import {CINEMATIC_WAVE_0320,cinematicWaveTrailMeters,cinematicWaveMix,roleWaveMix,SPECTRAL_FRONT_GLSL} from "../../core/zone-wave.mjs";
+import {CINEMATIC_WAVE_0320,cinematicWaveTrailMeters,cinematicWaveMix,SPECTRAL_FRONT_GLSL} from "../../core/zone-wave.mjs";
 import {patchCinematicWave0320,installCinematicWave0320} from "../../tunnel/cinematic-color-wave.mjs";
 test("cinematic feather bounds and launch-speed lock preserve physical crossing and lap seam",()=>{
  assert.equal(cinematicWaveTrailMeters(44),102);assert.equal(cinematicWaveTrailMeters(145),144);

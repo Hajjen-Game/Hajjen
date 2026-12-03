@@ -101,7 +101,7 @@ test("Studio 1.3.4 bounded higher DPI and recessed staggered inlays",()=>{
 
 import {ARCH_PROFILE} from "../../studio/twin-hex.mjs";
 import {ARCH_FOOT_0287} from "../../tunnel/arch-foot-light-assembly-v0287.mjs";
-import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211,tunnelProfilePoint0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
 test("1.3.5 continuous source width matches upright foot without replacing its palette or geometry",()=>{
  assert.equal(ARCH_PROFILE.coreWidth,ARCH_FOOT_0287.longitudinalEmitterWidth);
  assert.equal(ARCH_PROFILE.coreWidth,.52);
@@ -476,7 +476,6 @@ test("Chromatic Satin GLSL avoids reserved active identifier before WebGL build"
 });
 
 import {SMOOTH_VAULT,linearVaultProfile,smoothVaultProfile,smoothVaultFacetSteps,smoothVaultRibData} from "../../studio/wide-vault.mjs";
-import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211,tunnelProfilePoint0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
 test("Smooth Vault preserves lower wall, width, symmetry and gently rounds upper corner tangents",()=>{
  for(const s of [0,84,184,368]){
   for(let u=0;u<=30;u+=.25){

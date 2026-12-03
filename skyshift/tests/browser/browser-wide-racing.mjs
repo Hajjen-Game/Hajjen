@@ -20,17 +20,19 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.4/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.31\.5/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.31.4");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.31.5");assert.equal(p.modules.length,10);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.equal(p.modules[3].concept.slash.fields,0);
-   assert.ok(p.modules.every(m=>m.concept.guide.vertices>0&&String(m.concept.guide.facets)==="7,23"&&m.concept.guide.spans.length===9&&m.concept.guide.glow==="shared-hex-stroke"&&m.concept.guide.colorRole==="highlight"&&m.concept.guide.active&&m.concept.guide.newDrawBatches===1));
+   assert.ok(p.modules.every(m=>{const g=m.concept.guide;return String(g.facets)==="7,23"&&g.policy==="straight-gentle-grade"&&g.glow==="shared-hex-stroke"&&g.colorRole==="highlight"&&g.active===(g.spans.length>0)&&g.newDrawBatches===Number(g.active)&&(g.vertices>0)===g.active&&m.concept.wallHex.profile==="shield-hollow"&&m.concept.wallHex.hollow;}));
+   assert.equal(p.modules[0].concept.guide.spans.length,5);assert.equal(p.modules[3].concept.guide.spans.length,0);
+   assert.ok(p.modules.some(m=>!m.concept.guide.active));
    assert.equal(p.lighting.uniforms.uStudioWideGuide,1);
    assert.equal(p.design.lights.guide,true); // owner-approved harmonized guide
    assert.equal(p.lighting.uniforms.uStudioGuide,1);

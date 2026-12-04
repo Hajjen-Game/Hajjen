@@ -1,7 +1,7 @@
 // Diagnostic layer wrappers on the actual mounted Studio materials only.
 // No changes to the game renderer or the original fixture geometry.
 import {SOURCE_ROLES,SUBSTRATE_ROLES,LIGHT_ROLES,isConcept} from "./design.mjs";
-import {CHROMATIC_SATIN,CHROMATIC_SATIN_GLSL} from "./emissive-inlay.mjs";
+import {CHROMATIC_SATIN,CHROMATIC_SATIN_GLSL,RICH_CHROMATIC_0352} from "./emissive-inlay.mjs";
 import {TUNNEL_PROFILE_0211,TUNNEL_PORTALS_0211} from "../tunnel-megastructure-v0211.mjs";
 const COMMON="#include <common>",BEGIN="#include <begin_vertex>",OUT="#include <opaque_fragment>";
 const u=k=>"uStudio"+k[0].toUpperCase()+k.slice(1);
@@ -81,7 +81,7 @@ export function patchRoadIsolation(fragment){
  return exact(fragment,anchor,match=>"totalEmissiveRadiance*="+u("roadEmission")+";\ntotalDiffuse*="+u("roadBase")+";\n"+match,"road radiance");
 }
 export function installStudioLighting(THREE,root,design,module){
- const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}],["uStudioHalf",{value:0}],["uStudioWideGuide",{value:0}]]);
+ const uniforms=Object.fromEntries([...LIGHT_ROLES.map(k=>[u(k),{value:1}]),["uStudioGain",{value:1}],["uStudioTwin",{value:0}],["uStudioHalf",{value:0}],["uStudioWideGuide",{value:0}],["uStudioRich0352",{value:0}]]);
  const materialUniforms={uLabNativeCore:{value:1},uLabNativeHalo:{value:1}};
  const counts=Object.fromEntries(LIGHT_ROLES.map(k=>[k,0])),compiled={},inventory=[];
  const entries=[],seen=new Map(),depthBias=[];
@@ -151,7 +151,7 @@ export function installStudioLighting(THREE,root,design,module){
     // wave adapter. Only Wide's non-driving shoulders receive this finish.
     if(!f.includes("vaultSignedWave0285(vRebirthTrack,uRebirthFront)"))throw Error("Chromatic floor needs synchronized native wave coordinates");
     f=f.replace(COMMON,COMMON+"\n"+CHROMATIC_SATIN_GLSL);
-    output+="\nif(uStudioWideGuide>.5&&uStudioBase>.5){float cSide=abs(vNeonLocalSection.x);float cFloor=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,cSide);float cSigned=vaultSignedWave0285(vRebirthTrack,uRebirthFront);outgoingLight+=chromaticSatinHue(rebirthPalette())*cFloor*("+CHROMATIC_SATIN.floorTint.toFixed(3)+"+.40*("+CHROMATIC_SATIN.frontEnergy.toFixed(3)+"*chromaticSatinPulse(cSigned,uRebirthActive)+"+CHROMATIC_SATIN.afterglowEnergy.toFixed(3)+"*chromaticSatinTrail(cSigned,uRebirthActive)));}";
+    output+="\nif(uStudioWideGuide>.5&&uStudioBase>.5){float cSide=abs(vNeonLocalSection.x);float cFloor=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,cSide);float cSigned=vaultSignedWave0285(vRebirthTrack,uRebirthFront);outgoingLight+=chromaticSatinHue(rebirthPalette())*cFloor*(mix("+CHROMATIC_SATIN.floorTint.toFixed(3)+","+RICH_CHROMATIC_0352.floorTint.toFixed(3)+",uStudioRich0352)+.40*("+CHROMATIC_SATIN.frontEnergy.toFixed(3)+"*chromaticSatinPulse(cSigned,uRebirthActive)+"+CHROMATIC_SATIN.afterglowEnergy.toFixed(3)+"*chromaticSatinTrail(cSigned,uRebirthActive)));}";
     compiled.chromaticFloor=(compiled.chromaticFloor??0)+1;
     const nearest=TUNNEL_PORTALS_0211.map((p,i)=>(i%2?"if(uStudioHalf<.5)":"")+"studioFootD=min(studioFootD,abs(vRebirthTrack-"+(p+.6).toFixed(2)+"));").join("\n");
     output+="\nif(uStudioTwin>.5&&uStudioRoadSpill>.5&&uStudioFoot>.5){float studioFootD=1000.0;\n"+nearest+"\nfloat side=abs(vNeonLocalSection.x);float floorMask=(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,side);float footPool=exp(-pow(studioFootD/4.7,2.0))*exp(-pow(abs(side-22.0)/4.2,2.0))*floorMask;vec3 floorTint=max(rebirthPalette(),vec3(0.0));floorTint/=max(.001,max(floorTint.r,max(floorTint.g,floorTint.b)));outgoingLight+=floorTint*footPool*.145*uStudioGain;}";
@@ -175,7 +175,7 @@ export function installStudioLighting(THREE,root,design,module){
   for(const {m,saved} of depthBias)Object.assign(m,isConcept(d.concept)?{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}:saved);
  }
  apply(design);
- return {apply,counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,materialUniforms:Object.fromEntries(Object.entries(materialUniforms).map(([k,v])=>[k,v.value])),uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};
+ return {apply,setRichAtmosphere(on){uniforms.uStudioRich0352.value=on?1:0;},counts,inventory,stats:()=>({counts:{...counts},compiled:{...compiled},inventory,materialUniforms:Object.fromEntries(Object.entries(materialUniforms).map(([k,v])=>[k,v.value])),uniforms:Object.fromEntries(Object.entries(uniforms).map(([k,v])=>[k,v.value]))}),dispose(){for(const f of entries.reverse())f();}};
 }
 // Ray inspection uses actual triangle attributes; it reports mesh candidates,
 // not the shader's final pixel contribution (transparent layers may overlap).

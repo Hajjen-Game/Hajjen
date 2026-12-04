@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {wideRacingDesign,WIDE_RACING_PROFILE,wideInlayPolicy,wideBloomBase,wideGentleGradeRanges,WIDE_INLAY_MAX_GRADE} from "../../tunnel/wide-racing-profile.mjs";
-import {selectWideInlayPlan,WIDE_INLAY_MIN_SPACING,buildTwinHexData,selectWideGuideSpans,buildWideGuideData} from "../../tunnel/art/twin-hex.mjs";
+import {wideFootMountIndices0353,halfPortalIndices,selectWideInlayPlan,WIDE_INLAY_MIN_SPACING,buildTwinHexData,selectWideGuideSpans,buildWideGuideData} from "../../tunnel/art/twin-hex.mjs";
 import {planTrueSharedTunnel0281} from "../../tunnel/true-shared-tunnel-renderer-v0281.mjs";
 import {VAULT_SECTIONS_0270,VAULT_ELEVATION_KEYS_0270} from "../../tracks/vault/full-tunnel-layout-v0270.mjs";
 import {VAULT_MEGA_JUMP} from "../../tracks/vault/vault-mega-jump.mjs";
@@ -118,9 +118,9 @@ test("actual Vault wall guide geometry: exact half-lap cadence, no accent overla
 });
 
 
-import {WIDE_ROAD_0350} from "../../tracks/shared/production-catalog.mjs";
+import {WIDE_ROAD_0350,WIDE_ROAD_0353} from "../../tracks/shared/production-catalog.mjs";
 import {wideRoadShoulderOffset0350} from "../../tunnel/art/wide-vault.mjs";
-import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350,WIDE_READABILITY_0351,widePaintCoordinate0351,patchWideReadability0351,WIDE_FINISH_0352,widePaintCoordinate0352,patchWideFinish0352} from "../../rendering/road/wide-road-0350.mjs";
+import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350,WIDE_READABILITY_0351,widePaintCoordinate0351,patchWideReadability0351,WIDE_FINISH_0352,widePaintCoordinate0352,patchWideFinish0352,WIDE_TELEMETRY_0353,widePaintCoordinate0353,chevronColorPair0353,patchWideTelemetry0353} from "../../rendering/road/wide-road-0350.mjs";
 import {patchPremiumShaders} from "../../rendering/road/premium-track-v0160.mjs";
 import {patchSkyshieldSurface} from "../../rendering/road/skyshield-surface.mjs";
 test("0.35.0 sparse forward chevrons repeat every twenty metres and yield to physical boost",()=>{
@@ -163,7 +163,7 @@ test("0.35.0 modifies original premium road shader and remaps sharp telemetry wi
  assert.equal(ctrl.stats().compiled,1);assert.equal(ctrl.stats().addedTriangles,0);
  ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
 });
-test("0.35.0 real authoritative route, rail and collision share width; regular Vault preserves original width",()=>{
+test("0.35.3 real authoritative route, rail and collision share width; regular Vault preserves original width",()=>{
  const code = [
  'globalThis.location={search:process.argv[1]};',
  'const assert=(await import("node:assert/strict")).default;',
@@ -181,16 +181,18 @@ test("0.35.0 real authoritative route, rail and collision share width; regular V
  'assert.ok(Math.abs(deck.coords[(deck.data.cols-1)*2+1]-deck.coords[1]-w)<1e-9);'
  ].join("\n");
  const cwd=new URL("../../../",import.meta.url).pathname;
- for(const [search,width] of [[query,27.84],[query.replace("&tunnelStyle=wide",""),23.2]]){
+ for(const [search,width] of [[query,31.32],[query.replace("&tunnelStyle=wide",""),23.2]]){
   const run=spawnSync(process.execPath,["--input-type=module","-e",code,search,String(width)],{cwd,encoding:"utf8",timeout:25000});
   assert.equal(run.status,0,run.stderr);
  }
  const old=hyperRecordConfig({trackRevision:"x"},false,true,true);
- assert.match(old.storageKey,/0350$/);assert.match(old.trackRevision,/0350$/);
+ assert.match(old.storageKey,/0353$/);assert.match(old.trackRevision,/0353$/);
  const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
  recordPilotMedal0312(storage,"wide",{won:true,laps:3,shield:85});
  recordPilotMedal0312(storage,"wide-0350",{won:true,laps:3,shield:30});
  assert.equal(readPilotMedal0312(storage,"wide").shield,85);
+ recordPilotMedal0312(storage,"wide-0353",{won:true,laps:3,shield:65});
+ assert.equal(readPilotMedal0312(storage,"wide-0353").shield,65);
  assert.equal(readPilotMedal0312(storage,"wide-0350").shield,30);
 });
 
@@ -282,4 +284,54 @@ test("0.35.2 rich body calibration is bounded and does not replace the original 
  assert.equal(r.tunnelSaturation,1.4);assert.ok(r.roofSecondaryMix<.82&&r.wallSecondaryMix<.18);
  assert.ok(r.localWashGain<=1.1);assert.equal(c.frontEnergy,.044);assert.equal(c.afterglowEnergy,.013);
  assert.equal(wideRacingDesign().material.tunnelSaturation,1.12);
+});
+
+
+import {TUNNEL_PORTALS_0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+import {zoneRolePair,COLOR_WAVE_PALETTES} from "../../core/zone-wave.mjs";
+test("0.35.3 removes only floor mounting triangles while preserving upright and half-portal cadence",()=>{
+ const count=TUNNEL_PORTALS_0211.length*24;
+ const original=Array.from(halfPortalIndices(count)),trimmed=Array.from(wideFootMountIndices0353(count));
+ assert.equal(trimmed.length,original.length/2);
+ assert.deepEqual(trimmed,original.filter(i=>i%12>=6));
+ assert.throws(()=>wideFootMountIndices0353(count+6));
+});
+test("0.35.3 wider deck restores telemetry without sacrificing the approved center width",()=>{
+ const p=WIDE_ROAD_0353,t=WIDE_TELEMETRY_0353;
+ assert.equal(p.widthMeters,31.32);assert.ok(Math.abs(p.baseWidthMeters*p.scale-p.widthMeters)<1e-10);
+ assert.equal(t.innerGuide,7.8);assert.ok(Math.abs(t.outerGuide-t.innerGuide-6)<1e-10);
+ for(const [x,y] of [[0,0],[7.8,4],[13.8,8.8],[15.66,11.6]]){
+  assert.ok(Math.abs(widePaintCoordinate0353(x)-y)<1e-10);
+  assert.ok(Math.abs(widePaintCoordinate0353(-x)+y)<1e-10);
+ }
+ for(let x=-15.66;x<15.64;x+=.02)assert.ok(widePaintCoordinate0353(x+.01)>widePaintCoordinate0353(x));
+ const extra=(p.widthMeters-p.baseWidthMeters)/2;
+ assert.ok(Math.abs(wideRoadShoulderOffset0350(12.25,.075,extra)-extra)<1e-10);
+ for(let x=10.5;x<22;x+=.05)assert.ok(x+.05+wideRoadShoulderOffset0350(x+.05,.1,extra)>x+wideRoadShoulderOffset0350(x,.1,extra));
+ assert.equal(p.chevronPitchMeters,20);assert.equal(p.chevronHalfWidthMeters,.95);
+});
+test("0.35.3 chevrons inherit the exact wall hex highlight role in every zone and moving front",()=>{
+ for(let stage=0;stage<COLOR_WAVE_PALETTES.length;stage++)for(const activeCount of [0,1]){
+  const wave={shaderBaseStage:stage,activeCount,fronts:[3392,-10000,-10000]};
+  assert.deepEqual(chevronColorPair0353(wave),zoneRolePair(wave,"highlight",true));
+  assert.equal(chevronColorPair0353(wave).from,COLOR_WAVE_PALETTES[stage].highlight);
+ }
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideTelemetry0353(original);
+ assert.match(source,/wideHexSigned0353=mod\(trackS-uWideHexFront0353\+\.5\*uCircuitLength,uCircuitLength\)-\.5\*uCircuitLength/);
+ assert.match(source,/wideHexMix0353=uWideHexActive0353\*\(1\.0-smoothstep\(-66\.0,66\.0,wideHexSigned0353\)\)/);
+ assert.match(source,/mix\(uWideHexFrom0353,uWideHexTo0353,wideHexMix0353\)/);
+ assert.match(source,/skyshieldSurface\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\), outgoingLight\)/);
+ assert.match(source,/skyshieldMask\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\)\)/);
+ assert.match(source,/spectralWaveOffset\(trackS,trackL,uZoneTime\)/);
+ class Color{setHex(v){this.hex=v;}getHex(){return this.hex;}}
+ const m={onBeforeCompile(shader){shader.fragmentShader=original;},customProgramCacheKey(){return "old";}};
+ const ctrl=installWideRoad0350(m,{readability:true,finish:true,rebalance:true,THREE:{Color}}),shader={uniforms:{}};
+ const wave={shaderBaseStage:6,activeCount:1,fronts:[45,-10000,-10000]};
+ ctrl.updateWave(wave);m.onBeforeCompile(shader);assert.equal(shader.fragmentShader,source);
+ assert.equal(ctrl.stats().hexFrom,0x27e9db);assert.equal(ctrl.stats().hexTo,COLOR_WAVE_PALETTES[7].highlight);
+ assert.equal(ctrl.stats().hexFront,45);assert.equal(ctrl.stats().hexActive,1);
+ assert.equal(ctrl.stats().width,31.32);assert.equal(ctrl.stats().centerWidth,15.6);
+ ctrl.dispose();
 });

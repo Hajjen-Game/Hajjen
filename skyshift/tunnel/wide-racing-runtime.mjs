@@ -3,6 +3,7 @@ import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan} from "./a
 import {installWideVault} from "./art/wide-vault.mjs";
 import {installStudioLighting} from "./art/lighting.mjs";
 import {installLiveMaterial} from "./art/live-material.mjs";
+import {installSurfaceRipple0331} from "./surface-ripple.mjs";
 import {HYBRID_ROAD} from "./art/design.mjs";
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {wideRacingDesign,wideInlayPolicy,wideBloomBase,WIDE_RACING_VERSION} from "./wide-racing-profile.mjs";
@@ -13,8 +14,8 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
  const d=wideRacingDesign(),policy=wideInlayPolicy(tunnel.policy.straightRanges,VAULT_ELEVATION_KEYS_0270,VAULT_MEGA_JUMP);
  const plan=selectWideInlayPlan(tunnel.modules,policy);
  const guidePlan=selectWideGuidePlan(tunnel.modules,policy,plan,sourcePositionAt);
- const concepts=[],deformations=[];let lighting=null,material=null,disposed=false;
- function dispose(){if(disposed)return;disposed=true;material?.dispose();lighting?.dispose();for(const w of deformations.reverse())w.dispose();for(const c of concepts.reverse())c.dispose();}
+ const concepts=[],deformations=[];let lighting=null,material=null,ripple=null,disposed=false;
+ function dispose(){if(disposed)return;disposed=true;ripple?.dispose();material?.dispose();lighting?.dispose();for(const w of deformations.reverse())w.dispose();for(const c of concepts.reverse())c.dispose();}
  try{
   // Exactly one fixed design per source module: do not allocate lab variants.
   for(const [i,module] of tunnel.modules.entries()){
@@ -39,7 +40,9 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   roadOptics.finish?.setComparison?.({road:d.lights.roadCinematic?HYBRID_ROAD.cinematic:0});
   pipeline.bloom.enabled=d.lights.bloom;
   if(grade?.pass)grade.pass.enabled=d.lights.grade;
+  ripple=installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh});
+  ripple.update(initialWave);
  }catch(error){dispose();throw error;}
- return {active:true,updateWave:wave=>{for(const c of concepts)c.updateWave(wave);},dispose,
-  stats:()=>({active:!disposed,version:WIDE_RACING_VERSION,design:d,modules:concepts.map((c,i)=>({module:tunnel.modules[i],concept:c.stats(),wide:deformations[i].stats()})),lighting:lighting.stats(),material:material.stats()})};
+ return {active:true,updateWave:wave=>{for(const c of concepts)c.updateWave(wave);ripple.update(wave);},setRippleComparison:on=>ripple.setComparison(on),dispose,
+  stats:()=>({active:!disposed,version:WIDE_RACING_VERSION,design:d,modules:concepts.map((c,i)=>({module:tunnel.modules[i],concept:c.stats(),wide:deformations[i].stats()})),lighting:lighting.stats(),material:material.stats(),ripple:ripple.stats()})};
 }

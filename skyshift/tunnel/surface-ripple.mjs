@@ -2,7 +2,7 @@
 import {createWideFrameLookup} from "./art/wide-vault.mjs";
 export const SURFACE_RIPPLE_0331=Object.freeze({
  version:"0.33.1",rise:.45,compression:.055,crestHalf:20,
- troughCenter:25,troughHalf:17,troughGain:.32,backGain:.42,support:42,packedRange:4
+ troughCenter:25,troughHalf:17,troughGain:.32,backGain:.42,support:42,packedRange:8
 });
 const P=SURFACE_RIPPLE_0331,ATTR="surfaceRipple0331";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));

@@ -30,6 +30,11 @@ export function isRiftCourse(search=typeof location==="undefined"?"":location.se
  const q=new URLSearchParams(search||"");
  return (q.get("track")==="vault"&&q.get("course")==="rift"&&jumpReleaseAtLeast(q.get("v"),"0.30.0")||q.get("track")==="rift")&&q.get("vaultJump")!=="0";
 }
+// Wide Vault only: one authoritative width for render and collision.
+export const WIDE_ROAD_0350=Object.freeze({
+ version:"0.35.0",baseWidthMeters:23.2,widthMeters:27.84,scale:1.2,
+ chevronPitchMeters:20,chevronHalfWidthMeters:.95,chevronSlope:.90,chevronStrokeMeters:.13
+});
 export function wideVaultPreviewEnabled(search=""){
  const q=new URLSearchParams(search);return q.get("tunnelStyle")==="wide"&&q.get("track")==="vault"&&!isRiftCourse(search)&&q.get("v")===SHARED_FLIGHT_RELEASE&&q.get("vaultJump")==="1"&&q.get("gameplay")===CURRENT_GAMEPLAY_PROFILE&&q.get("visualComfort")==="soft-satin"&&!["emissiveTunnel","zoneGeometry","sourceClarity"].some(k=>q.has(k));
 }
@@ -48,7 +53,7 @@ export function hyperRecordConfig(base,rift=false,progress=false,wide=false){
  const config={...base,storageKey:rift?"skyshift-time-trial-ghost-rift-0300":"skyshift-time-trial-ghost-vault-hyper-0297",
   ...(rift?{trackId:"neon-rift-0300"}:{}),trackRevision:base.trackRevision+"|hyper-0297"};
  if(progress){config.storageKey="skyshift-time-trial-ghost-"+(rift?"rift":"vault")+"-0312";config.trackRevision+="|launch-recovery-0312";}
- if(wide){config.storageKey="skyshift-time-trial-ghost-wide-vault-0310";config.trackId="wide-vault-0310";config.trackRevision+="|wide-vault-0310";}
+ if(wide){config.storageKey="skyshift-time-trial-ghost-wide-vault-0350";config.trackId="wide-vault-0350";config.trackRevision+="|wide-vault-0350";}
  return config;
 }
 export const PRODUCTION_RELEASE_NAME='Authoritative Vault Deck Geometry';

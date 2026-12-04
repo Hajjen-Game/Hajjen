@@ -11,7 +11,14 @@ export const SURFACE_RIPPLE_0340=Object.freeze({
  backCenter:40,backHalf:14,backGain:.43,echoCenter:62,echoHalf:13,echoGain:.20,
  support:75,packedRange:16,oldScale:1/2.4,clearInner:9,clearOuter:26
 });
-const P=SURFACE_RIPPLE_0340,ATTR="surfaceRipple0331";
+// Double the same displacement field, including both troughs and echo.
+// Keep the original packed vertex data and its precision; amplify only
+// the render-time offset, never the physical course or the white crest.
+export const SURFACE_RIPPLE_0341=Object.freeze({
+ ...SURFACE_RIPPLE_0340,version:"0.34.1",gain:2,
+ rise:SURFACE_RIPPLE_0340.rise*2,compression:SURFACE_RIPPLE_0340.compression*2
+});
+const P=SURFACE_RIPPLE_0340,AMPLIFIED=SURFACE_RIPPLE_0341,ATTR="surfaceRipple0331";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{const t=clamp(x,0,1);return t*t*(3-2*t);};
 const lobe=(d,w)=>1-smooth(Math.abs(d)/w);
@@ -37,10 +44,10 @@ export function rippleOffset0340(frame,lateral,height,q=P){
  return [frame.r.x*a+frame.u.x*b,frame.r.y*a+frame.u.y*b,frame.r.z*a+frame.u.z*b];
 }
 const g=k=>P[k].toFixed(3);
-// One shader with QA baseline mode; normal rendering always uses 0.34.0.
+// One shader with QA baseline/gain controls; normal rendering uses 0.34.1.
 export const RIPPLE_VERTEX_GLSL_0340=[
  "attribute vec4 surfaceRipple0331;",
- "uniform float uRipple0331Front,uRipple0331Active,uRipple0331Lap,uRipple0340Player,uRipple0340Mode;",
+ "uniform float uRipple0331Front,uRipple0331Active,uRipple0331Lap,uRipple0340Player,uRipple0340Mode,uRipple0341Gain;",
  "float ripple0331Lobe(float d,float w){return 1.0-smoothstep(0.0,w,abs(d));}",
  "float ripple0340Distance(float a,float b){return mod(a-b+.5*uRipple0331Lap,uRipple0331Lap)-.5*uRipple0331Lap;}",
  "vec3 ripple0331Offset(){",
@@ -54,7 +61,7 @@ export const RIPPLE_VERTEX_GLSL_0340=[
  " }else{",
  "  wave=ripple0331Lobe(d,d<0.0?"+g("crestBack")+":"+g("crestAhead")+")-"+g("troughGain")+"*ripple0331Lobe(d-"+g("troughCenter")+","+g("troughHalf")+")",
  "   -"+g("backGain")+"*ripple0331Lobe(d+"+g("backCenter")+","+g("backHalf")+")+"+g("echoGain")+"*ripple0331Lobe(d+"+g("echoCenter")+","+g("echoHalf")+");",
- "  wave*=smoothstep("+g("clearInner")+","+g("clearOuter")+",abs(ripple0340Distance(s,uRipple0340Player)));",
+ "  wave*=smoothstep("+g("clearInner")+","+g("clearOuter")+",abs(ripple0340Distance(s,uRipple0340Player)))*uRipple0341Gain;",
  " }",
  " return surfaceRipple0331.yzw*"+g("packedRange")+"*wave;",
  "}"
@@ -103,7 +110,7 @@ const RAILS=new Set(["Angular integrated aero-barrier body","Recessed graphite c
 // One signed normalized Int16 vec4 (8 bytes/vertex). No CPU vertex
 // traversal during the race. Original positions/indices/normals remain.
 export function installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh}){
- const U={uRipple0331Front:{value:0},uRipple0331Active:{value:0},uRipple0331Lap:{value:lap},uRipple0340Player:{value:0},uRipple0340Mode:{value:1}};
+ const U={uRipple0331Front:{value:0},uRipple0331Active:{value:0},uRipple0331Lap:{value:lap},uRipple0340Player:{value:0},uRipple0340Mode:{value:1},uRipple0341Gain:{value:AMPLIFIED.gain}};
  const geometries=new Map(),materials=new Map(),compiled=new Set(),normalCompiled=new Set(),roles={},fallbackMeshes=[];
  let enabled=true,active=false,disposed=false,maxShift=0,bytes=0,vertices=0;
  const lookupByModule=tunnel.modules.map(m=>createWideFrameLookup(positionAt,m));
@@ -134,7 +141,8 @@ export function installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh})
    geometries.set(geometry,{oldBox,oldSphere});
    if(!geometry.boundingBox)geometry.computeBoundingBox();
    if(!geometry.boundingSphere)geometry.computeBoundingSphere();
-   geometry.boundingBox.expandByScalar(bound+.02);geometry.boundingSphere.radius+=bound+.02;
+   // Bounds cover the maximum production gain, including the jump chamber.
+   geometry.boundingBox.expandByScalar(bound*AMPLIFIED.gain+.02);geometry.boundingSphere.radius+=bound*AMPLIFIED.gain+.02;
    maxShift=Math.max(maxShift,bound);bytes+=values.byteLength;vertices+=pos.count;
   }
   for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
@@ -148,7 +156,7 @@ export function installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh})
     if(normals){shader.fragmentShader=patchRippleNormals0340(shader.fragmentShader);normalCompiled.add(material);}
     Object.assign(shader.uniforms,U);compiled.add(material);
    };
-   material.customProgramCacheKey=()=>baseKey+"-true-waveform-0340";material.needsUpdate=true;
+   material.customProgramCacheKey=()=>baseKey+"-true-waveform-0341";material.needsUpdate=true;
   }
   roles[role]=(roles[role]??0)+1;
  }
@@ -176,8 +184,8 @@ export function installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh})
  function apply(){U.uRipple0331Active.value=enabled&&active?1:0;}
  return {update(wave,playerArc=0){U.uRipple0340Player.value=((playerArc%lap)+lap)%lap;active=!!(wave?.activeCount>0&&Number.isFinite(wave.fronts?.[0]));
   U.uRipple0331Front.value=active?((wave.fronts[0]%lap)+lap)%lap:0;apply();},
-  setComparison(on){enabled=Boolean(on);apply();},setBaseline(on){U.uRipple0340Mode.value=on?0:1;},dispose,
-  stats:()=>({version:P.version,profile:P,baseline:U.uRipple0340Mode.value===0,playerArc:U.uRipple0340Player.value,dynamicNormalMaterials:normalCompiled.size,enabled,active:U.uRipple0331Active.value,front:U.uRipple0331Front.value,
+  setComparison(on){enabled=Boolean(on);apply();},setBaseline(on){U.uRipple0340Mode.value=on?0:1;},setDoubleGain(on){U.uRipple0341Gain.value=on?AMPLIFIED.gain:1;},dispose,
+  stats:()=>({version:AMPLIFIED.version,profile:AMPLIFIED,gain:U.uRipple0341Gain.value,baseline:U.uRipple0340Mode.value===0,playerArc:U.uRipple0340Player.value,dynamicNormalMaterials:normalCompiled.size,enabled,active:U.uRipple0331Active.value,front:U.uRipple0331Front.value,
    roles:{...roles},fallbackMeshes:[...new Set(fallbackMeshes)],geometries:geometries.size,materials:materials.size,compiled:compiled.size,
-   vertices,attributeBytes:bytes,maxShift,addedTriangles:0,addedPasses:0,physicsChanged:false,positionsUnchanged:true})};
+   vertices,attributeBytes:bytes,baseMaxShift:maxShift,maxShift:maxShift*AMPLIFIED.gain,addedTriangles:0,addedPasses:0,physicsChanged:false,positionsUnchanged:true})};
 }

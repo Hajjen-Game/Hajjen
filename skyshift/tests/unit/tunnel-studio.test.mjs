@@ -623,7 +623,7 @@ test("0.33.0 material wave uses global front on deck and wall, physical roughnes
 });
 
 
-import {SURFACE_RIPPLE_0331,rippleProfile0331,rippleDistance0331,rippleOffset0331,rippleArcAttribute0331,patchRippleVertex0331,installSurfaceRipple0331} from "../../tunnel/surface-ripple.mjs";
+import {SURFACE_RIPPLE_0331,rippleProfile0331,rippleDistance0331,rippleOffset0331,rippleArcAttribute0331,patchRippleVertex0331,installSurfaceRipple0331,SURFACE_RIPPLE_0340,rippleProfile0340,rippleClearance0340,rippleOffset0340,patchRippleNormals0340} from "../../tunnel/surface-ripple.mjs";
 test("0.33.1 longitudinal ripple has a smooth crest and two troughs, wraps lap and stops when settled",()=>{
  const p=SURFACE_RIPPLE_0331,f=rippleProfile0331;
  assert.equal(f(0),1);assert.equal(f(25),-.32);assert.equal(f(-25),-.42);
@@ -685,9 +685,50 @@ test("0.33.1 render adapter preserves buffers, shares vertex attributes and rest
  road.material.onBeforeCompile(s1);panel.material.onBeforeCompile(s2);
  assert.equal(s1.uniforms.uRipple0331Active,s2.uniforms.uRipple0331Active);
  ctrl.update({activeCount:1,fronts:[130]});assert.equal(ctrl.stats().front,30);assert.equal(ctrl.stats().active,1);
+ ctrl.update({activeCount:1,fronts:[130]},119);assert.equal(ctrl.stats().playerArc,19);
+ assert.equal(ctrl.stats().version,"0.34.0");
+ ctrl.setBaseline(true);assert.equal(ctrl.stats().baseline,true);assert.equal(s1.uniforms.uRipple0340Mode.value,0);
+ ctrl.setBaseline(false);assert.equal(ctrl.stats().baseline,false);
  ctrl.setComparison(false);assert.equal(ctrl.stats().active,0);
  ctrl.setComparison(true);assert.equal(ctrl.stats().active,1);
  ctrl.update({activeCount:0,fronts:[-10000]});assert.equal(ctrl.stats().active,0);
  ctrl.dispose();assert.equal(road.material.onBeforeCompile,old);assert.equal(road.geometry.getAttribute("surfaceRipple0331"),undefined);
  assert.deepEqual(road.geometry.getAttribute("position").array,before);
+});
+
+
+test("0.34.0 amplification is directional, bounded, and has a distinct trailing echo",()=>{
+ const p=SURFACE_RIPPLE_0340,f=rippleProfile0340;
+ assert.equal(p.version,"0.34.0");assert.equal(f(0),1);
+ assert.ok(f(-10)>f(10)+.5);
+ assert.equal(f(20),-.48);assert.equal(f(-40),-.43);assert.equal(f(-62),.2);
+ for(const d of [-100,-75,28,100])assert.equal(f(d),0);
+ for(let d=-80;d<=40;d+=.25){
+  assert.ok(f(d)>=-.49&&f(d)<=1);assert.equal(f(d,false),0);
+ }
+ for(const d of [-75,-62,-54,-40,-28,0,12,20,28]){
+  assert.ok(Math.abs((f(d+.001)-f(d))-(f(d)-f(d-.001)))<1e-6);
+ }
+ assert.equal(rippleClearance0340(0),0);assert.equal(rippleClearance0340(9),0);
+ assert.equal(rippleClearance0340(26),1);assert.equal(rippleClearance0340(-26),1);
+ assert.ok(Math.abs(rippleClearance0340(17.5)-.5)<1e-12);
+ const frame={r:{x:1,y:0,z:0},u:{x:0,y:1,z:0}};
+ for(const [x,y] of [[0,0],[12,0],[26,15],[0,30],[0,55]]){
+  const old=rippleOffset0331(frame,x,y),next=rippleOffset0340(frame,x,y);
+  for(let i=0;i<3;i++)assert.ok(Math.abs(old[i]-next[i]*p.oldScale)<1e-10);
+ }
+ assert.equal(rippleOffset0340(frame,0,0)[1],1.08);
+ assert.ok(rippleOffset0340(frame,26,15)[0]<-3);
+});
+test("0.34.0 normal correction follows displaced view tangent plane and preserves original authored normals in baseline",()=>{
+ const vertex=patchRippleVertex0331("#include <common>\n#include <begin_vertex>",true);
+ assert.match(vertex,/varying vec3 vRipple0340Delta/);
+ assert.match(vertex,/vRipple0340Delta=mat3\(modelViewMatrix\)\*ripple0340Delta/);
+ assert.match(vertex,/smoothstep\(9\.000,26\.000,abs\(ripple0340Distance\(s,uRipple0340Player\)\)\)/);
+ const fragment=patchRippleNormals0340("#include <common>\n#include <normal_fragment_begin>\n#include <normal_fragment_maps>");
+ assert.match(fragment,/dx=dFdx\(p\),dy=dFdy\(p\),ox=dx-dFdx\(delta\),oy=dy-dFdy\(delta\)/);
+ assert.match(fragment,/if\(uRipple0331Active>.5&&uRipple0340Mode>.5\)/);
+ assert.match(fragment,/normal=ripple0340Normal\(normal,-vViewPosition,vRipple0340Delta\)/);
+ assert.ok(fragment.indexOf("normal=ripple0340Normal")<fragment.indexOf("#include <normal_fragment_maps>"));
+ assert.throws(()=>patchRippleNormals0340("void main(){}"));
 });

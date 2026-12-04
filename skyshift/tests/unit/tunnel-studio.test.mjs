@@ -623,7 +623,7 @@ test("0.33.0 material wave uses global front on deck and wall, physical roughnes
 });
 
 
-import {SURFACE_RIPPLE_0331,rippleProfile0331,rippleDistance0331,rippleOffset0331,rippleArcAttribute0331,patchRippleVertex0331,installSurfaceRipple0331,SURFACE_RIPPLE_0340,rippleProfile0340,rippleClearance0340,rippleOffset0340,patchRippleNormals0340} from "../../tunnel/surface-ripple.mjs";
+import {SURFACE_RIPPLE_0331,rippleProfile0331,rippleDistance0331,rippleOffset0331,rippleArcAttribute0331,patchRippleVertex0331,installSurfaceRipple0331,SURFACE_RIPPLE_0340,SURFACE_RIPPLE_0341,rippleProfile0340,rippleClearance0340,rippleOffset0340,patchRippleNormals0340} from "../../tunnel/surface-ripple.mjs";
 test("0.33.1 longitudinal ripple has a smooth crest and two troughs, wraps lap and stops when settled",()=>{
  const p=SURFACE_RIPPLE_0331,f=rippleProfile0331;
  assert.equal(f(0),1);assert.equal(f(25),-.32);assert.equal(f(-25),-.42);
@@ -686,7 +686,11 @@ test("0.33.1 render adapter preserves buffers, shares vertex attributes and rest
  assert.equal(s1.uniforms.uRipple0331Active,s2.uniforms.uRipple0331Active);
  ctrl.update({activeCount:1,fronts:[130]});assert.equal(ctrl.stats().front,30);assert.equal(ctrl.stats().active,1);
  ctrl.update({activeCount:1,fronts:[130]},119);assert.equal(ctrl.stats().playerArc,19);
- assert.equal(ctrl.stats().version,"0.34.0");
+ assert.equal(ctrl.stats().version,"0.34.1");
+ assert.equal(ctrl.stats().gain,2);assert.equal(s1.uniforms.uRipple0341Gain,s2.uniforms.uRipple0341Gain);
+ assert.equal(ctrl.stats().maxShift,2*ctrl.stats().baseMaxShift);
+ ctrl.setDoubleGain(false);assert.equal(s1.uniforms.uRipple0341Gain.value,1);
+ ctrl.setDoubleGain(true);assert.equal(s1.uniforms.uRipple0341Gain.value,2);
  ctrl.setBaseline(true);assert.equal(ctrl.stats().baseline,true);assert.equal(s1.uniforms.uRipple0340Mode.value,0);
  ctrl.setBaseline(false);assert.equal(ctrl.stats().baseline,false);
  ctrl.setComparison(false);assert.equal(ctrl.stats().active,0);
@@ -731,4 +735,31 @@ test("0.34.0 normal correction follows displaced view tangent plane and preserve
  assert.match(fragment,/normal=ripple0340Normal\(normal,-vViewPosition,vRipple0340Delta\)/);
  assert.ok(fragment.indexOf("normal=ripple0340Normal")<fragment.indexOf("#include <normal_fragment_maps>"));
  assert.throws(()=>patchRippleNormals0340("void main(){}"));
+});
+
+
+test("0.34.1 doubles only geometry amplitude with identical waveform and pilot clearance",()=>{
+ const a=SURFACE_RIPPLE_0340,b=SURFACE_RIPPLE_0341;
+ assert.equal(b.version,"0.34.1");assert.equal(b.gain,2);
+ assert.equal(b.rise,2*a.rise);assert.equal(b.compression,2*a.compression);
+ for(const k of Object.keys(a))if(!["version","rise","compression"].includes(k))assert.equal(b[k],a[k],k);
+ const frame={r:{x:1,y:0,z:0},u:{x:0,y:1,z:0}};
+ for(const [x,y] of [[0,0],[12,0],[26,15],[0,30],[0,55]]){
+  const old=rippleOffset0340(frame,x,y,a),next=rippleOffset0340(frame,x,y,b);
+  for(let i=0;i<3;i++)assert.ok(Math.abs(next[i]-2*old[i])<1e-10);
+  for(const d of [-62,-40,-20,0,10,20,28])for(const pilot of [0,9,17.5,26,100]){
+   const w=rippleProfile0340(d)*rippleClearance0340(pilot);
+   for(let i=0;i<3;i++){
+    const shift=next[i]*w;
+    assert.ok(Math.abs(shift-2*old[i]*w)<1e-10);
+    if(pilot<=9)assert.ok(shift===0);
+   }
+  }
+ }
+ const shader=patchRippleVertex0331("#include <common>\n#include <begin_vertex>");
+ assert.match(shader,/wave\*=smoothstep\([^;]+\)\*uRipple0341Gain;/);
+ assert.match(shader,/if\(uRipple0340Mode<.5\)\{/);
+ assert.equal(b.packedRange,a.packedRange);
+ // Even at maximum crest the cross-section stays positive (no inversion).
+ assert.ok(1-b.compression>0.7);
 });

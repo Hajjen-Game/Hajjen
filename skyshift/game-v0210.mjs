@@ -3812,7 +3812,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.35.1":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.35.2":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4008,7 +4008,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.1":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.2":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);
@@ -5364,10 +5364,17 @@ try{
       const refinedPng=renderer.domElement.toDataURL("image/png"),refinedWork={...renderer.info.render},profile=cinematicWave0320.stats();
       const rippleProfile=wideRacing0310.stats().ripple;
       try{
+       wideRacing0310.setRichAtmosphere(false);
+       renderer.info.reset();neonPipeline.render(0);
+       const previousAtmospherePng=renderer.domElement.toDataURL("image/png"),previousAtmosphereWork={...renderer.info.render};
+       wideRacing0310.setRichAtmosphere(true);
+       wideRacing0310.setRoadFinish(false);
+       renderer.info.reset();neonPipeline.render(0);
+       const previousFinishPng=renderer.domElement.toDataURL("image/png"),previousFinishWork={...renderer.info.render};
        wideRacing0310.setRoadReadability(false);
        renderer.info.reset();neonPipeline.render(0);
        const previousRoadPng=renderer.domElement.toDataURL("image/png"),previousRoadWork={...renderer.info.render};
-       wideRacing0310.setRoadReadability(true);
+       wideRacing0310.setRoadReadability(true);wideRacing0310.setRoadFinish(true);
        wideRacing0310.setRippleDoubleGain(false);
        renderer.info.reset();neonPipeline.render(0);
        const singleGainPng=renderer.domElement.toDataURL("image/png"),singleGainWork={...renderer.info.render};
@@ -5384,8 +5391,8 @@ try{
        const previousPng=renderer.domElement.toDataURL("image/png"),previousWork={...renderer.info.render};
        cinematicWave0320.setComparison(false);
        renderer.info.reset();neonPipeline.render(0);
-       cinematicComparison={profile,rippleProfile,previousRoadPng,previousRoadWork,singleGainPng,singleGainWork,baselineRipplePng,baselineRippleWork,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
-      }finally{wideRacing0310.setRoadReadability(true);wideRacing0310.setRippleDoubleGain(true);wideRacing0310.setRippleBaseline(false);wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
+       cinematicComparison={profile,rippleProfile,previousAtmospherePng,previousAtmosphereWork,previousFinishPng,previousFinishWork,previousRoadPng,previousRoadWork,singleGainPng,singleGainWork,baselineRipplePng,baselineRippleWork,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
+      }finally{wideRacing0310.setRichAtmosphere(true);wideRacing0310.setRoadFinish(true);wideRacing0310.setRoadReadability(true);wideRacing0310.setRippleDoubleGain(true);wideRacing0310.setRippleBaseline(false);wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
      }
      return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
     }finally{updatePalette(0);sharedShipLight?.update(flight.s,visualWaveView02899(zoneWave,flight.s));}

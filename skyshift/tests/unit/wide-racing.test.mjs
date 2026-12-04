@@ -120,7 +120,7 @@ test("actual Vault wall guide geometry: exact half-lap cadence, no accent overla
 
 import {WIDE_ROAD_0350} from "../../tracks/shared/production-catalog.mjs";
 import {wideRoadShoulderOffset0350} from "../../tunnel/art/wide-vault.mjs";
-import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350,WIDE_READABILITY_0351,widePaintCoordinate0351,patchWideReadability0351} from "../../rendering/road/wide-road-0350.mjs";
+import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350,WIDE_READABILITY_0351,widePaintCoordinate0351,patchWideReadability0351,WIDE_FINISH_0352,widePaintCoordinate0352,patchWideFinish0352} from "../../rendering/road/wide-road-0350.mjs";
 import {patchPremiumShaders} from "../../rendering/road/premium-track-v0160.mjs";
 import {patchSkyshieldSurface} from "../../rendering/road/skyshield-surface.mjs";
 test("0.35.0 sparse forward chevrons repeat every twenty metres and yield to physical boost",()=>{
@@ -237,4 +237,49 @@ test("0.35.1 maps guide, telemetry and sharp alpha identically, preserves real b
  ctrl.setReadability(false);assert.equal(shader.uniforms.uWideReadability0351.value,0);assert.equal(ctrl.stats().centerWidth,9.6);
  ctrl.setReadability(true);assert.equal(shader.uniforms.uWideReadability0351.value,1);
  ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
+});
+
+
+import {CHROMATIC_SATIN,RICH_CHROMATIC_0352} from "../../tunnel/art/emissive-inlay.mjs";
+test("0.35.2 retains physical course and sparse arrow rhythm, with wider visual center and monotone instrument mapping",()=>{
+ const f=WIDE_FINISH_0352,p=WIDE_ROAD_0350,r=WIDE_READABILITY_0351;
+ assert.equal(f.halfWidth,p.widthMeters/2);assert.equal(f.innerGuide*2,15.6);
+ assert.ok(f.innerGuide>r.innerGuide&&f.outerGuide>r.outerGuide&&f.outerGuide<f.halfWidth);
+ for(const [x,y] of [[0,0],[7.8,4],[12.2,8.8],[13.92,11.6]]){
+  assert.ok(Math.abs(widePaintCoordinate0352(x)-y)<1e-9);
+  assert.ok(Math.abs(widePaintCoordinate0352(-x)+y)<1e-9);
+ }
+ for(let x=-13.92;x<13.9;x+=.02){
+  assert.ok(widePaintCoordinate0352(x+.01)>widePaintCoordinate0352(x));
+  assert.equal(widePaintCoordinate0352(x,false),widePaintCoordinate0351(x));
+ }
+ assert.equal(p.chevronPitchMeters,20);assert.equal(p.chevronHalfWidthMeters,.95);
+ assert.ok(f.arrowEmission>r.arrowEmission&&f.arrowWhiteMix<r.arrowWhiteMix);
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideFinish0352(original);
+ assert.match(source,/mix\(x,finalX,uWideFinish0352\)/);
+ assert.match(source,/float finish0352=uWideReadability0351\*uWideFinish0352;/);
+ assert.match(source,/skyshieldSurface\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\), outgoingLight\)/);
+ assert.match(source,/skyshieldMask\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\)\)/);
+ assert.match(source,/spectralWaveOffset\(trackS,trackL,uZoneTime\)/);
+ assert.match(source,/wideSpill0352\*wideNoPad0351\*finish0352/);
+ assert.ok(source.indexOf("road+=wideHue0351*0.0260")<source.indexOf("float crestEnergy"));
+ const m={onBeforeCompile(shader){shader.fragmentShader=original;},customProgramCacheKey(){return "old";}};
+ const before=m.onBeforeCompile,key=m.customProgramCacheKey,ctrl=installWideRoad0350(m,{readability:true,finish:true}),shader={uniforms:{}};
+ m.onBeforeCompile(shader);assert.equal(shader.fragmentShader,source);
+ assert.equal(ctrl.stats().centerWidth,15.6);assert.equal(ctrl.stats().finish,1);
+ ctrl.setFinish(false);assert.equal(shader.uniforms.uWideFinish0352.value,0);assert.equal(ctrl.stats().centerWidth,12.8);
+ ctrl.setReadability(false);assert.equal(ctrl.stats().centerWidth,9.6);
+ ctrl.setReadability(true);ctrl.setFinish(true);assert.equal(ctrl.stats().centerWidth,15.6);
+ ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
+});
+test("0.35.2 rich body calibration is bounded and does not replace the original wave or Studio calibration",()=>{
+ const r=RICH_CHROMATIC_0352,c=CHROMATIC_SATIN;
+ assert.equal(c.wallTint,.022);assert.equal(c.roofTint,.018);assert.equal(c.floorTint,.009);
+ assert.equal(r.wallTint,.036);assert.equal(r.roofTint,.030);assert.equal(r.floorTint,.014);
+ assert.ok(r.floorTint<r.roofTint&&r.roofTint<r.wallTint&&r.wallTint<.05);
+ assert.equal(r.tunnelSaturation,1.4);assert.ok(r.roofSecondaryMix<.82&&r.wallSecondaryMix<.18);
+ assert.ok(r.localWashGain<=1.1);assert.equal(c.frontEnergy,.044);assert.equal(c.afterglowEnergy,.013);
+ assert.equal(wideRacingDesign().material.tunnelSaturation,1.12);
 });

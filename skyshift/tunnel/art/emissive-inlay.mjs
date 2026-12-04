@@ -19,6 +19,11 @@ export const SHIELD_WALL_HEX=Object.freeze({scale:3,acrossPitch:4.26/5*3,alongPi
 export const ARCH_GLOW=Object.freeze({haloWidth:3.20,sigma:.74,coreEnergy:2.20,hotEnergy:3.60,hotWhiteMix:.57,rimEnergy:.42,haloEnergy:.78});
 // Wide-only chromatic finish; bounded LINEAR RGB energy, not extra light sources.
 export const CHROMATIC_SATIN=Object.freeze({wallTint:.022,roofTint:.018,floorTint:.009,frontEnergy:.044,afterglowEnergy:.013,frontCore:5,frontFalloff:24,trailStart:-65,trailPeak:-12,sourcePulseGain:.12});
+// Racing opt-in only: richer body color, unchanged wave and light sources.
+export const RICH_CHROMATIC_0352=Object.freeze({
+ version:"0.35.2",wallTint:.036,roofTint:.030,floorTint:.014,tunnelSaturation:1.40,
+ roofSecondaryMix:.58,wallSecondaryMix:.12,localWashGain:1.10
+});
 export const CHROMATIC_SATIN_GLSL=`
 vec3 chromaticSatinHue(vec3 color){
  vec3 c=max(color,vec3(0.0));

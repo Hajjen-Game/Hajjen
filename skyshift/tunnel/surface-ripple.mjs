@@ -4,7 +4,7 @@ export const SURFACE_RIPPLE_0331=Object.freeze({
  version:"0.33.1",rise:.45,compression:.055,crestHalf:20,
  troughCenter:25,troughHalf:17,troughGain:.32,backGain:.42,support:42,packedRange:8
 });
-// Preserve the 0.33.1 profile as an exact A/B calibration, not a second renderer.
+// Preserve the 0.33.1 profile as an A/B calibration, not a second renderer.
 export const SURFACE_RIPPLE_0340=Object.freeze({
  version:"0.34.0",rise:1.08,compression:.132,crestBack:28,crestAhead:12,
  troughCenter:20,troughHalf:8,troughGain:.48,
@@ -68,6 +68,7 @@ const NORMAL_GLSL=[
  "uniform float uRipple0331Active,uRipple0340Mode;",
  "vec3 ripple0340Normal(vec3 n,vec3 p,vec3 delta){",
  " vec3 dx=dFdx(p),dy=dFdy(p),ox=dx-dFdx(delta),oy=dy-dFdy(delta);",
+ " if(dot(dx-ox,dx-ox)+dot(dy-oy,dy-oy)<1e-16)return n;",
  " vec3 a=cross(ox,oy),b=cross(dx,dy);",
  " float aa=dot(a,a),bb=dot(b,b);",
  " if(aa<1e-16||bb<1e-16)return n;",

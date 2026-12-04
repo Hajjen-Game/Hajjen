@@ -111,7 +111,7 @@ export function installWideRoad0350(material,{readability=false}={}){
  };
  material.customProgramCacheKey=function(){return key.call(this)+(readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
  material.needsUpdate=true;
- return {setReadability(on){U.uWideReadability0351.value=on?1:0;},stats:()=>({version:readability?R.version:P.version,readability:U.uWideReadability0351.value,innerGuide:readability?R.innerGuide:4*P.scale,outerGuide:readability?R.outerGuide:8.8*P.scale,centerWidth:2*(readability?R.innerGuide:4*P.scale),width:P.widthMeters,scale:P.scale,chevronPitch:P.chevronPitchMeters,
+ return {setReadability(on){U.uWideReadability0351.value=on?1:0;},stats:()=>({version:readability?R.version:P.version,readability:U.uWideReadability0351.value,innerGuide:U.uWideReadability0351.value?R.innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?R.outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?R.innerGuide:4*P.scale),width:P.widthMeters,scale:P.scale,chevronPitch:P.chevronPitchMeters,
   chevronWidth:2*P.chevronHalfWidthMeters,compiled,addedDrawBatches:0,addedTriangles:0,addedPasses:0}),
   dispose(){if(disposed)return;disposed=true;material.onBeforeCompile=before;material.customProgramCacheKey=key;material.needsUpdate=true;}};
 }

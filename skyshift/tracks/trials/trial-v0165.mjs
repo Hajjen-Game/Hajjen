@@ -3,7 +3,7 @@ const isFlowTrack=()=>isAurora()||isVault();
 // SKYSHIFT 0.16.4 — SAME physics for all circuits; geometry only changes course.
 import {BOOST_PADS,BOOST_CONFIG,initBoostState,stepBoostState} from "../../flight/boost/boost-v0160.mjs";
 import {createFlightPhysics} from "../../flight/flight-physics.mjs";
-import {jumpReleaseAtLeast,raceProgressEnabled0312} from "../shared/production-catalog.mjs";
+import {jumpReleaseAtLeast,raceProgressEnabled0312,wideVaultPreviewEnabled,WIDE_ROAD_0350} from "../shared/production-catalog.mjs";
 import {VAULT_JUMP_VERSION,VAULT_JUMP_POLISH_ACTIVE,VAULT_RAIL_SHIELD_DAMAGE,VAULT_HYPER_VELOCITY_ACTIVE} from "../vault/vault-mega-jump.mjs";
 import {createTrackSampler} from "../shared/track-sampler.mjs";
 import {STEERING_AUTHORITY,normalYawFactorAt,yawAuthorityAt,steeringBalanceAt} from "../../flight/steering-authority-v01348.mjs";
@@ -131,11 +131,12 @@ export const SPEED_SECTIONS=Object.freeze([
 // UI-only "challenge". An early C2 funnel makes the 14m throat visible
 // before the technical 90° bend; at high zone speeds the apex requires GRIP
 // to avoid the rail. Low-speed laps teach the line without a forced crash.
+const wideRoad0350=isVault()&&!isRift()&&wideVaultPreviewEnabled(typeof location==="undefined"?"":location.search);
 export const GRIP_APEX=isRift()?RIFT_GRIP_APEXES[0]:Object.freeze({
  id:isFlowTrack()?"no-narrow-apex":"precision-grip-apex",name:"GRIP APEX",
  funnelStart:isFlowTrack()?4000:777,throatStart:isFlowTrack()?4010:840,
  throatEnd:isFlowTrack()?4020:962,funnelEnd:isFlowTrack()?4030:995,
- minWidthMeters:isFlowTrack()?23.2:14,normalWidthMeters:23.2,
+ minWidthMeters:isFlowTrack()?(wideRoad0350?WIDE_ROAD_0350.widthMeters:23.2):14,normalWidthMeters:wideRoad0350?WIDE_ROAD_0350.widthMeters:23.2,
  peakCurvature:isFlowTrack()?0.0086:0.01649,
  fullGripRequiredAtFastestZone:!isFlowTrack()
 });

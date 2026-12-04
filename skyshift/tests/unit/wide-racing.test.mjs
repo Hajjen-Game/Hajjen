@@ -163,7 +163,7 @@ test("0.35.0 modifies original premium road shader and remaps sharp telemetry wi
  assert.equal(ctrl.stats().compiled,1);assert.equal(ctrl.stats().addedTriangles,0);
  ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
 });
-test("0.35.0 real authoritative route, rail and collision share width; other tracks preserve original widths",()=>{
+test("0.35.0 real authoritative route, rail and collision share width; regular Vault preserves original width",()=>{
  const code = [
  'globalThis.location={search:process.argv[1]};',
  'const assert=(await import("node:assert/strict")).default;',
@@ -172,7 +172,7 @@ test("0.35.0 real authoritative route, rail and collision share width; other tra
  'const {premiumTrackCoordinates}=await import("./skyshift/rendering/road/premium-track-v0160.mjs");',
  'const w=Number(process.argv[2]);',
  'for(const s of [0,30,235,847,1085,1698,3399]){',
- ' if(!r.isRift){assert.ok(Math.abs(r.widthAt(s)-w)<1e-9);}',
+ ' assert.ok(Math.abs(r.widthAt(s)-w)<1e-9);',
  ' const width=r.widthAt(s);assert.ok(Math.abs(r.guardrailLateralLimit(s)-(width/2-r.GUARDRAIL.collisionMargin))<1e-9);',
  ' const expected=r.positionAt(s,width/2+AERO_PROFILE[0][0],AERO_PROFILE[0][1]);const actual=sampleAeroProfile(s,1)[0];',
  ' assert.ok(Math.hypot(expected.x-actual.x,expected.y-actual.y,expected.z-actual.z)<1e-8);',

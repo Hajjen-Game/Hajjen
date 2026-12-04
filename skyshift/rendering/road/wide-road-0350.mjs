@@ -1,6 +1,7 @@
 // 0.35.0: the central chevrons are part of the existing PBR deck, not
 // a second road, a boost pad, geometry, or a blur-exempt HUD overlay.
-import {WIDE_ROAD_0350 as P} from "../../tracks/shared/production-catalog.mjs";
+import {WIDE_ROAD_0350 as P,WIDE_ROAD_0353} from "../../tracks/shared/production-catalog.mjs";
+import {zoneRolePair} from "../../core/zone-wave.mjs";
 const g=n=>Number(n).toFixed(4);
 const scale=g(P.scale);
 // Physical track and saved record identity stay on 0.35.0. Only the
@@ -16,6 +17,18 @@ export const WIDE_FINISH_0352=Object.freeze({
  deckBody:.016,arrowEmission:1.04,arrowWhiteMix:.12,shoulderSpill:.026
 });
 const F=WIDE_FINISH_0352;
+export const WIDE_TELEMETRY_0353=Object.freeze({
+ version:"0.35.3",innerGuide:7.8,outerGuide:13.8,halfWidth:WIDE_ROAD_0353.widthMeters/2,
+ arrowColorRole:"highlight",arrowEmission:1.04
+});
+const T=WIDE_TELEMETRY_0353;
+export function widePaintCoordinate0353(lateral){
+ const a=Math.abs(lateral),x=a<=T.innerGuide?4*a/T.innerGuide:
+  a<=T.outerGuide?4+4.8*(a-T.innerGuide)/(T.outerGuide-T.innerGuide):
+  8.8+2.8*(a-T.outerGuide)/(T.halfWidth-T.outerGuide);
+ return Math.sign(lateral)*x;
+}
+export function chevronColorPair0353(wave){return zoneRolePair(wave,"highlight",true);}
 export function widePaintCoordinate0352(lateral,enabled=true){
  if(!enabled)return widePaintCoordinate0351(lateral);
  const a=Math.abs(lateral),x=a<=F.innerGuide?4*a/F.innerGuide:
@@ -130,17 +143,34 @@ export function patchWideFinish0352(fragment){
  required("wideCore0351*"+g(R.arrowEmission)+",uWideReadability0351)","wideCore0351*mix("+g(R.arrowEmission)+","+g(F.arrowEmission)+",finish0352),uWideReadability0351)");
  return source;
 }
-export function installWideRoad0350(material,{readability=false,finish=false}={}){
+// Preserve the earlier paint comparison modes, but use actual new width
+// for native road spill, perimeter and the finished telemetry layout.
+export function patchWideTelemetry0353(fragment){
+ let source=patchWideFinish0352(fragment);
+ function required(a,b){if(!source.includes(a))throw Error("Wide telemetry 0.35.3 missing "+a);source=source.replace(a,b);}
+ required("uniform float uWideReadability0351,uWideFinish0352;","uniform float uWideReadability0351,uWideFinish0352;\nuniform vec3 uWideHexFrom0353,uWideHexTo0353;\nuniform float uWideHexFront0353,uWideHexActive0353;");
+ required(" float finalX=a<="+g(F.innerGuide)+"?4.0*a/"+g(F.innerGuide)+":a<="+g(F.outerGuide)+"?4.0+4.8*(a-"+g(F.innerGuide)+")/"+g(F.outerGuide-F.innerGuide)+":8.8+2.8*(a-"+g(F.outerGuide)+")/"+g(F.halfWidth-F.outerGuide)+";",
+  " float finalX=a<="+g(T.innerGuide)+"?4.0*a/"+g(T.innerGuide)+":a<="+g(T.outerGuide)+"?4.0+4.8*(a-"+g(T.innerGuide)+")/"+g(T.outerGuide-T.innerGuide)+":8.8+2.8*(a-"+g(T.outerGuide)+")/"+g(T.halfWidth-T.outerGuide)+";");
+ required("vec3 wideCore0351=mix(wideHue0351,vec3(1.0),mix("+g(R.arrowWhiteMix)+","+g(F.arrowWhiteMix)+",finish0352));",
+  "float wideHexSigned0353=mod(trackS-uWideHexFront0353+.5*uCircuitLength,uCircuitLength)-.5*uCircuitLength;\n float wideHexMix0353=uWideHexActive0353*(1.0-smoothstep(-66.0,66.0,wideHexSigned0353));\n vec3 wideHex0353=mix(uWideHexFrom0353,uWideHexTo0353,wideHexMix0353);\n vec3 wideHexHue0353=wideHex0353/max(.001,max(wideHex0353.r,max(wideHex0353.g,wideHex0353.b)));\n vec3 wideCore0351=mix(mix(wideHue0351,vec3(1.0),"+g(R.arrowWhiteMix)+"),wideHexHue0353,finish0352);");
+ // Only the arrow inherits the wall hex role. Preserve approved road body hue.
+ required("float wideEdge0351=trackStripe(abs(trackL),"+g(R.halfWidth-.42)+",.075,.13)","float wideEdge0351=trackStripe(abs(trackL),"+g(T.halfWidth-.42)+",.075,.13)");
+ required("smoothstep("+g(F.halfWidth-1.5)+","+g(F.halfWidth)+",abs(trackL))","smoothstep("+g(T.halfWidth-1.5)+","+g(T.halfWidth)+",abs(trackL))");
+ for(const id of ["a93L","u94Lateral","s95RoadSide"])source=source.replace("float "+id+"=abs(vTrackCoord.y)/"+scale+";","float "+id+"=abs(vTrackCoord.y)/"+g(WIDE_ROAD_0353.scale)+";");
+ return source;
+}
+export function installWideRoad0350(material,{readability=false,finish=false,rebalance=false,THREE=null}={}){
  const before=material.onBeforeCompile,key=material.customProgramCacheKey;
  let compiled=0,disposed=false;const U={uWideReadability0351:{value:readability?1:0},uWideFinish0352:{value:finish?1:0}}; if(finish&&!readability)throw Error("Wide finish requires readability");
+ if(rebalance){if(!finish||!THREE?.Color)throw Error("Wide rebalance requires finish and Color");Object.assign(U,{uWideHexFrom0353:{value:new THREE.Color()},uWideHexTo0353:{value:new THREE.Color()},uWideHexFront0353:{value:-10000},uWideHexActive0353:{value:0}});}
  material.onBeforeCompile=function(shader,renderer){
   before.call(this,shader,renderer);
-  shader.fragmentShader=finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
+  shader.fragmentShader=rebalance?patchWideTelemetry0353(shader.fragmentShader):finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
  };
- material.customProgramCacheKey=function(){return key.call(this)+(finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
+ material.customProgramCacheKey=function(){return key.call(this)+(rebalance?"|wide-road-telemetry-0353":finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
  material.needsUpdate=true;
- const activeProfile=()=>U.uWideFinish0352.value?F:R;
- return {setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:finish?F.version:readability?R.version:P.version,readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:P.widthMeters,scale:P.scale,chevronPitch:P.chevronPitchMeters,
+ const activeProfile=()=>U.uWideFinish0352.value?(rebalance?T:F):R;
+ return {updateWave(wave){if(!rebalance)return;const p=chevronColorPair0353(wave);U.uWideHexFrom0353.value.setHex(p.from);U.uWideHexTo0353.value.setHex(p.to);U.uWideHexFront0353.value=p.front;U.uWideHexActive0353.value=p.active;},setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:rebalance?T.version:finish?F.version:readability?R.version:P.version,arrowColorRole:rebalance?T.arrowColorRole:"accent",...(rebalance?{hexFrom:U.uWideHexFrom0353.value.getHex(),hexTo:U.uWideHexTo0353.value.getHex(),hexFront:U.uWideHexFront0353.value,hexActive:U.uWideHexActive0353.value}:{}),readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:rebalance?WIDE_ROAD_0353.widthMeters:P.widthMeters,scale:rebalance?WIDE_ROAD_0353.scale:P.scale,chevronPitch:P.chevronPitchMeters,
   chevronWidth:2*P.chevronHalfWidthMeters,compiled,addedDrawBatches:0,addedTriangles:0,addedPasses:0}),
   dispose(){if(disposed)return;disposed=true;material.onBeforeCompile=before;material.customProgramCacheKey=key;material.needsUpdate=true;}};
 }

@@ -6,7 +6,7 @@ import {installLiveMaterial} from "./art/live-material.mjs";
 import {RICH_CHROMATIC_0352} from "./art/emissive-inlay.mjs";
 import {installSurfaceRipple0331} from "./surface-ripple.mjs";
 import {installWideRoad0350} from "../rendering/road/wide-road-0350.mjs";
-import {WIDE_ROAD_0350} from "../tracks/shared/production-catalog.mjs";
+import {WIDE_ROAD_0353} from "../tracks/shared/production-catalog.mjs";
 import {HYBRID_ROAD} from "./art/design.mjs";
 import {SOFT_SATIN_03101} from "../rendering/cinematic-satin-comfort-v0310.mjs";
 import {wideRacingDesign,wideInlayPolicy,wideBloomBase,WIDE_RACING_VERSION} from "./wide-racing-profile.mjs";
@@ -28,7 +28,7 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
    const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
-   const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true,extraRoadHalfWidth:(WIDE_ROAD_0350.widthMeters-WIDE_ROAD_0350.baseWidthMeters)/2});
+   const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true,extraRoadHalfWidth:(WIDE_ROAD_0353.widthMeters-WIDE_ROAD_0353.baseWidthMeters)/2});
    deformations.push(wide);wide.apply(true,d.wide);wide.commit();
   }
   // Restrict Studio shader wrappers to the tunnel and actual deck, never
@@ -45,11 +45,12 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   roadOptics.finish?.setComparison?.({road:d.lights.roadCinematic?HYBRID_ROAD.cinematic:0});
   pipeline.bloom.enabled=d.lights.bloom;
   if(grade?.pass)grade.pass.enabled=d.lights.grade;
-  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true});
+  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true,rebalance:true,THREE});
+  roadLayout.updateWave(initialWave);
   setRichAtmosphere(true);
   ripple=installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh});
   ripple.update(initialWave);
  }catch(error){dispose();throw error;}
- return {active:true,updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRichAtmosphere,dispose,
+ return {active:true,updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);roadLayout.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRichAtmosphere,dispose,
   stats:()=>({active:!disposed,version:WIDE_RACING_VERSION,design:d,modules:concepts.map((c,i)=>({module:tunnel.modules[i],concept:c.stats(),wide:deformations[i].stats()})),lighting:lighting.stats(),material:material.stats(),ripple:ripple.stats(),roadLayout:roadLayout.stats(),richAtmosphere:{enabled:rich,profile:RICH_CHROMATIC_0352,addedLights:0,addedPasses:0}})};
 }

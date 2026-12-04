@@ -1,7 +1,7 @@
 // Owner export skyshift-tunnel-design (6).json, Studio 1.3.16;
 // 0.31.4: owner-approved harmonized longitudinal guide enabled.
  // Zone and camera are lab state, not race settings.
-export const WIDE_RACING_VERSION="0.35.2";
+export const WIDE_RACING_VERSION="0.35.3";
 export const WIDE_RACING_PROFILE=Object.freeze({
  schema:5,concept:"wide-vault",archCadence:"half",slashPanels:true,
  wide:Object.freeze({width:120,height:85,flat:30}),

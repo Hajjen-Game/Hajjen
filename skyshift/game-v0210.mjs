@@ -254,10 +254,10 @@ import * as timeTrialAPI from "./core/time-trial-v0160.mjs";
 import {createTimeTrialAPI} from "./core/time-trial.mjs";
 import {readPilotMedal0312,recordPilotMedal0312,pilotMedalText0312} from "./core/pilot-medals-v0312.mjs";
 const raceProgress0312=raceProgressEnabled0312(location.search);
-const widePreview0310=wideVaultPreviewEnabled(location.search),medalCourse0310=widePreview0310?"wide-0350":isRift();
+const widePreview0310=wideVaultPreviewEnabled(location.search),medalCourse0310=widePreview0310?"wide-0353":isRift();
 const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift(),raceProgress0312,widePreview0310)):timeTrialAPI;
 const {formatTrialTime,formatTrialDelta,updateGhostDelta,ghostAudit}=raceTimeTrialAPI;
-const raceBestKey=widePreview0310?"skyshift-zone-wave-best-wide-vault-0350":raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
+const raceBestKey=widePreview0310?"skyshift-zone-wave-best-wide-vault-0353":raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
 import {createRaceSession,readLegacyRaceBest,updateLegacyRaceBest} from "./core/race-session.mjs";
 import {GHOST_VISUAL_0130,createPersonalGhostVisual}
  from "./ui/ghost-visual-v0130.mjs";
@@ -3812,7 +3812,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.35.2":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.35.3":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4008,7 +4008,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.2":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.3":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);
@@ -5350,7 +5350,7 @@ try{
       sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual,flight.s);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
-      result.push({stage,...(wideRacing0310?{wideStages:wideRacing0310.stats().modules.map(m=>m.concept.stage),wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
+      result.push({stage,...(wideRacing0310?{wideStages:wideRacing0310.stats().modules.map(m=>m.concept.stage),wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic),wideRoadLayout:wideRacing0310.stats().roadLayout}:{}),palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
      }
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};
@@ -5394,7 +5394,7 @@ try{
        cinematicComparison={profile,rippleProfile,previousAtmospherePng,previousAtmosphereWork,previousFinishPng,previousFinishWork,previousRoadPng,previousRoadWork,singleGainPng,singleGainWork,baselineRipplePng,baselineRippleWork,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
       }finally{wideRacing0310.setRichAtmosphere(true);wideRacing0310.setRoadFinish(true);wideRacing0310.setRoadReadability(true);wideRacing0310.setRippleDoubleGain(true);wideRacing0310.setRippleBaseline(false);wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
      }
-     return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
+     return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic),wideRoadLayout:wideRacing0310.stats().roadLayout}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
     }finally{updatePalette(0);sharedShipLight?.update(flight.s,visualWaveView02899(zoneWave,flight.s));}
    };
    if(VAULT_MANTA_REBIRTH_ACTIVE)window.__skyshiftMantaVisualProbe=()=>{

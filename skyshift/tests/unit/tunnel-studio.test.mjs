@@ -537,7 +537,7 @@ test("Smooth Vault native rib refinement keeps source attributes and full/half p
 
 
 import {CINEMATIC_WAVE_0320,cinematicWaveTrailMeters,cinematicWaveMix,SPECTRAL_FRONT_GLSL} from "../../core/zone-wave.mjs";
-import {patchCinematicWave0320,installCinematicWave0320} from "../../tunnel/cinematic-color-wave.mjs";
+import {patchCinematicWave0320,installCinematicWave0320,MATERIAL_WAVE_0330,materialWaveEnvelope0330,patchMaterialWave0330} from "../../tunnel/cinematic-color-wave.mjs";
 test("cinematic feather bounds and launch-speed lock preserve physical crossing and lap seam",()=>{
  assert.equal(cinematicWaveTrailMeters(44),102);assert.equal(cinematicWaveTrailMeters(145),144);
  assert.equal(cinematicWaveTrailMeters(NaN),102);assert.equal(cinematicWaveTrailMeters(999),144);
@@ -586,4 +586,38 @@ test("one shader controller shares uniforms, freezes width per front and restore
  ctrl.setComparison(false);assert.equal(ctrl.stats().trail,66);assert.equal(ctrl.stats().whiteScale,1);
  ctrl.setComparison(true);assert.equal(ctrl.stats().trail,144);assert.equal(ctrl.stats().whiteScale,.44);
  ctrl.dispose();assert.equal(a.onBeforeCompile,old);assert.equal(b.onBeforeCompile,old);assert.equal(idle.onBeforeCompile,Material.prototype.onBeforeCompile);
+});
+
+
+test("0.33.0 wave is a bounded cross-section with leading trough and trailing material wake",()=>{
+ const p=MATERIAL_WAVE_0330,env=materialWaveEnvelope0330;
+ assert.equal(p.version,"0.33.0");
+ assert.equal(env(0).crest,1);assert.equal(env(p.troughCenter).trough,1);assert.equal(env(p.wakeCenter).wake,1);
+ for(const d of [-100,-42,31,100])assert.ok(Object.values(env(d)).every(v=>v===0));
+ for(let d=-100;d<=100;d+=.25){
+  assert.ok(Object.values(env(d)).every(v=>v>=0&&v<=1));
+  assert.ok(Object.values(env(d,0)).every(v=>v===0));
+ }
+ assert.ok(p.surfaceWhite+p.surfaceShoulder<.25&&p.troughDarkening<.2&&p.roughnessDrop<.3);
+});
+test("0.33.0 material wave uses global front on deck and wall, physical roughness, not vertex displacement",()=>{
+ const shader="#include <common>\n#include <color_fragment>\n#include <lights_physical_fragment>\n#include <opaque_fragment>";
+ const road=patchMaterialWave0330(shader+"\nvTrackCoord uZoneFront1 uZoneActiveCount uZone1Accent uCircuitLength","Zone Ribbon · integrated PBR racing deck");
+ assert.equal(road.kind,"road");assert.equal(road.roughness,true);
+ assert.match(road.source,/cw33Distance\(vTrackCoord\.x,uZoneFront1,uCircuitLength\)/);
+ assert.match(road.source,/roughnessFactor=mix\(roughnessFactor/);
+ assert.match(road.source,/outgoingLight\+=cw33Mask/);
+ const wall=patchMaterialWave0330(shader+"\nvTwinArc uTwinFront uTwinActive uTwinPrimaryTo uTwinLap mix(8.0,1.3,uTwinRough)","Studio 1.3 / Broad satin panels");
+ assert.equal(wall.kind,"wall");assert.equal(wall.roughness,true);
+ assert.match(wall.source,/cw33Distance\(vTwinArc,uTwinFront,uTwinLap\)/);
+ assert.match(wall.source,/uTwinRough-.24\*max/);
+ const shoulder=patchMaterialWave0330(shader+"\nvRebirthTrack uRebirthActive vaultSignedWave0285 vNeonLocalSection uRebirthNext uRebirthFront","Tunnel / CLOSED_SHELL");
+ assert.equal(shoulder.kind,"shoulder");assert.equal(shoulder.roughness,false);
+ assert.match(shoulder.source,/vaultSignedWave0285\(vRebirthTrack,uRebirthFront\)/);
+ assert.doesNotMatch(shoulder.source,/dot\(normal/);
+ const inlay=patchMaterialWave0330(shader+"\nvTwinArc uTwinFront uTwinActive uTwinLap","Studio 1.3.5 / Unified arch neon");
+ assert.equal(inlay.kind,"inlay");assert.match(inlay.source,/cw33Stroke/);
+ assert.equal(patchMaterialWave0330(shader,"Manta blade tip luminescence").source,shader);
+ assert.equal(patchMaterialWave0330(shader,"Skyshield telemetry").kind,null);
+ for(const result of [road,wall,shoulder,inlay])assert.doesNotMatch(result.source,/gl_Position|transformed\s*[+\-]=/);
 });

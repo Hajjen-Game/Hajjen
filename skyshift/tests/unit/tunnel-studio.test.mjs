@@ -621,3 +621,73 @@ test("0.33.0 material wave uses global front on deck and wall, physical roughnes
  assert.equal(patchMaterialWave0330(shader,"Skyshield telemetry").kind,null);
  for(const result of [road,wall,shoulder,inlay])assert.doesNotMatch(result.source,/gl_Position|transformed\s*[+\-]=/);
 });
+
+
+import {SURFACE_RIPPLE_0331,rippleProfile0331,rippleDistance0331,rippleOffset0331,rippleArcAttribute0331,patchRippleVertex0331,installSurfaceRipple0331} from "../../tunnel/surface-ripple.mjs";
+test("0.33.1 longitudinal ripple has a smooth crest and two troughs, wraps lap and stops when settled",()=>{
+ const p=SURFACE_RIPPLE_0331,f=rippleProfile0331;
+ assert.equal(f(0),1);assert.equal(f(25),-.32);assert.equal(f(-25),-.42);
+ for(const d of [-100,-42,42,100])assert.equal(f(d),0);
+ for(let d=-50;d<=50;d+=.25){assert.ok(f(d)>=-.42&&f(d)<=1);assert.equal(f(d,false),0);}
+ for(const d of [-42,-25,-20,-8,0,8,20,25,42]){
+  assert.ok(Math.abs((f(d+.001)-f(d))-(f(d)-f(d-.001)))<1e-6);
+ }
+ assert.equal(rippleDistance0331(5,3405,3400),0);
+ assert.equal(rippleDistance0331(3395,5,3400),-10);
+ assert.equal(rippleDistance0331(5,3395,3400),10);
+ assert.ok(p.rise<1.05);
+});
+test("0.33.1 same affine deformation lifts road, contracts wall and lowers roof in banked frame",()=>{
+ const r={x:1,y:0,z:0},u={x:0,y:1,z:0},frame={r,u};
+ assert.deepEqual(rippleOffset0331(frame,0,0),[0,.45,0]);
+ const left=rippleOffset0331(frame,-26,15),right=rippleOffset0331(frame,26,15);
+ assert.ok(left[0]>1&&right[0]<-1&&left[0]===-right[0]);
+ assert.ok(rippleOffset0331(frame,0,30)[1]<-1);
+ const a=Math.PI/5,bank={r:{x:Math.cos(a),y:Math.sin(a),z:0},u:{x:-Math.sin(a),y:Math.cos(a),z:0}};
+ const b=rippleOffset0331(bank,0,0);
+ assert.ok(Math.abs(Math.hypot(...b)-.45)<1e-12&&b[0]<0);
+ const shader="#include <common>\nvoid main(){\n#include <begin_vertex>\n#include <project_vertex>\n}";
+ const out=patchRippleVertex0331(shader);
+ assert.match(out,/attribute vec4 surfaceRipple0331/);
+ assert.match(out,/transformed\+=ripple0331Offset\(\);/);
+ assert.ok(out.indexOf("transformed+=")<out.indexOf("#include <project_vertex>"));
+ assert.throws(()=>patchRippleVertex0331("void main(){}"));
+});
+test("0.33.1 render adapter preserves buffers, shares vertex attributes and restores original materials",()=>{
+ class Attr{constructor(array,itemSize,normalized=false){this.array=array;this.itemSize=itemSize;this.normalized=normalized;this.count=array.length/itemSize;}getX(i){return this.array[i*this.itemSize];}getY(i){return this.array[i*this.itemSize+1];}getZ(i){return this.array[i*this.itemSize+2];}}
+ class Material{onBeforeCompile(){}customProgramCacheKey(){return this.onBeforeCompile.toString()}}
+ const makeGeometry=(key,s,x,y)=>{
+  const attrs={position:new Attr(Float32Array.from([x,y,s]),3)};
+  attrs[key]=new Attr(Float32Array.from([s]),1);
+  const box={expandByScalar(){},clone(){return {...this};}};
+  const sphere={radius:1,clone(){return {...this};}};
+  return {attrs,boundingBox:box,boundingSphere:sphere,getAttribute(k){return attrs[k];},setAttribute(k,v){attrs[k]=v;},deleteAttribute(k){delete attrs[k];}};
+ };
+ const identity={elements:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]};
+ const mesh=(name,geometry,material=new Material())=>({name,geometry,material,isMesh:true,visible:true,matrixWorld:identity});
+ const shared=makeGeometry("twinArc",30,0,30);
+ const panel=mesh("Studio 1.3 / Broad satin panels",shared),shell=mesh("Tunnel / CLOSED_SHELL",makeGeometry("trackS",30,26,10));
+ const arch=mesh("Studio 1.3.5 / Unified arch neon",shared),inlay=mesh("Studio 1.3 / Crown spine",makeGeometry("twinArc",30,10,25));
+ const road=mesh("Zone Ribbon · integrated PBR racing deck",makeGeometry("aTrackCoord",30,0,0));
+ const rail=mesh("Angular integrated aero-barrier body",makeGeometry("aBarrierArc",30,10,1));
+ const other=mesh("Manta",makeGeometry("aTrackCoord",30,0,1));
+ const section={traverse(fn){for(const x of [panel,shell,arch,inlay])fn(x);}};
+ const tunnel={modules:[{start:0,end:100,meters:100,sourceMeters:100}],root:{children:[section],updateMatrixWorld(){}}};
+ road.parent={children:[road,rail,other],updateMatrixWorld(){}};
+ const before=road.geometry.getAttribute("position").array.slice(),old=road.material.onBeforeCompile;
+ assert.equal(rippleArcAttribute0331(shell.geometry,tunnel.modules[0]).scale,1);
+ const ctrl=installSurfaceRipple0331({BufferAttribute:Attr},{tunnel,positionAt:(s,x,y)=>({x,y,z:s}),lap:100,roadMesh:road});
+ assert.equal(ctrl.stats().geometries,5);assert.equal(ctrl.stats().attributeBytes,40);
+ assert.equal(shared.getAttribute("surfaceRipple0331").normalized,true);
+ assert.equal(other.geometry.getAttribute("surfaceRipple0331"),undefined);
+ assert.deepEqual(road.geometry.getAttribute("position").array,before);
+ const vertex="#include <common>\n#include <begin_vertex>",s1={vertexShader:vertex,uniforms:{}},s2={vertexShader:vertex,uniforms:{}};
+ road.material.onBeforeCompile(s1);panel.material.onBeforeCompile(s2);
+ assert.equal(s1.uniforms.uRipple0331Active,s2.uniforms.uRipple0331Active);
+ ctrl.update({activeCount:1,fronts:[130]});assert.equal(ctrl.stats().front,30);assert.equal(ctrl.stats().active,1);
+ ctrl.setComparison(false);assert.equal(ctrl.stats().active,0);
+ ctrl.setComparison(true);assert.equal(ctrl.stats().active,1);
+ ctrl.update({activeCount:0,fronts:[-10000]});assert.equal(ctrl.stats().active,0);
+ ctrl.dispose();assert.equal(road.material.onBeforeCompile,old);assert.equal(road.geometry.getAttribute("surfaceRipple0331"),undefined);
+ assert.deepEqual(road.geometry.getAttribute("position").array,before);
+});

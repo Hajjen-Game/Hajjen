@@ -20,20 +20,22 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.0/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.1/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.0");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.1");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.physicalWidth,27.84);assert.equal(p.roadLayout.version,"0.35.0");
+   assert.equal(p.physicalWidth,27.84);assert.equal(p.roadLayout.version,"0.35.1");
    assert.equal(p.roadLayout.width,27.84);assert.equal(p.roadLayout.chevronPitch,20);assert.equal(p.roadLayout.chevronWidth,1.9);
+   assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,12.8);
+   assert.equal(p.roadLayout.innerGuide,6.4);assert.equal(p.roadLayout.outerGuide,11.6);
    assert.ok(p.roadLayout.compiled>0);assert.equal(p.roadLayout.addedTriangles,0);assert.equal(p.roadLayout.addedPasses,0);
    assert.ok(p.deckAudit.authoritative&&p.deckAudit.maxWidthError<.005&&p.deckAudit.maxPositionError<.05,JSON.stringify(p.deckAudit));
    assert.ok(p.deckAudit.samples.every(s=>Math.abs(s.actualWidth-27.84)<.005));
@@ -93,6 +95,20 @@ try{
     assert.deepEqual([wave[6].palette.primary,wave[6].palette.secondary,wave[6].palette.highlight],[0xff583d,0xffbd35,0x27e9db]);
     assert.ok(proof.transition.wideChromatic.every(c=>c.waveActive===1&&c.front===proof.transition.front));
     const cinematic=proof.transition.cinematicComparison;
+    assert.equal(cinematic.rippleWork.calls,cinematic.previousRoadWork.calls);
+    assert.equal(cinematic.rippleWork.triangles,cinematic.previousRoadWork.triangles);
+    const oldRoad=PNG.sync.read(Buffer.from(cinematic.previousRoadPng.split(",")[1],"base64"));
+    const newRoad=PNG.sync.read(Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
+    assert.equal(oldRoad.width,newRoad.width);assert.equal(oldRoad.height,newRoad.height);
+    let roadChanged=0;
+    for(let i=0;i<oldRoad.data.length;i+=4){
+     if(Math.floor(i/4/oldRoad.width)<oldRoad.height*.55)continue;
+     const d=Math.max(Math.abs(oldRoad.data[i]-newRoad.data[i]),Math.abs(oldRoad.data[i+1]-newRoad.data[i+1]),Math.abs(oldRoad.data[i+2]-newRoad.data[i+2]));
+     if(d>4)roadChanged++;
+    }
+    assert.ok(roadChanged>100,"Road readability must change visible lower frame: "+roadChanged);
+    writeFileSync(dir+"/8gb-road-0351-before.png",Buffer.from(cinematic.previousRoadPng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-road-0351-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.rippleProfile.version,"0.34.1");
     assert.equal(cinematic.rippleProfile.active,1);
     assert.ok(Math.abs(cinematic.rippleProfile.front-((proof.transition.front%3400)+3400)%3400)<1e-6);

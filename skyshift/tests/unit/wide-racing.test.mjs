@@ -120,7 +120,7 @@ test("actual Vault wall guide geometry: exact half-lap cadence, no accent overla
 
 import {WIDE_ROAD_0350} from "../../tracks/shared/production-catalog.mjs";
 import {wideRoadShoulderOffset0350} from "../../tunnel/art/wide-vault.mjs";
-import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350} from "../../rendering/road/wide-road-0350.mjs";
+import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350,WIDE_READABILITY_0351,widePaintCoordinate0351,patchWideReadability0351} from "../../rendering/road/wide-road-0350.mjs";
 import {patchPremiumShaders} from "../../rendering/road/premium-track-v0160.mjs";
 import {patchSkyshieldSurface} from "../../rendering/road/skyshield-surface.mjs";
 test("0.35.0 sparse forward chevrons repeat every twenty metres and yield to physical boost",()=>{
@@ -192,4 +192,49 @@ test("0.35.0 real authoritative route, rail and collision share width; regular V
  recordPilotMedal0312(storage,"wide-0350",{won:true,laps:3,shield:30});
  assert.equal(readPilotMedal0312(storage,"wide").shield,85);
  assert.equal(readPilotMedal0312(storage,"wide-0350").shield,30);
+});
+
+
+test("0.35.1 widens the clean racing core without changing deck width, arrow pitch or physical boost coordinates",()=>{
+ const r=WIDE_READABILITY_0351,p=WIDE_ROAD_0350;
+ assert.equal(r.halfWidth,p.widthMeters/2);
+ assert.equal(2*r.innerGuide,12.8);
+ assert.ok(Math.abs(r.innerGuide/(4*p.scale)-4/3)<1e-12);
+ for(const [x,y] of [[0,0],[6.4,4],[11.6,8.8],[13.92,11.6]]){
+  assert.ok(Math.abs(widePaintCoordinate0351(x)-y)<1e-9);
+  assert.ok(Math.abs(widePaintCoordinate0351(-x)+y)<1e-9);
+ }
+ for(let x=-13.92;x<13.9;x+=.02){
+  assert.ok(widePaintCoordinate0351(x+.01)>widePaintCoordinate0351(x));
+  assert.equal(widePaintCoordinate0351(x,false),x/p.scale);
+ }
+ assert.equal(p.chevronPitchMeters,20);assert.equal(p.chevronHalfWidthMeters,.95);
+ // Instrument intervals stay between inner and outer guides, with no
+ // overlap on the centerline or the physical deck boundary.
+ const telemetryMin=r.innerGuide+(4.27-4)*(r.outerGuide-r.innerGuide)/4.8;
+ const telemetryMax=r.innerGuide+(8.53-4)*(r.outerGuide-r.innerGuide)/4.8;
+ assert.ok(telemetryMin>r.innerGuide&&telemetryMax<r.outerGuide);
+ assert.ok(r.outerGuide<r.halfWidth);
+});
+test("0.35.1 maps guide, telemetry and sharp alpha identically, preserves real boost and wave coordinates",()=>{
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideReadability0351(original);
+ assert.match(source,/float trackL = vTrackCoord\.y;/);
+ assert.match(source,/float absL = abs\(widePaint0351\(trackL\)\);/);
+ assert.match(source,/trackStripe\(abs\(widePaint0351\(vTrackCoord\.y\)\), 4\.0/);
+ assert.match(source,/skyshieldSurface\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\), outgoingLight\)/);
+ assert.match(source,/skyshieldMask\(vec2\(vTrackCoord\.x,widePaint0351\(vTrackCoord\.y\)\)\)/);
+ assert.match(source,/spectralWaveOffset\(trackS,trackL,uZoneTime\)/);
+ assert.match(source,/wideChevron0350\(trackS,trackL\)\*\(1\.0-smoothstep\(0\.0,\.1,padCoverage\)\)/);
+ assert.match(source,/mix\(wideArrowTint0350\*\.32,wideCore0351\*0\.8500,uWideReadability0351\)/);
+ assert.match(source,/wideNoPad0351=1\.0-smoothstep\(0\.0,\.1,padCoverage\)/);
+ assert.ok(source.indexOf("road+=uWideReadability0351")<source.indexOf("float crestEnergy"));
+ const m={onBeforeCompile(shader){shader.fragmentShader=original;},customProgramCacheKey(){return "old";}};
+ const before=m.onBeforeCompile,key=m.customProgramCacheKey,ctrl=installWideRoad0350(m,{readability:true}),shader={uniforms:{}};
+ m.onBeforeCompile(shader);assert.equal(shader.fragmentShader,source);
+ assert.equal(ctrl.stats().centerWidth,12.8);assert.equal(ctrl.stats().readability,1);
+ ctrl.setReadability(false);assert.equal(shader.uniforms.uWideReadability0351.value,0);assert.equal(ctrl.stats().centerWidth,9.6);
+ ctrl.setReadability(true);assert.equal(shader.uniforms.uWideReadability0351.value,1);
+ ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
 });

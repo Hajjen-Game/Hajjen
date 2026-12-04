@@ -335,3 +335,31 @@ test("0.35.3 chevrons inherit the exact wall hex highlight role in every zone an
  assert.equal(ctrl.stats().width,31.32);assert.equal(ctrl.stats().centerWidth,15.6);
  ctrl.dispose();
 });
+
+import {wideFootEmitterIndices0354} from "../../tunnel/art/twin-hex.mjs";
+import {WIDE_EDGE_SPILL_0354,wideEdgeSpill0354} from "../../rendering/road/wide-road-0350.mjs";
+test("0.35.4 removes only the redundant rectangular foot spill grid, retaining core and narrow halo",()=>{
+ for(const [perSide,keep] of [[84,21],[37,17]]){
+  const count=TUNNEL_PORTALS_0211.length*2*6*perSide;
+  const old=Array.from(halfPortalIndices(count)),next=Array.from(wideFootEmitterIndices0354(count));
+  assert.deepEqual(next,old.filter(i=>Math.floor(i/6)%perSide<keep));
+  assert.equal(next.length,old.length*keep/perSide);
+ }
+ assert.throws(()=>wideFootEmitterIndices0354(12));
+});
+test("0.35.4 edge light peak follows the true deck edge without lighting telemetry center",()=>{
+ const e=WIDE_EDGE_SPILL_0354;
+ assert.ok(Math.abs(e.edgeCenter-(31.32/2-1.2))<1e-10);
+ assert.equal(wideEdgeSpill0354(e.edgeCenter),1);
+ assert.equal(wideEdgeSpill0354(-e.edgeCenter),1);
+ assert.ok(wideEdgeSpill0354(10.8)<.02);
+ assert.equal(e.frameHex,0xffbc67);
+ // Exercise shader patch with the real chain anchors, including when
+ // the Node test URL has disabled the native boost implementation.
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideTelemetry0353(original+"\nfloat s95RoadSide=abs(vTrackCoord.y);\nfloat s95Across=exp(-pow((s95RoadSide-10.4)/3.05,2.0));\nroad=mix(road,zoneBoost,clamp(boostArrows*.97+\n    vaultHalo0283*.23+vaultRim0283*.58,0.0,1.0));\nzoneBoost*(boostArrows*.90+vaultHalo0283*.46+vaultRim0283*.21+padCoverage*.035);");
+ assert.match(source,/s95RoadSide-14\.4600/);
+ assert.ok(source.includes("road=mix(road,widePadFrame0354,vaultRim0283*.58)"));
+ assert.ok(source.includes("widePadFrame0354*vaultRim0283*.21"));
+});

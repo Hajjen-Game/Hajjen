@@ -20,22 +20,26 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.2/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.1");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.2");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.physicalWidth,27.84);assert.equal(p.roadLayout.version,"0.35.1");
+   assert.equal(p.physicalWidth,27.84);assert.equal(p.roadLayout.version,"0.35.2");
    assert.equal(p.roadLayout.width,27.84);assert.equal(p.roadLayout.chevronPitch,20);assert.equal(p.roadLayout.chevronWidth,1.9);
-   assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,12.8);
-   assert.equal(p.roadLayout.innerGuide,6.4);assert.equal(p.roadLayout.outerGuide,11.6);
+   assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,15.6);
+   assert.equal(p.roadLayout.innerGuide,7.8);assert.equal(p.roadLayout.outerGuide,12.2);
+   assert.equal(p.roadLayout.finish,1);assert.equal(p.richAtmosphere.enabled,true);
+   assert.equal(p.richAtmosphere.profile.wallTint,.036);assert.equal(p.richAtmosphere.profile.roofTint,.030);
+   assert.equal(p.richAtmosphere.profile.floorTint,.014);assert.equal(p.material.uniforms.uLabTunnelSaturation,1.4);
+   assert.equal(p.lighting.uniforms.uStudioRich0352,1);assert.ok(p.modules.every(m=>m.concept.chromatic.richAtmosphere===1));
    assert.ok(p.roadLayout.compiled>0);assert.equal(p.roadLayout.addedTriangles,0);assert.equal(p.roadLayout.addedPasses,0);
    assert.ok(p.deckAudit.authoritative&&p.deckAudit.maxWidthError<.005&&p.deckAudit.maxPositionError<.05,JSON.stringify(p.deckAudit));
    assert.ok(p.deckAudit.samples.every(s=>Math.abs(s.actualWidth-27.84)<.005));
@@ -107,6 +111,22 @@ try{
      if(d>4)roadChanged++;
     }
     assert.ok(roadChanged>100,"Road readability must change visible lower frame: "+roadChanged);
+    const oldFinish=PNG.sync.read(Buffer.from(cinematic.previousFinishPng.split(",")[1],"base64"));
+    const oldAtmosphere=PNG.sync.read(Buffer.from(cinematic.previousAtmospherePng.split(",")[1],"base64"));
+    for(const [old,work,region,label] of [[oldFinish,cinematic.previousFinishWork,"lower","road"],[oldAtmosphere,cinematic.previousAtmosphereWork,"upper","atmosphere"]]){
+     assert.equal(work.calls,cinematic.rippleWork.calls);assert.equal(work.triangles,cinematic.rippleWork.triangles);
+     assert.equal(old.width,newRoad.width);assert.equal(old.height,newRoad.height);
+     let changed=0;
+     for(let i=0;i<old.data.length;i+=4){
+      const y=Math.floor(i/4/old.width)/old.height;
+      if(region==="upper"?y>.48:y<.55)continue;
+      if(Math.max(Math.abs(old.data[i]-newRoad.data[i]),Math.abs(old.data[i+1]-newRoad.data[i+1]),Math.abs(old.data[i+2]-newRoad.data[i+2]))>4)changed++;
+     }
+     assert.ok(changed>100,"0.35.2 "+label+" must visibly differ: "+changed);
+    }
+    writeFileSync(dir+"/8gb-road-0352-before.png",Buffer.from(cinematic.previousFinishPng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-atmosphere-0352-before.png",Buffer.from(cinematic.previousAtmospherePng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-finish-0352-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-road-0351-before.png",Buffer.from(cinematic.previousRoadPng.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-road-0351-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.rippleProfile.version,"0.34.1");
@@ -173,7 +193,7 @@ try{
     for(const z of wave)writeFileSync(dir+"/8gb-chromatic-zone-"+(z.stage+1)+".png",Buffer.from(z.png.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-chromatic-wave.png",Buffer.from(proof.transition.png.split(",")[1],"base64"));
    }
-   const final=await read();assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
+   const final=await read();assert.equal(final.roadLayout.finish,1);assert.equal(final.richAtmosphere.enabled,true);assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
    assert.ok(final.lighting.compiled.guide>0&&final.modules.some(m=>m.concept.compiled[4]>0),"Approved seam guide did not compile in the rendered race");
    assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
   }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}

@@ -20,23 +20,25 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.33\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.34\.0/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.33.1");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.34.0");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.ripple.version,"0.33.1");assert.equal(p.ripple.enabled,true);
+   assert.equal(p.ripple.version,"0.34.0");assert.equal(p.ripple.enabled,true);
    assert.equal(p.ripple.addedTriangles,0);assert.equal(p.ripple.addedPasses,0);assert.equal(p.ripple.physicsChanged,false);
    for(const role of ["panels","shell","arches","inlays","deck","rail","native"])assert.ok(p.ripple.roles[role]>0,JSON.stringify(p.ripple));
    assert.equal(p.ripple.attributeBytes,p.ripple.vertices*8);assert.ok(p.ripple.compiled>0);
-   assert.ok(p.ripple.maxShift>1&&p.ripple.maxShift<5,JSON.stringify(p.ripple));
+   assert.ok(p.ripple.maxShift>2.4&&p.ripple.maxShift<12,JSON.stringify(p.ripple));
+   assert.equal(p.ripple.profile.rise,1.08);assert.equal(p.ripple.profile.compression,.132);
+   assert.ok(p.ripple.dynamicNormalMaterials>=2);assert.equal(p.ripple.baseline,false);
    for(const role of ["twin","road","emitter"])assert.ok(p.cinematicWave.roles[role]>0,JSON.stringify(p.cinematicWave));
    assert.equal(p.manta.version,"0.31.9");assert.equal(p.manta.physicsChanged,false);
    assert.equal(p.manta.baseHullDrawCalls,11);assert.ok(p.manta.geometryTriangles<=1800);
@@ -86,7 +88,7 @@ try{
     assert.deepEqual([wave[6].palette.primary,wave[6].palette.secondary,wave[6].palette.highlight],[0xff583d,0xffbd35,0x27e9db]);
     assert.ok(proof.transition.wideChromatic.every(c=>c.waveActive===1&&c.front===proof.transition.front));
     const cinematic=proof.transition.cinematicComparison;
-    assert.equal(cinematic.rippleProfile.version,"0.33.1");
+    assert.equal(cinematic.rippleProfile.version,"0.34.0");
     assert.equal(cinematic.rippleProfile.active,1);
     assert.ok(Math.abs(cinematic.rippleProfile.front-((proof.transition.front%3400)+3400)%3400)<1e-6);
     assert.equal(cinematic.rippleWork.calls,cinematic.materialWork.calls);
@@ -100,8 +102,21 @@ try{
      if(d>4)ripplePixels[Math.floor(i/4/still.width)<still.height*.5?0:1]++;
     }
     assert.ok(ripplePixels.every(n=>n>20),"Geometry-only ripple must affect tunnel and road: "+ripplePixels);
-    writeFileSync(dir+"/8gb-wave-0331-material-only.png",Buffer.from(cinematic.materialPng.split(",")[1],"base64"));
-    writeFileSync(dir+"/8gb-wave-0331-ripple.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
+    assert.equal(cinematic.rippleWork.calls,cinematic.baselineRippleWork.calls);
+    assert.equal(cinematic.rippleWork.triangles,cinematic.baselineRippleWork.triangles);
+    assert.equal(cinematic.rippleProfile.baseline,false);assert.ok(cinematic.rippleProfile.dynamicNormalMaterials>=2);
+    const baseline=PNG.sync.read(Buffer.from(cinematic.baselineRipplePng.split(",")[1],"base64"));
+    assert.equal(baseline.width,ripple.width);assert.equal(baseline.height,ripple.height);
+    const amplifiedPixels=[0,0];
+    for(let i=0;i<baseline.data.length;i+=4){
+     const d=Math.max(Math.abs(baseline.data[i]-ripple.data[i]),Math.abs(baseline.data[i+1]-ripple.data[i+1]),Math.abs(baseline.data[i+2]-ripple.data[i+2]));
+     if(d>4)amplifiedPixels[Math.floor(i/4/baseline.width)<baseline.height*.5?0:1]++;
+    }
+    assert.ok(amplifiedPixels.every(n=>n>20),"Amplified waveform must visibly differ from 0.33.1: "+amplifiedPixels);
+    writeFileSync(dir+"/8gb-wave-0340-before.png",Buffer.from(cinematic.baselineRipplePng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-wave-0340-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-wave-0340-material-only.png",Buffer.from(cinematic.materialPng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-wave-0340-ripple.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.profile.version,"0.32.0");
     assert.equal(cinematic.profile.lead,90);assert.ok(cinematic.profile.trail>=102&&cinematic.profile.trail<=144);
     assert.equal(cinematic.profile.whiteScale,.44);

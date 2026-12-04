@@ -3812,7 +3812,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.33.1":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.34.0":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4008,7 +4008,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.33.1":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.34.0":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);
@@ -4274,7 +4274,7 @@ function updatePalette(dt){
  // Every visual material receives the same single-pass presentation view.
  const visualWave=vaultPolish02899?visualWaveView02899(zoneWave,flight.s):zoneWave;
  stationWorld?.updateWave?.(visualWave);
- sharedTunnelRuntime?.updateWave?.(visualWave);wideRacing0310?.updateWave(visualWave);
+ sharedTunnelRuntime?.updateWave?.(visualWave);wideRacing0310?.updateWave(visualWave,flight.s);
  archRoadReflections?.updateWave?.(visualWave);
  unifiedCeilingRoad?.updateWave?.(visualWave);
  roadSpill02895?.updateWave?.(visualWave);
@@ -5347,7 +5347,7 @@ try{
     try{
      for(let stage=0;stage<9;stage++){
       const visual={activeCount:0,shaderBaseStage:stage,playerStage:stage,fronts:[-10000,-10000,-10000],lastStepSeconds:flight.elapsed};
-      sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
+      sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual,flight.s);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
       result.push({stage,...(wideRacing0310?{wideStages:wideRacing0310.stats().modules.map(m=>m.concept.stage),wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),palette:COLOR_WAVE_PALETTES[stage],emitters:sharedTunnelRuntime.colorWaveStats(),...(emissiveTunnelMode(location.search)==="rebuild"?{emissive:sharedTunnelRuntime?.emissiveExperimentStats?.()}:{}),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")});
@@ -5355,7 +5355,7 @@ try{
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};
      cinematicWave0320?.update(moving,flight.currentSpeed);
-     sharedTunnelRuntime.updateWave(moving);wideRacing0310?.updateWave(moving);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
+     sharedTunnelRuntime.updateWave(moving);wideRacing0310?.updateWave(moving,flight.s);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
      archRoadReflections?.updateWave(moving);unifiedCeilingRoad?.updateWave(moving);roadSpill02895?.updateWave(moving);sharedShipLight?.update(flight.s,moving);
      neonPipeline.render(0);
      let cinematicComparison=null;
@@ -5363,8 +5363,12 @@ try{
       renderer.info.reset();neonPipeline.render(0);
       const refinedPng=renderer.domElement.toDataURL("image/png"),refinedWork={...renderer.info.render},profile=cinematicWave0320.stats();
       const rippleProfile=wideRacing0310.stats().ripple;
-      wideRacing0310.setRippleComparison(false);
       try{
+       wideRacing0310.setRippleBaseline(true);
+       renderer.info.reset();neonPipeline.render(0);
+       const baselineRipplePng=renderer.domElement.toDataURL("image/png"),baselineRippleWork={...renderer.info.render};
+       wideRacing0310.setRippleBaseline(false);
+       wideRacing0310.setRippleComparison(false);
        renderer.info.reset();neonPipeline.render(0);
        const materialPng=renderer.domElement.toDataURL("image/png"),materialWork={...renderer.info.render};
        cinematicWave0320.setPropagation(false);
@@ -5372,8 +5376,8 @@ try{
        const previousPng=renderer.domElement.toDataURL("image/png"),previousWork={...renderer.info.render};
        cinematicWave0320.setComparison(false);
        renderer.info.reset();neonPipeline.render(0);
-       cinematicComparison={profile,rippleProfile,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
-      }finally{wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
+       cinematicComparison={profile,rippleProfile,baselineRipplePng,baselineRippleWork,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
+      }finally{wideRacing0310.setRippleBaseline(false);wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
      }
      return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
     }finally{updatePalette(0);sharedShipLight?.update(flight.s,visualWaveView02899(zoneWave,flight.s));}

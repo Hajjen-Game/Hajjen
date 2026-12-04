@@ -101,7 +101,13 @@ export function createWideFrameLookup(positionAt,module){
  }
  return {frame,nearest,local};
 }
-export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fixed=false}={}){
+// Keep the shell's inner shoulder outside the enlarged deck/rail, while
+// the upper vault and outer arch feet retain the original wide design.
+export function wideRoadShoulderOffset0350(x,y,extraHalfWidth){
+ const a=Math.abs(x);
+ return Math.sign(x)*extraHalfWidth*smooth(10.5,12.25,a)*(1-smooth(12.25,22,a))*(1-smooth(.5,3,y));
+}
+export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fixed=false,extraRoadHalfWidth=0}={}){
  let records=[],key="",active=false,maxShift=0,vertices=0,fallbackVertices=0,committedMeshes=0;
  function restore(){
   for(const rec of records){
@@ -150,7 +156,7 @@ export function installWideVault(root,positionAt,module,{sectionWeight=()=>1,fix
   for(const {g,pos,base,normal,local,basis} of records){
    for(let i=0;i<pos.count;i++){
     const j=i*3,k=i*6,x=local[j],y=local[j+1],weight=local[j+2];
-    const [nx,ny]=widePoint(x,y,p,weight),dx=nx-x,dy=ny-y;
+    const [nx,ny]=widePoint(x,y,p,weight),dx=nx-x+wideRoadShoulderOffset0350(x,y,extraRoadHalfWidth),dy=ny-y;
     const a=dx*basis[k]+dy*basis[k+3],b=dx*basis[k+1]+dy*basis[k+4],c=dx*basis[k+2]+dy*basis[k+5];
     pos.array[j]=base[j]+a;pos.array[j+1]=base[j+1]+b;pos.array[j+2]=base[j+2]+c;
     maxShift=Math.max(maxShift,Math.hypot(a,b,c));

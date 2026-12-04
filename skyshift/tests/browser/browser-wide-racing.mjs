@@ -20,15 +20,18 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.32\.0/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.33\.0/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.32.0");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.33.0");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
+   assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
+   for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
+   assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
    for(const role of ["twin","road","emitter"])assert.ok(p.cinematicWave.roles[role]>0,JSON.stringify(p.cinematicWave));
    assert.equal(p.manta.version,"0.31.9");assert.equal(p.manta.physicsChanged,false);
    assert.equal(p.manta.baseHullDrawCalls,11);assert.ok(p.manta.geometryTriangles<=1800);
@@ -83,6 +86,18 @@ try{
     assert.equal(cinematic.profile.whiteScale,.44);
     assert.notEqual(cinematic.refinedPng,cinematic.classicPng,"Cinematic wave must visibly alter the matched transition frame");
     assert.equal(cinematic.refinedWork.calls,cinematic.classicWork.calls);assert.equal(cinematic.refinedWork.triangles,cinematic.classicWork.triangles);
+    assert.equal(cinematic.profile.propagationVersion,"0.33.0");
+    assert.equal(cinematic.refinedWork.calls,cinematic.previousWork.calls);assert.equal(cinematic.refinedWork.triangles,cinematic.previousWork.triangles);
+    const prev=PNG.sync.read(Buffer.from(cinematic.previousPng.split(",")[1],"base64")),next=PNG.sync.read(Buffer.from(cinematic.refinedPng.split(",")[1],"base64"));
+    assert.equal(prev.width,next.width);assert.equal(prev.height,next.height);
+    const changed=[0,0];
+    for(let i=0;i<prev.data.length;i+=4){
+     const d=Math.max(Math.abs(prev.data[i]-next.data[i]),Math.abs(prev.data[i+1]-next.data[i+1]),Math.abs(prev.data[i+2]-next.data[i+2]));
+     if(d>4)changed[Math.floor(i/4/prev.width)<prev.height*.5?0:1]++;
+    }
+    assert.ok(changed.every(n=>n>20),"Material wave must visibly affect upper tunnel and lower deck: "+changed);
+    writeFileSync(dir+"/8gb-wave-0330-before.png",Buffer.from(cinematic.previousPng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-wave-0330-after.png",Buffer.from(cinematic.refinedPng.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-wave-0320-classic.png",Buffer.from(cinematic.classicPng.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-wave-0320-refined.png",Buffer.from(cinematic.refinedPng.split(",")[1],"base64"));
     for(const z of wave)writeFileSync(dir+"/8gb-chromatic-zone-"+(z.stage+1)+".png",Buffer.from(z.png.split(",")[1],"base64"));

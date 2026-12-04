@@ -5394,7 +5394,7 @@ try{
        cinematicComparison={profile,rippleProfile,previousAtmospherePng,previousAtmosphereWork,previousFinishPng,previousFinishWork,previousRoadPng,previousRoadWork,singleGainPng,singleGainWork,baselineRipplePng,baselineRippleWork,ripplePng:refinedPng,rippleWork:refinedWork,materialPng,materialWork,refinedPng:materialPng,previousPng,previousWork,classicPng:renderer.domElement.toDataURL("image/png"),refinedWork:materialWork,classicWork:{...renderer.info.render}};
       }finally{wideRacing0310.setRichAtmosphere(true);wideRacing0310.setRoadFinish(true);wideRacing0310.setRoadReadability(true);wideRacing0310.setRippleDoubleGain(true);wideRacing0310.setRippleBaseline(false);wideRacing0310.setRippleComparison(true);cinematicWave0320.setComparison(true);cinematicWave0320.setPropagation(true);neonPipeline.render(0);}
      }
-     return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic)}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
+     return {zones:result,transition:{front,cinematicComparison,...(wideRacing0310?{wideChromatic:wideRacing0310.stats().modules.map(m=>m.concept.chromatic),wideRoadLayout:wideRacing0310.stats().roadLayout}:{}),emitters:sharedTunnelRuntime.colorWaveStats(),road:roadSpill02895.stats(),png:renderer.domElement.toDataURL("image/png")}};
     }finally{updatePalette(0);sharedShipLight?.update(flight.s,visualWaveView02899(zoneWave,flight.s));}
    };
    if(VAULT_MANTA_REBIRTH_ACTIVE)window.__skyshiftMantaVisualProbe=()=>{

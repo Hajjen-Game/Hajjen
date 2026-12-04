@@ -1,4 +1,4 @@
-// 0.32.0 presentation adapter: same one physical front and same materials.
+// 0.32.0 / 0.33.0 presentation adapter: one physical front and same materials.
 // Installed after the final Wide shader composition, before race rendering.
 import {CINEMATIC_WAVE_0320 as P,cinematicWaveTrailMeters} from "../core/zone-wave.mjs";
 const COMMON="#include <common>",COLOR="#include <color_fragment>",OUT="#include <opaque_fragment>",PHYSICAL="#include <lights_physical_fragment>";
@@ -23,6 +23,7 @@ const g=k=>P33[k].toFixed(3);
 const PROPAGATION_GLSL=`
 uniform float uCW0330Propagation;
 vec4 cw33Envelope(float d,float waveEnabled){
+ if(uCW0330Propagation<.5||waveEnabled<.5||d< -42.0||d>31.0)return vec4(0.0);
  return uCW0330Propagation*clamp(waveEnabled,0.0,1.0)*vec4(
   1.0-smoothstep(${g("crestCore")},${g("crestFalloff")},abs(d)),
   1.0-smoothstep(${g("crestFalloff")},${g("shoulderFalloff")},abs(d)),
@@ -46,7 +47,7 @@ export function patchMaterialWave0330(fragment,name=""){
   kind="road";dist="cw33Distance(vTrackCoord.x,uZoneFront1,uCircuitLength)";active="step(.5,uZoneActiveCount)";tint="uZone1Accent";
  }else if(name==="Tunnel / CLOSED_SHELL"&&has("vRebirthTrack","uRebirthActive","vaultSignedWave0285","vNeonLocalSection","uRebirthNext")){
   kind="shoulder";dist="vaultSignedWave0285(vRebirthTrack,uRebirthFront)";active="uRebirthActive";tint="uRebirthNext";
-  mask="(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(12.5,16.0,abs(vNeonLocalSection.x))";
+  mask="(1.0-smoothstep(.7,3.0,vNeonLocalSection.y))*smoothstep(11.5,12.5,abs(vNeonLocalSection.x))";
  }else if(/^Studio (?:1\.3(?:\.5)? \/|Wide \/)/.test(name)&&has("vTwinArc","uTwinFront","uTwinActive")){
   kind="inlay";dist="cw33Distance(vTwinArc,uTwinFront,uTwinLap)";active="uTwinActive";
  }else if(has("vCWArc","uCWFront","uCWActive","uCWStart","uCWScale","uCWLap")){
@@ -80,7 +81,7 @@ export function patchMaterialWave0330(fragment,name=""){
   "float cw33Stroke=smoothstep(.12,.75,cw33Peak);\n"+
   "outgoingLight=mix(outgoingLight,vec3(cw33Peak),"+g("sourceWhiteMix")+"*cw33Wave.x*cw33Stroke)*(1.0+"+g("sourceGain")+"*cw33Wave.x*cw33Stroke);";
  // The shell can be a nonphysical material: do not require a normal varying.
- source=source.replace(OUT,(kind==="shoulder"?effect.replace(/float cw33Facing=[^;]+;/,"float cw33Facing=.65;"):effect)+"\n"+OUT);
+ source=source.replace(OUT,"if(max(max(cw33Wave.x,cw33Wave.y),max(cw33Wave.z,cw33Wave.w))>0.0){\n"+(kind==="shoulder"?effect.replace(/float cw33Facing=[^;]+;/,"float cw33Facing=.65;"):effect)+"\n}\n"+OUT);
  return {source,kind,roughness};
 }
 const DECL=`

@@ -20,18 +20,23 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.34\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.0/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.34.1");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.0");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
+   assert.equal(p.physicalWidth,27.84);assert.equal(p.roadLayout.version,"0.35.0");
+   assert.equal(p.roadLayout.width,27.84);assert.equal(p.roadLayout.chevronPitch,20);assert.equal(p.roadLayout.chevronWidth,1.9);
+   assert.ok(p.roadLayout.compiled>0);assert.equal(p.roadLayout.addedTriangles,0);assert.equal(p.roadLayout.addedPasses,0);
+   assert.ok(p.deckAudit.authoritative&&p.deckAudit.maxWidthError<.005&&p.deckAudit.maxPositionError<.05,JSON.stringify(p.deckAudit));
+   assert.ok(p.deckAudit.samples.every(s=>Math.abs(s.actualWidth-27.84)<.005));
    assert.equal(p.ripple.version,"0.34.1");assert.equal(p.ripple.enabled,true);
    assert.equal(p.ripple.addedTriangles,0);assert.equal(p.ripple.addedPasses,0);assert.equal(p.ripple.physicsChanged,false);
    for(const role of ["panels","shell","arches","inlays","deck","rail","native"])assert.ok(p.ripple.roles[role]>0,JSON.stringify(p.ripple));

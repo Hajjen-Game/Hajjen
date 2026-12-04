@@ -254,10 +254,10 @@ import * as timeTrialAPI from "./core/time-trial-v0160.mjs";
 import {createTimeTrialAPI} from "./core/time-trial.mjs";
 import {readPilotMedal0312,recordPilotMedal0312,pilotMedalText0312} from "./core/pilot-medals-v0312.mjs";
 const raceProgress0312=raceProgressEnabled0312(location.search);
-const widePreview0310=wideVaultPreviewEnabled(location.search),medalCourse0310=widePreview0310?"wide":isRift();
+const widePreview0310=wideVaultPreviewEnabled(location.search),medalCourse0310=widePreview0310?"wide-0350":isRift();
 const raceTimeTrialAPI=SPEED_PROFILE.id==="hyper-0297"?createTimeTrialAPI(hyperRecordConfig(timeTrialAPI.TIME_TRIAL_0160,isRift(),raceProgress0312,widePreview0310)):timeTrialAPI;
 const {formatTrialTime,formatTrialDelta,updateGhostDelta,ghostAudit}=raceTimeTrialAPI;
-const raceBestKey=widePreview0310?"skyshift-zone-wave-best-wide-vault-0310":raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
+const raceBestKey=widePreview0310?"skyshift-zone-wave-best-wide-vault-0350":raceProgress0312?"skyshift-zone-wave-best-"+(isRift()?"rift":"vault")+"-0312":SPEED_PROFILE.id==="hyper-0297"?(isRift()?"skyshift-zone-wave-best-rift-0300":"skyshift-zone-wave-best-vault-hyper-0297"):undefined;
 import {createRaceSession,readLegacyRaceBest,updateLegacyRaceBest} from "./core/race-session.mjs";
 import {GHOST_VISUAL_0130,createPersonalGhostVisual}
  from "./ui/ghost-visual-v0130.mjs";
@@ -1734,7 +1734,7 @@ async function initScene(){
   wideRacing0310=installWideRacing(THREE,{tunnel:trueSharedVault,positionAt,sourcePositionAt:createTunnelProfileSampler(positionAt,chamberProfileAt),lap:CIRCUIT.lapLength,roadMesh:world.getObjectByName("Zone Ribbon · integrated PBR racing deck"),pmrem:pmremPipeline,pipeline:neonPipeline,grade:unifiedCinematicGrade,roadOptics:{native:sharedRoadLight,arch:archRoadReflections,cove:unifiedCeilingRoad,spill:roadSpill02895,finish:cinematicRoadFinish},initialWave:zoneWave,lowMemory:limitedMemory});
   const {installCinematicWave0320}=await import("./tunnel/cinematic-color-wave.mjs");
   cinematicWave0320=installCinematicWave0320(THREE,scene);
-  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),cinematicWave:cinematicWave0320.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
+  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),deckAudit:deckGeometryAudit028911(),physicalWidth:widthAt(0),cinematicWave:cinematicWave0320.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
  }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});
  if(satinComfort0310.active){
@@ -3812,7 +3812,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.34.1":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.35.0":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4008,7 +4008,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.34.1":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.0":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);

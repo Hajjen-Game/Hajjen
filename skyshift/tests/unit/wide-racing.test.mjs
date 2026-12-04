@@ -116,3 +116,80 @@ test("actual Vault wall guide geometry: exact half-lap cadence, no accent overla
  `;
  const run=spawnSync(process.execPath,["--input-type=module","-e",code],{cwd:new URL("../../../",import.meta.url).pathname,encoding:"utf8",timeout:25000});assert.equal(run.status,0,run.stderr);console.log(run.stdout);
 });
+
+
+import {WIDE_ROAD_0350} from "../../tracks/shared/production-catalog.mjs";
+import {wideRoadShoulderOffset0350} from "../../tunnel/art/wide-vault.mjs";
+import {wideChevronMask0350,patchWideRoad0350,installWideRoad0350} from "../../rendering/road/wide-road-0350.mjs";
+import {patchPremiumShaders} from "../../rendering/road/premium-track-v0160.mjs";
+import {patchSkyshieldSurface} from "../../rendering/road/skyshield-surface.mjs";
+test("0.35.0 sparse forward chevrons repeat every twenty metres and yield to physical boost",()=>{
+ const p=WIDE_ROAD_0350;
+ assert.equal(p.widthMeters,27.84);assert.ok(Math.abs(p.baseWidthMeters*p.scale-p.widthMeters)<1e-10);
+ assert.equal(3400%p.chevronPitchMeters,0);
+ for(const s of [10,30,50,3390,3410,-10]){
+  assert.equal(wideChevronMask0350(s,0),1);
+  assert.equal(wideChevronMask0350(s,0,1),0);
+  assert.equal(wideChevronMask0350(s+5,0),0);
+  assert.equal(wideChevronMask0350(s,1.1),0);
+  for(const x of [-.7,.7]){
+   assert.ok(wideChevronMask0350(s-p.chevronSlope*Math.abs(x),x)>.99);
+   assert.equal(wideChevronMask0350(s+p.chevronSlope*Math.abs(x),x),0);
+  }
+ }
+ const extra=(p.widthMeters-p.baseWidthMeters)/2;
+ assert.ok(Math.abs(wideRoadShoulderOffset0350(12.25,.075,extra)-extra)<1e-10);
+ assert.equal(wideRoadShoulderOffset0350(-12.25,.075,extra),-extra);
+ for(const [x,y] of [[0,0],[22,0],[12.25,4],[12.25,30]])assert.equal(wideRoadShoulderOffset0350(x,y,extra),0);
+ for(let x=10.5;x<22;x+=.05){
+  assert.ok(x+.05+wideRoadShoulderOffset0350(x+.05,.1,extra)>x+wideRoadShoulderOffset0350(x,.1,extra));
+ }
+});
+test("0.35.0 modifies original premium road shader and remaps sharp telemetry without changing real boost coordinates",()=>{
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideRoad0350(original);
+ assert.match(source,/float trackL = vTrackCoord\.y;/);
+ assert.match(source,/float absL = abs\(trackL\)\/1\.2000;/);
+ assert.match(source,/skyshieldSurface\(vec2\(vTrackCoord\.x,vTrackCoord\.y\/1\.2000\), outgoingLight\)/);
+ assert.match(source,/skyshieldMask\(vec2\(vTrackCoord\.x,vTrackCoord\.y\/1\.2000\)\)/);
+ assert.match(source,/wideArrow0350=wideChevron0350\(trackS,trackL\)\*\(1\.0-smoothstep\(0\.0,\.1,padCoverage\)\)/);
+ assert.ok(source.indexOf("road=mix(road,wideArrowTint0350")<source.indexOf("float crestEnergy"));
+ assert.match(source,/totalEmissiveRadiance \+= wideArrowTint0350\*wideArrow0350/);
+ assert.doesNotMatch(original,/wideChevron0350/);
+ const m={onBeforeCompile(shader){shader.fragmentShader=original;},customProgramCacheKey(){return "old";}};
+ const before=m.onBeforeCompile,key=m.customProgramCacheKey,ctrl=installWideRoad0350(m),shader={};
+ m.onBeforeCompile(shader);assert.equal(shader.fragmentShader,source);
+ assert.equal(ctrl.stats().compiled,1);assert.equal(ctrl.stats().addedTriangles,0);
+ ctrl.dispose();assert.equal(m.onBeforeCompile,before);assert.equal(m.customProgramCacheKey,key);
+});
+test("0.35.0 real authoritative route, rail and collision share width; regular Vault preserves original width",()=>{
+ const code = [
+ 'globalThis.location={search:process.argv[1]};',
+ 'const assert=(await import("node:assert/strict")).default;',
+ 'const r=await import("./skyshift/tracks/trials/trial-v0165.mjs");',
+ 'const {sampleAeroProfile,AERO_PROFILE}=await import("./skyshift/tracks/barriers/aero-barrier-v0165.mjs");',
+ 'const {premiumTrackCoordinates}=await import("./skyshift/rendering/road/premium-track-v0160.mjs");',
+ 'const w=Number(process.argv[2]);',
+ 'for(const s of [0,30,235,847,1085,1698,3399]){',
+ ' assert.ok(Math.abs(r.widthAt(s)-w)<1e-9);',
+ ' const width=r.widthAt(s);assert.ok(Math.abs(r.guardrailLateralLimit(s)-(width/2-r.GUARDRAIL.collisionMargin))<1e-9);',
+ ' const expected=r.positionAt(s,width/2+AERO_PROFILE[0][0],AERO_PROFILE[0][1]);const actual=sampleAeroProfile(s,1)[0];',
+ ' assert.ok(Math.hypot(expected.x-actual.x,expected.y-actual.y,expected.z-actual.z)<1e-8);',
+ '}',
+ 'const deck=premiumTrackCoordinates({TRIAL:r.TRIAL,positionAt:r.positionAt,widthAt:r.widthAt,gapAt:r.gapAt});',
+ 'assert.ok(Math.abs(deck.coords[(deck.data.cols-1)*2+1]-deck.coords[1]-w)<1e-9);'
+ ].join("\n");
+ const cwd=new URL("../../../",import.meta.url).pathname;
+ for(const [search,width] of [[query,27.84],[query.replace("&tunnelStyle=wide",""),23.2]]){
+  const run=spawnSync(process.execPath,["--input-type=module","-e",code,search,String(width)],{cwd,encoding:"utf8",timeout:25000});
+  assert.equal(run.status,0,run.stderr);
+ }
+ const old=hyperRecordConfig({trackRevision:"x"},false,true,true);
+ assert.match(old.storageKey,/0350$/);assert.match(old.trackRevision,/0350$/);
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
+ recordPilotMedal0312(storage,"wide",{won:true,laps:3,shield:85});
+ recordPilotMedal0312(storage,"wide-0350",{won:true,laps:3,shield:30});
+ assert.equal(readPilotMedal0312(storage,"wide").shield,85);
+ assert.equal(readPilotMedal0312(storage,"wide-0350").shield,30);
+});

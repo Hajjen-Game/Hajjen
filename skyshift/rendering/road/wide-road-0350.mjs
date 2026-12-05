@@ -27,6 +27,18 @@ export const WIDE_EDGE_SPILL_0354=Object.freeze({
  frameHex:0xffbc67
 });
 const E=WIDE_EDGE_SPILL_0354;
+// Paint only: a more legible road language without raising the deck BRDF,
+// global bloom, reflected light, ambient tint or changing the hex palette.
+export const WIDE_ROAD_LANGUAGE_0355=Object.freeze({
+ version:"0.35.5",pitch:13.6,halfWidth:1.40,stroke:.22,emission:1.24,paintMix:.82
+});
+const L=WIDE_ROAD_LANGUAGE_0355;
+export function wideChevronMask0355(s,lateral,padCoverage=0){
+ const phase=((s%L.pitch)+L.pitch)%L.pitch-L.pitch*.5;
+ const x=Math.abs(lateral),d=Math.abs(phase+P.chevronSlope*x);
+ return (1-smooth(L.stroke,L.stroke+.08,d))*
+ (1-smooth(L.halfWidth-.08,L.halfWidth,x))*(1-smooth(0,.1,padCoverage));
+}
 export function wideEdgeSpill0354(lateral){
  return Math.exp(-Math.pow((Math.abs(lateral)-E.edgeCenter)/E.edgeRadius,2));
 }
@@ -178,18 +190,36 @@ export function patchWideTelemetry0353(fragment){
   .replace("vaultHalo0283*.46+vaultRim0283*.21+padCoverage*.035)","vaultHalo0283*.46+padCoverage*.035)+widePadFrame0354*vaultRim0283*.21");
  return source;
 }
-export function installWideRoad0350(material,{readability=false,finish=false,rebalance=false,THREE=null}={}){
+// Independent QA toggle keeps an exact same-camera 0.35.4 comparison.
+export function patchWideRoadLanguage0355(fragment){
+ let source=patchWideTelemetry0353(fragment);
+ function required(a,b){if(!source.includes(a))throw Error("Wide language 0.35.5 missing "+a);source=source.replace(a,b);}
+ required("uniform float uWideReadability0351,uWideFinish0352;","uniform float uWideReadability0351,uWideFinish0352,uWideRoadLanguage0355;");
+ required(" float phase=mod(s,"+g(P.chevronPitchMeters)+")-"+g(P.chevronPitchMeters*.5)+";",
+  " float language0355=uWideRoadLanguage0355*uWideReadability0351*uWideFinish0352;\n float pitch0355=mix("+g(P.chevronPitchMeters)+","+g(L.pitch)+",language0355);\n float phase=mod(s,pitch0355)-pitch0355*.5;");
+ required("float strokeWidth=mix("+g(P.chevronStrokeMeters)+","+g(R.arrowStroke)+",uWideReadability0351);",
+  "float strokeWidth=mix(mix("+g(P.chevronStrokeMeters)+","+g(R.arrowStroke)+",uWideReadability0351),"+g(L.stroke)+",language0355);");
+ required("float arms=1.0-smoothstep("+g(P.chevronHalfWidthMeters)+"-edge,"+g(P.chevronHalfWidthMeters)+"+edge,x);",
+  "float halfWidth0355=mix("+g(P.chevronHalfWidthMeters)+","+g(L.halfWidth)+",language0355);\n float arms=1.0-smoothstep(halfWidth0355-edge,halfWidth0355+edge,x);");
+ required("wideArrow0350*.68);","wideArrow0350*mix(.68,"+g(L.paintMix)+",uWideRoadLanguage0355*finish0352));");
+ required("wideCore0351*mix("+g(R.arrowEmission)+","+g(F.arrowEmission)+",finish0352)",
+  "wideCore0351*mix("+g(R.arrowEmission)+",mix("+g(F.arrowEmission)+","+g(L.emission)+",uWideRoadLanguage0355),finish0352)");
+ return source;
+}
+export function installWideRoad0350(material,{readability=false,finish=false,rebalance=false,roadLanguage=false,THREE=null}={}){
  const before=material.onBeforeCompile,key=material.customProgramCacheKey;
  let compiled=0,disposed=false;const U={uWideReadability0351:{value:readability?1:0},uWideFinish0352:{value:finish?1:0}}; if(finish&&!readability)throw Error("Wide finish requires readability");
  if(rebalance){if(!finish||!THREE?.Color)throw Error("Wide rebalance requires finish and Color");Object.assign(U,{uWideHexFrom0353:{value:new THREE.Color()},uWideHexTo0353:{value:new THREE.Color()},uWideHexFront0353:{value:-10000},uWideHexActive0353:{value:0}});}
+ if(roadLanguage){if(!rebalance)throw Error("Wide road language requires rebalance");U.uWideRoadLanguage0355={value:1};}
  material.onBeforeCompile=function(shader,renderer){
   before.call(this,shader,renderer);
-  shader.fragmentShader=rebalance?patchWideTelemetry0353(shader.fragmentShader):finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
+  shader.fragmentShader=roadLanguage?patchWideRoadLanguage0355(shader.fragmentShader):rebalance?patchWideTelemetry0353(shader.fragmentShader):finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
  };
- material.customProgramCacheKey=function(){return key.call(this)+(rebalance?"|wide-road-telemetry-0354":finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
+ material.customProgramCacheKey=function(){return key.call(this)+(roadLanguage?"|wide-road-language-0355":rebalance?"|wide-road-telemetry-0354":finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
  material.needsUpdate=true;
+ const languageActive=()=>!!(roadLanguage&&U.uWideRoadLanguage0355.value&&U.uWideReadability0351.value&&U.uWideFinish0352.value);
  const activeProfile=()=>U.uWideFinish0352.value?(rebalance?T:F):R;
- return {updateWave(wave){if(!rebalance)return;const p=chevronColorPair0353(wave);U.uWideHexFrom0353.value.setHex(p.from);U.uWideHexTo0353.value.setHex(p.to);U.uWideHexFront0353.value=p.front;U.uWideHexActive0353.value=p.active;},setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:rebalance?E.version:finish?F.version:readability?R.version:P.version,arrowColorRole:rebalance?T.arrowColorRole:"accent",...(rebalance?{edgeSpillCenter:E.edgeCenter,edgeSpillRadius:E.edgeRadius,boostFrameHex:E.frameHex}:{}),...(rebalance?{hexFrom:U.uWideHexFrom0353.value.getHex(),hexTo:U.uWideHexTo0353.value.getHex(),hexFront:U.uWideHexFront0353.value,hexActive:U.uWideHexActive0353.value}:{}),readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:rebalance?WIDE_ROAD_0353.widthMeters:P.widthMeters,scale:rebalance?WIDE_ROAD_0353.scale:P.scale,chevronPitch:P.chevronPitchMeters,
-  chevronWidth:2*P.chevronHalfWidthMeters,compiled,addedDrawBatches:0,addedTriangles:0,addedPasses:0}),
+ return {updateWave(wave){if(!rebalance)return;const p=chevronColorPair0353(wave);U.uWideHexFrom0353.value.setHex(p.from);U.uWideHexTo0353.value.setHex(p.to);U.uWideHexFront0353.value=p.front;U.uWideHexActive0353.value=p.active;},setRoadLanguage(on){if(roadLanguage)U.uWideRoadLanguage0355.value=on?1:0;},setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:roadLanguage?L.version:rebalance?E.version:finish?F.version:readability?R.version:P.version,arrowColorRole:rebalance?T.arrowColorRole:"accent",...(rebalance?{edgeSpillCenter:E.edgeCenter,edgeSpillRadius:E.edgeRadius,boostFrameHex:E.frameHex}:{}),...(rebalance?{hexFrom:U.uWideHexFrom0353.value.getHex(),hexTo:U.uWideHexTo0353.value.getHex(),hexFront:U.uWideHexFront0353.value,hexActive:U.uWideHexActive0353.value}:{}),readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:rebalance?WIDE_ROAD_0353.widthMeters:P.widthMeters,scale:rebalance?WIDE_ROAD_0353.scale:P.scale,chevronPitch:languageActive()?L.pitch:P.chevronPitchMeters,
+  chevronWidth:2*(languageActive()?L.halfWidth:P.chevronHalfWidthMeters),roadLanguage:languageActive()?1:0,chevronEmission:languageActive()?L.emission:U.uWideReadability0351.value?(U.uWideFinish0352.value?F.arrowEmission:R.arrowEmission):.32,compiled,addedDrawBatches:0,addedTriangles:0,addedPasses:0}),
   dispose(){if(disposed)return;disposed=true;material.onBeforeCompile=before;material.customProgramCacheKey=key;material.needsUpdate=true;}};
 }

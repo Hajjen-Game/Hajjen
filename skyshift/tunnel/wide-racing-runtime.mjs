@@ -45,7 +45,7 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   roadOptics.finish?.setComparison?.({road:d.lights.roadCinematic?HYBRID_ROAD.cinematic:0});
   pipeline.bloom.enabled=d.lights.bloom;
   if(grade?.pass)grade.pass.enabled=d.lights.grade;
-  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true,rebalance:true,roadLanguage:true,THREE});
+  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true,rebalance:true,roadLanguage:true,cadenceSync:true,THREE});
   roadLayout.updateWave(initialWave);
   setRichAtmosphere(true);
   ripple=installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh});

@@ -20,26 +20,27 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.5/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.6/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.5");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.6");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.5");
-   assert.equal(p.roadLayout.width,31.32);assert.equal(p.roadLayout.chevronPitch,13.6);assert.equal(p.roadLayout.chevronWidth,2.8);assert.equal(p.roadLayout.chevronEmission,1.24);assert.equal(p.roadLayout.roadLanguage,1);
+   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.6");
+   assert.equal(p.roadLayout.width,31.32);assert.equal(p.roadLayout.chevronPitch,27.2);assert.equal(p.roadLayout.chevronWidth,2.8);assert.equal(p.roadLayout.chevronEmission,1.24);assert.equal(p.roadLayout.roadLanguage,1);
    assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,15.6);
    assert.equal(p.roadLayout.innerGuide,7.8);assert.equal(p.roadLayout.outerGuide,13.8);
    assert.equal(p.roadLayout.arrowColorRole,"highlight");
    assert.ok(p.modules.every(m=>m.concept.cadence.trimmedFloorMount&&m.concept.cadence.nativeBatches.some(b=>b.name.includes("graphite L mount")&&b.drawn*4===b.full)));
+   assert.ok(p.modules.every(m=>m.concept.cadence.alignedFoot&&m.concept.cadence.trimmedRibFoot));
    assert.ok(p.modules.every(m=>m.concept.cadence.trimmedFootSpill&&m.concept.cadence.nativeBatches.some(b=>b.name.includes("original joined amber arch feet")&&b.drawn<b.full/2)));
-   assert.ok(Math.abs(p.roadLayout.edgeSpillCenter-14.46)<1e-8);assert.equal(p.roadLayout.boostFrameHex,0xffbc67);
+   assert.ok(Math.abs(p.roadLayout.edgeSpillCenter-14.46)<1e-8);assert.equal(p.roadLayout.boostFrameRole,"highlight");assert.equal(p.roadLayout.boostFrameHex,p.roadLayout.hexFrom);
    assert.equal(p.roadLayout.finish,1);assert.equal(p.richAtmosphere.enabled,true);
    assert.equal(p.richAtmosphere.profile.wallTint,.036);assert.equal(p.richAtmosphere.profile.roofTint,.030);
    assert.equal(p.richAtmosphere.profile.floorTint,.014);assert.equal(p.material.uniforms.uLabTunnelSaturation,1.4);
@@ -100,7 +101,7 @@ try{
     const proof=await page.evaluate(()=>{const p=window.__skyshiftColorWaveProof();return {zones:p.zones.map(z=>({stage:z.stage,wideStages:z.wideStages,wideChromatic:z.wideChromatic,wideRoadLayout:z.wideRoadLayout,palette:z.palette,png:z.png})),transition:p.transition};});
     const wave=proof.zones;assert.equal(wave.length,9);assert.ok(wave.every(z=>z.wideStages?.length===10&&z.wideStages.every(s=>s===z.stage)));
     for(const z of wave)assert.ok(z.wideChromatic.length===10&&z.wideChromatic.every(c=>c.enabled&&c.waveActive===0&&c.primaryFrom===z.palette.primary&&c.secondaryFrom===z.palette.secondary&&c.highlightFrom===z.palette.highlight));
-    for(const z of wave){assert.equal(z.wideRoadLayout.hexFrom,z.palette.highlight);assert.equal(z.wideRoadLayout.hexActive,0);}
+    for(const z of wave){assert.equal(z.wideRoadLayout.boostFrameRole,"highlight");assert.equal(z.wideRoadLayout.boostFrameHex,z.palette.highlight);assert.equal(z.wideRoadLayout.hexFrom,z.palette.highlight);assert.equal(z.wideRoadLayout.hexActive,0);}
     assert.equal(proof.transition.wideRoadLayout.hexActive,1);
     assert.equal(proof.transition.wideRoadLayout.hexFront,proof.transition.front);
     assert.ok(proof.transition.wideChromatic.every(c=>c.highlightFrom===proof.transition.wideRoadLayout.hexFrom));

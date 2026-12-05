@@ -26,7 +26,7 @@ export function mountInstantMenu({document,window}){
  const performance=readPerformance(storage,window.matchMedia("(pointer:coarse)").matches,{enabled:q.get("perf")==="1"});
  const gpu=readAdvancedGpu(storage),velocity=readVelocityExperience(storage,true);
  let fidelity=readFidelityChoice({search:window.location.search,storage}).enabled;
- const progress=raceProgressEnabled0312(window.location.search),displayedRelease=wide?"0.35.5":progress?CURRENT_RACE_PRESENTATION:release;
+ const progress=raceProgressEnabled0312(window.location.search),displayedRelease=wide?"0.35.6":progress?CURRENT_RACE_PRESENTATION:release;
  const trial=createTimeTrialAPI(hyperRecordConfig(TIME_TRIAL_0160,rift,progress,wide));
  if(progress){$("pilot-medal-status").textContent="PILOT BEST · "+pilotMedalText0312(readPilotMedal0312(storage,wide?"wide-0353":rift));visible("pilot-medal-status",true);}
  const best=trial.loadPersonalGhost(storage);

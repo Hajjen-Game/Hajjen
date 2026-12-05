@@ -768,7 +768,7 @@ let claritySettings=null,fidelityProfile=null,fidelityDirector=null;
 let neonKit,neonPipeline,velocityCinematography=null,unifiedCinematicGrade=null,finalCohesion=null,unifiedMetalLight=null,premiumReflectionFinish=null,fixtureTransport=null,trueRailWall=null,engineLights=[],engineCore,enginePlumes=[],identitySurface,premiumSurface,spaceBackdrop,shadowTunnel,tunnelBlackout,worldLights,bladeTips;
 let cinematicLighting=null,signatureEnvironment=null,cinematicWorld=null,orbitalHero=null;
 let fullTunnelCircuit=null,vaultMaterialParity=null,vaultArchitecture=null,vaultFullLighting=null,sharedTunnelRuntime=null;
-let satinComfort0310=null,wideRacing0310=null,cinematicWave0320=null;
+let satinComfort0310=null,wideRacing0310=null,cinematicWave0320=null,hyperGate0360=null;
 let sharedRoadLight=null,sharedShipLight=null,pmremPipeline=null,cinematicRoadFinish=null,
  sharedStraightEdgeRoad=null,archRoadReflections=null,archLegacyOverlay=null,
  unifiedCeilingRoad=null,unifiedLegacyRoad=null,roadSpill02895=null,curveContinuity02896=null;
@@ -1069,7 +1069,7 @@ function buildDecor(){
  // layers every 18m) are removed completely, not merely hidden.
  // Keep only the authored FINISH arch; the raised rails and chevrons now
  // communicate every turn and carry the continuous spectral zone wave.
- for(const arch of ARCHES)if(arch.label==="FINISH")
+ for(const arch of ARCHES)if(arch.label==="FINISH"&&!widePreview0310)
   makeArch(arch.s,arch.label,arch.color,widthAt(arch.s)+.5);
  // Distinct elevated sectors. The leap is clearly warned with an actual
  // suspended sign before the opening, never an obstacle across the road.
@@ -1732,9 +1732,12 @@ async function initScene(){
  if(widePreview0310){
   const {installWideRacing}=await import("./tunnel/wide-racing-runtime.mjs");
   wideRacing0310=installWideRacing(THREE,{tunnel:trueSharedVault,positionAt,sourcePositionAt:createTunnelProfileSampler(positionAt,chamberProfileAt),lap:CIRCUIT.lapLength,roadMesh:world.getObjectByName("Zone Ribbon · integrated PBR racing deck"),pmrem:pmremPipeline,pipeline:neonPipeline,grade:unifiedCinematicGrade,roadOptics:{native:sharedRoadLight,arch:archRoadReflections,cove:unifiedCeilingRoad,spill:roadSpill02895,finish:cinematicRoadFinish},initialWave:zoneWave,lowMemory:limitedMemory});
+  const {installHyperGate0360}=await import("./tunnel/art/hyper-gate.mjs");
+  const gateDesign=wideRacing0310.stats().design;
+  hyperGate0360=installHyperGate0360(THREE,world,{positionAt,lap:CIRCUIT.lapLength,laps:CIRCUIT.laps,widthAt,wide:gateDesign.wide,extraRoadHalfWidth:(widthAt(0)-23.2)/2,initialWave:zoneWave});
   const {installCinematicWave0320}=await import("./tunnel/cinematic-color-wave.mjs");
   cinematicWave0320=installCinematicWave0320(THREE,scene,{comfort:true});
-  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),deckAudit:deckGeometryAudit028911(),physicalWidth:widthAt(0),cinematicWave:cinematicWave0320.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
+  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),deckAudit:deckGeometryAudit028911(),physicalWidth:widthAt(0),cinematicWave:cinematicWave0320.stats(),hyperGate:hyperGate0360.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
  }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});
  if(satinComfort0310.active){
@@ -3812,7 +3815,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.35.7":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.36.0":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4008,7 +4011,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.35.7":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.36.0":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);
@@ -4274,6 +4277,7 @@ function updatePalette(dt){
  // Every visual material receives the same single-pass presentation view.
  const visualWave=vaultPolish02899?visualWaveView02899(zoneWave,flight.s):zoneWave;
  stationWorld?.updateWave?.(visualWave);
+ hyperGate0360?.update(visualWave,flight);
  sharedTunnelRuntime?.updateWave?.(visualWave);wideRacing0310?.updateWave(visualWave,flight.s);
  archRoadReflections?.updateWave?.(visualWave);
  unifiedCeilingRoad?.updateWave?.(visualWave);
@@ -5347,7 +5351,7 @@ try{
     try{
      for(let stage=0;stage<9;stage++){
       const visual={activeCount:0,shaderBaseStage:stage,playerStage:stage,fronts:[-10000,-10000,-10000],lastStepSeconds:flight.elapsed};
-      sharedTunnelRuntime.updateWave(visual);wideRacing0310?.updateWave(visual,flight.s);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
+      sharedTunnelRuntime.updateWave(visual);hyperGate0360?.update(visual,flight);wideRacing0310?.updateWave(visual,flight.s);premiumSurface.setWaveState(visual);identitySurface.setWaveState(visual);
       archRoadReflections?.updateWave(visual);unifiedCeilingRoad?.updateWave(visual);roadSpill02895?.updateWave(visual);sharedShipLight?.update(flight.s,visual);
       neonPipeline.render(0);
       if(stage===0&&wideRacing0310){
@@ -5362,7 +5366,7 @@ try{
      const front=flight.s+30;
      const moving={activeCount:1,shaderBaseStage:0,playerStage:1,fronts:[front,-10000,-10000],lastStepSeconds:flight.elapsed};
      cinematicWave0320?.update(moving,flight.currentSpeed);
-     sharedTunnelRuntime.updateWave(moving);wideRacing0310?.updateWave(moving,flight.s);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
+     sharedTunnelRuntime.updateWave(moving);hyperGate0360?.update(moving,flight);wideRacing0310?.updateWave(moving,flight.s);premiumSurface.setWaveState(moving);identitySurface.setWaveState(moving);
      archRoadReflections?.updateWave(moving);unifiedCeilingRoad?.updateWave(moving);roadSpill02895?.updateWave(moving);sharedShipLight?.update(flight.s,moving);
      neonPipeline.render(0);
      let cinematicComparison=null;

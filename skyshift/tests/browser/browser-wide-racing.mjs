@@ -20,13 +20,17 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.7/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.36\.0/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.7");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.36.0");assert.equal(p.modules.length,10);
+   const gate=p.hyperGate;assert.equal(gate.version,"0.36.0");assert.deepEqual(gate.rings.map(r=>r.station),[3369,3381,3393]);
+   assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,16);assert.ok(gate.rings.every(r=>r.minFoot>16.31));
+   assert.ok(gate.sign.bottom>15&&gate.sign.visible&&gate.triangles<6000);assert.equal(gate.addedLights,0);assert.equal(gate.addedPasses,0);assert.equal(gate.addedColliders,0);
+   assert.equal(gate.bodyRoughness,.76);assert.equal(gate.meshes,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);assert.equal(p.cinematicWave.comfortVersion,"0.35.7");assert.equal(p.cinematicWave.comfort,1);assert.equal(p.cinematicWave.whiteScale,.18);
@@ -88,7 +92,7 @@ try{
     for(const side of [-1,1]){const k=side<0?"left":"right";assert.equal(sides.hex[k]>0,m.concept.slash.bays.some(b=>b.hexSide===side));assert.equal(sides.slash[k]>0,m.concept.slash.bays.some(b=>b.hexSide===-side));}
    }
    const poses=[];
-   for(const station of [30,338,342,410,718,1120,1215,1698,2900,3390]){
+   for(const station of [30,338,342,410,718,1120,1215,1698,2900,3335,3390]){
     const pose=await page.evaluate(s=>window.__skyshiftTrackRepairTeleport(s),station);
     assert.equal(pose.track,"vault");assert.equal(pose.finishS,3400);assert.ok(pose.withinPhysicalRoll);
     await page.waitForTimeout(300);

@@ -481,3 +481,33 @@ test("0.35.7 narrower white crest, colored shoulder and wake, no palette or stat
  for(const token of ["mix(0.190,0.070,uCW0357Soft)","mix(vec3(.92,.97,1.0),cw33Hue(uZone1Accent),uCW0357Soft)","mix(0.055,0.072,uCW0357Soft)","mix(0.240,0.060,uCW0357Soft)"])assert.ok(wave.source.includes(token),token);
  assert.ok(!patchMaterialWave0330(old.source,"Zone Ribbon · integrated PBR racing deck").source.includes("uCW0357Soft"));
 });
+
+import {HYPER_GATE_0360,buildHyperGate0360,hyperGateLabel0360} from "../../tunnel/art/hyper-gate.mjs";
+test("0.36.0 Hyper Gate follows the closed banked course with three safe arches and true finish line",()=>{
+ const lap=3400,positions=[];
+ const data=buildHyperGate0360({lap,wide:WIDE_RACING_PROFILE.wide,extraRoadHalfWidth:(31.32-23.2)/2,widthAt:()=>31.32,
+  positionAt:(s,x,y)=>{assert.ok(s>=0&&s<lap);positions.push(s);return {x,y,z:s};}});
+ assert.deepEqual(data.rings.map(r=>r.station),[3369,3381,3393]);
+ assert.ok(data.rings.every(r=>r.minFoot>16.31&&r.maxY>20));
+ assert.ok(data.localPoints.every(p=>Number.isFinite(p.x+p.y)));
+ assert.equal(data.line.station,0);assert.equal(data.line.rows,2);assert.equal(data.line.columns,16);assert.equal(data.line.litCells,16);
+ // Two rows meet exactly at the seam. Their outside edges are at
+ // +/- half the configured depth, not an arbitrary metre from the seam.
+ const half=HYPER_GATE_0360.lineDepth/2;
+ const hasStation=(values,target)=>values.some(s=>Math.abs(s-target)<1e-8);
+ assert.ok(hasStation(positions,lap-half)&&hasStation(positions,0)&&hasStation(positions,half));
+ for(const b of data.batches.filter(b=>/threshold|dark checker/.test(b.name))){
+  const stations=b.positions.filter((_,i)=>i%3===2);
+  assert.ok(hasStation(stations,lap-half)&&hasStation(stations,0)&&hasStation(stations,half));
+  assert.ok(stations.every(s=>[lap-half,0,half].some(t=>Math.abs(s-t)<1e-8)));
+ }
+ assert.equal(data.batches.find(b=>b.name.includes("threshold")).positions.length/18,16);
+ assert.ok(data.sign.bottom>15&&data.sign.top>data.sign.bottom);
+ assert.ok(data.batches.every(b=>b.positions.length%9===0&&b.positions.every(Number.isFinite)));
+ assert.ok(data.batches.reduce((n,b)=>n+b.positions.length/9,0)<6000);
+});
+test("0.36.0 integrated display announces the approaching lap without modifying flight state",()=>{
+ const cases=[[null,"START"],[{s:0,lapsCompleted:0},"START"],[{s:3300,lapsCompleted:0},"LAP 2"],[{s:6700,lapsCompleted:1},"FINAL LAP"],[{s:10100,lapsCompleted:2},"FINISH"],[{s:10200,lapsCompleted:3,finished:true},"FINISH"]];
+ for(const [flight,label] of cases){const before=JSON.stringify(flight);assert.equal(hyperGateLabel0360(flight),label);assert.equal(JSON.stringify(flight),before);}
+ assert.equal(HYPER_GATE_0360.bodyRoughness,.76);
+});

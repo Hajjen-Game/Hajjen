@@ -1,7 +1,7 @@
 // Opt-in adapter. The game and Studio use the same geometry/material builders.
-import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan,finishArchitecturePlan0362} from "./art/twin-hex.mjs";
+import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan,finishArchitecturePlan0363} from "./art/twin-hex.mjs";
 import {installWideVault} from "./art/wide-vault.mjs";
-import {installIntegratedHyperGate0362} from "./art/hyper-gate.mjs";
+import {installIntegratedHyperGate0363} from "./art/hyper-gate.mjs";
 import {installStudioLighting} from "./art/lighting.mjs";
 import {installLiveMaterial} from "./art/live-material.mjs";
 import {RICH_CHROMATIC_0352} from "./art/emissive-inlay.mjs";
@@ -26,10 +26,10 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   // Exactly one fixed design per source module: do not allocate lab variants.
   for(const [i,module] of tunnel.modules.entries()){
    const root=tunnel.root.children[i];
-   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start),finishBands:finishArchitecturePlan0362(module,lap)},d);
+   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start),finishBands:finishArchitecturePlan0363(module,lap)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
-   if(Math.abs(module.end-lap)<1e-6)hyperGate=installIntegratedHyperGate0362(THREE,root,{module,modules:tunnel.modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness:d.material.tunnelRoughness});
+   if(Math.abs(module.end-lap)<1e-6)hyperGate=installIntegratedHyperGate0363(THREE,root,{module,modules:tunnel.modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness:d.material.tunnelRoughness});
    const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true,extraRoadHalfWidth:(WIDE_ROAD_0353.widthMeters-WIDE_ROAD_0353.baseWidthMeters)/2});
    deformations.push(wide);wide.apply(true,d.wide);wide.commit();
   }

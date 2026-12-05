@@ -20,19 +20,19 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.6/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.7/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.6");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.7");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
-   assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
+   assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);assert.equal(p.cinematicWave.comfortVersion,"0.35.7");assert.equal(p.cinematicWave.comfort,1);assert.equal(p.cinematicWave.whiteScale,.18);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.6");
+   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.7");
    assert.equal(p.roadLayout.width,31.32);assert.equal(p.roadLayout.chevronPitch,27.2);assert.equal(p.roadLayout.chevronWidth,2.8);assert.equal(p.roadLayout.chevronEmission,1.24);assert.equal(p.roadLayout.roadLanguage,1);
    assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,15.6);
    assert.equal(p.roadLayout.innerGuide,7.8);assert.equal(p.roadLayout.outerGuide,13.8);
@@ -40,7 +40,7 @@ try{
    assert.ok(p.modules.every(m=>m.concept.cadence.trimmedFloorMount&&m.concept.cadence.nativeBatches.some(b=>b.name.includes("graphite L mount")&&b.drawn*4===b.full)));
    assert.ok(p.modules.every(m=>m.concept.cadence.alignedFoot&&m.concept.cadence.trimmedRibFoot));
    assert.ok(p.modules.every(m=>m.concept.cadence.trimmedFootSpill&&m.concept.cadence.nativeBatches.some(b=>b.name.includes("original joined amber arch feet")&&b.drawn<b.full/2)));
-   assert.ok(Math.abs(p.roadLayout.edgeSpillCenter-14.46)<1e-8);assert.equal(p.roadLayout.boostFrameRole,"highlight");assert.equal(p.roadLayout.boostFrameHex,p.roadLayout.hexFrom);
+   assert.ok(Math.abs(p.roadLayout.edgeSpillCenter-14.46)<1e-8);assert.equal(p.roadLayout.edgeSpillRadius,3.05);assert.equal(p.roadLayout.edgeSpillRestored,1);assert.equal(p.roadLayout.boostFrameRole,"highlight");assert.equal(p.roadLayout.boostFrameHex,p.roadLayout.hexFrom);
    assert.equal(p.roadLayout.finish,1);assert.equal(p.richAtmosphere.enabled,true);
    assert.equal(p.richAtmosphere.profile.wallTint,.036);assert.equal(p.richAtmosphere.profile.roofTint,.030);
    assert.equal(p.richAtmosphere.profile.floorTint,.014);assert.equal(p.material.uniforms.uLabTunnelSaturation,1.4);
@@ -108,6 +108,19 @@ try{
     assert.deepEqual([wave[6].palette.primary,wave[6].palette.secondary,wave[6].palette.highlight],[0xff583d,0xffbd35,0x27e9db]);
     assert.ok(proof.transition.wideChromatic.every(c=>c.waveActive===1&&c.front===proof.transition.front));
     const cinematic=proof.transition.cinematicComparison;
+     const edge=proof.transition.edgeComparison;
+     assert.equal(edge.previousLayout.edgeSpillRestored,0);assert.equal(edge.previousLayout.edgeSpillRadius,1.75);
+     assert.equal(edge.beforeWork.calls,edge.afterWork.calls);assert.equal(edge.beforeWork.triangles,edge.afterWork.triangles);
+     writeFileSync(dir+"/8gb-edge-0356-before.png",Buffer.from(edge.before.split(",")[1],"base64"));
+     writeFileSync(dir+"/8gb-edge-0357-after.png",Buffer.from(edge.after.split(",")[1],"base64"));
+     assert.equal(cinematic.previousWaveComfortProfile.whiteScale,.44);
+     assert.equal(cinematic.previousWaveComfortProfile.whiteWidthScale,1);
+     assert.equal(cinematic.previousWaveComfortProfile.comfort,0);
+     assert.equal(cinematic.previousWaveComfortWork.calls,cinematic.rippleWork.calls);
+     assert.equal(cinematic.previousWaveComfortWork.triangles,cinematic.rippleWork.triangles);
+     assert.notEqual(cinematic.previousWaveComfortPng,cinematic.ripplePng,"Comfort wave must change the matched moving front");
+     writeFileSync(dir+"/8gb-wave-0356-before.png",Buffer.from(cinematic.previousWaveComfortPng.split(",")[1],"base64"));
+     writeFileSync(dir+"/8gb-wave-0357-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.previousLanguageLayout.roadLanguage,0);
     assert.equal(cinematic.previousLanguageLayout.chevronPitch,20);
     assert.equal(cinematic.previousLanguageLayout.chevronWidth,1.9);
@@ -201,7 +214,7 @@ try{
     writeFileSync(dir+"/8gb-wave-0341-ripple.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.profile.version,"0.32.0");
     assert.equal(cinematic.profile.lead,90);assert.ok(cinematic.profile.trail>=102&&cinematic.profile.trail<=144);
-    assert.equal(cinematic.profile.whiteScale,.44);
+    assert.equal(cinematic.profile.whiteScale,.18);assert.equal(cinematic.profile.whiteWidthScale,1.5);
     assert.notEqual(cinematic.refinedPng,cinematic.classicPng,"Cinematic wave must visibly alter the matched transition frame");
     assert.equal(cinematic.refinedWork.calls,cinematic.classicWork.calls);assert.equal(cinematic.refinedWork.triangles,cinematic.classicWork.triangles);
     assert.equal(cinematic.profile.propagationVersion,"0.33.0");
@@ -221,7 +234,7 @@ try{
     for(const z of wave)writeFileSync(dir+"/8gb-chromatic-zone-"+(z.stage+1)+".png",Buffer.from(z.png.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-chromatic-wave.png",Buffer.from(proof.transition.png.split(",")[1],"base64"));
    }
-   const final=await read();assert.equal(final.roadLayout.roadLanguage,1);assert.equal(final.roadLayout.finish,1);assert.equal(final.richAtmosphere.enabled,true);assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
+   const final=await read();assert.equal(final.roadLayout.edgeSpillRestored,1);assert.equal(final.cinematicWave.comfort,1);assert.equal(final.roadLayout.roadLanguage,1);assert.equal(final.roadLayout.finish,1);assert.equal(final.richAtmosphere.enabled,true);assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
    assert.ok(final.lighting.compiled.guide>0&&final.modules.some(m=>m.concept.compiled[4]>0),"Approved seam guide did not compile in the rendered race");
    assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
   }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}

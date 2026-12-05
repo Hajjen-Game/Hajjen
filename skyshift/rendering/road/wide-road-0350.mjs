@@ -37,6 +37,14 @@ export const WIDE_CADENCE_0356=Object.freeze({
  ...L,version:"0.35.6",pitch:2*L.pitch,phaseOffset:L.pitch*.5,boostFrameRole:"highlight"
 });
 const C=WIDE_CADENCE_0356;
+export const WIDE_EDGE_RESTORE_0357=Object.freeze({
+ version:"0.35.7",center:E.edgeCenter,radius:3.05,innerFade:8.8,innerFull:10.5,gain:1.2
+});
+const S=WIDE_EDGE_RESTORE_0357;
+export function wideEdgeSpill0357(lateral,straight=1,pulse=1,tunnel=1,guideSafe=1){
+ const x=Math.abs(lateral);
+ return Math.exp(-Math.pow((x-S.center)/S.radius,2))*smooth(S.innerFade,S.innerFull,x)*straight*pulse*tunnel*guideSafe*S.gain;
+}
 export function wideChevronMask0356(s,lateral,padCoverage=0){
  const phase=(((s+C.phaseOffset)%C.pitch)+C.pitch)%C.pitch-C.pitch*.5;
  const x=Math.abs(lateral),d=Math.abs(phase+P.chevronSlope*x);
@@ -234,21 +242,36 @@ export function patchWideCadence0356(fragment){
  source=source.replace("vec3 widePadFrame0354=vec3(1.0,.503,.136);","vec3 widePadFrame0354=mix(vec3(1.0,.503,.136),zoneBoost,uWideRoadLanguage0355*uWideReadability0351*uWideFinish0352);");
  return source;
 }
-export function installWideRoad0350(material,{readability=false,finish=false,rebalance=false,roadLanguage=false,cadenceSync=false,THREE=null}={}){
+// The native GGX r263Keep includes a legacy absolute 11.75m road-edge
+// cutoff. At 14.46m the moved spill was multiplied by zero. Do not widen
+// that native mask; only S95 receives its own physical edge support.
+export function patchWideEdgeRestore0357(fragment){
+ let source=patchWideCadence0356(fragment);
+ if(!source.includes("float s95Energy="))return source;
+ function required(a,b){if(!source.includes(a))throw Error("Wide edge restore 0.35.7 missing "+a);source=source.replace(a,b);}
+ required("#include <common>","#include <common>\nuniform float uWideEdgeRestore0357;");
+ required("float s95Across=exp(-pow((s95RoadSide-"+g(E.edgeCenter)+")/"+g(E.edgeRadius)+",2.0));",
+  "float s95Across=exp(-pow((s95RoadSide-"+g(S.center)+")/mix("+g(E.edgeRadius)+","+g(S.radius)+",uWideEdgeRestore0357),2.0));");
+ required("float s95Finish=s95Energy*s95GuideSafe*r263Keep;",
+  "float s95WideKeep0357=r263Tunnel*smoothstep("+g(S.innerFade)+","+g(S.innerFull)+",s95RoadSide)*"+g(S.gain)+";\n float s95Finish=s95Energy*s95GuideSafe*mix(r263Keep,s95WideKeep0357,uWideEdgeRestore0357);");
+ return source;
+}
+export function installWideRoad0350(material,{readability=false,finish=false,rebalance=false,roadLanguage=false,cadenceSync=false,edgeRestore=false,THREE=null}={}){
  const before=material.onBeforeCompile,key=material.customProgramCacheKey;
  let compiled=0,disposed=false;const U={uWideReadability0351:{value:readability?1:0},uWideFinish0352:{value:finish?1:0}}; if(finish&&!readability)throw Error("Wide finish requires readability");
  if(rebalance){if(!finish||!THREE?.Color)throw Error("Wide rebalance requires finish and Color");Object.assign(U,{uWideHexFrom0353:{value:new THREE.Color()},uWideHexTo0353:{value:new THREE.Color()},uWideHexFront0353:{value:-10000},uWideHexActive0353:{value:0}});}
+ if(edgeRestore){if(!cadenceSync)throw Error("Wide edge restoration requires cadence sync");U.uWideEdgeRestore0357={value:1};}
  if(cadenceSync&&!roadLanguage)throw Error("Wide cadence requires road language");
  if(roadLanguage){if(!rebalance)throw Error("Wide road language requires rebalance");U.uWideRoadLanguage0355={value:1};}
  material.onBeforeCompile=function(shader,renderer){
   before.call(this,shader,renderer);
-  shader.fragmentShader=cadenceSync?patchWideCadence0356(shader.fragmentShader):roadLanguage?patchWideRoadLanguage0355(shader.fragmentShader):rebalance?patchWideTelemetry0353(shader.fragmentShader):finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
+  shader.fragmentShader=edgeRestore?patchWideEdgeRestore0357(shader.fragmentShader):cadenceSync?patchWideCadence0356(shader.fragmentShader):roadLanguage?patchWideRoadLanguage0355(shader.fragmentShader):rebalance?patchWideTelemetry0353(shader.fragmentShader):finish?patchWideFinish0352(shader.fragmentShader):readability?patchWideReadability0351(shader.fragmentShader):patchWideRoad0350(shader.fragmentShader);if(readability)Object.assign(shader.uniforms,U);compiled++;
  };
- material.customProgramCacheKey=function(){return key.call(this)+(cadenceSync?"|wide-road-cadence-0356":roadLanguage?"|wide-road-language-0355":rebalance?"|wide-road-telemetry-0354":finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
+ material.customProgramCacheKey=function(){return key.call(this)+(edgeRestore?"|wide-edge-restore-0357":cadenceSync?"|wide-road-cadence-0356":roadLanguage?"|wide-road-language-0355":rebalance?"|wide-road-telemetry-0354":finish?"|wide-road-finish-0352":readability?"|wide-road-readability-0351":"|wide-road-chevron-0350");};
  material.needsUpdate=true;
  const languageActive=()=>!!(roadLanguage&&U.uWideRoadLanguage0355.value&&U.uWideReadability0351.value&&U.uWideFinish0352.value);
  const activeProfile=()=>U.uWideFinish0352.value?(rebalance?T:F):R;
- return {updateWave(wave){if(!rebalance)return;const p=chevronColorPair0353(wave);U.uWideHexFrom0353.value.setHex(p.from);U.uWideHexTo0353.value.setHex(p.to);U.uWideHexFront0353.value=p.front;U.uWideHexActive0353.value=p.active;},setRoadLanguage(on){if(roadLanguage)U.uWideRoadLanguage0355.value=on?1:0;},setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:cadenceSync?C.version:roadLanguage?L.version:rebalance?E.version:finish?F.version:readability?R.version:P.version,arrowColorRole:rebalance?T.arrowColorRole:"accent",...(rebalance?{edgeSpillCenter:E.edgeCenter,edgeSpillRadius:E.edgeRadius,boostFrameHex:cadenceSync&&languageActive()?U.uWideHexFrom0353.value.getHex():E.frameHex,boostFrameRole:cadenceSync&&languageActive()?C.boostFrameRole:"fixed-amber"}:{}),...(rebalance?{hexFrom:U.uWideHexFrom0353.value.getHex(),hexTo:U.uWideHexTo0353.value.getHex(),hexFront:U.uWideHexFront0353.value,hexActive:U.uWideHexActive0353.value}:{}),readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:rebalance?WIDE_ROAD_0353.widthMeters:P.widthMeters,scale:rebalance?WIDE_ROAD_0353.scale:P.scale,chevronPitch:languageActive()?(cadenceSync?C.pitch:L.pitch):P.chevronPitchMeters,
+ return {updateWave(wave){if(!rebalance)return;const p=chevronColorPair0353(wave);U.uWideHexFrom0353.value.setHex(p.from);U.uWideHexTo0353.value.setHex(p.to);U.uWideHexFront0353.value=p.front;U.uWideHexActive0353.value=p.active;},setEdgeRestore(on){if(edgeRestore)U.uWideEdgeRestore0357.value=on?1:0;},setRoadLanguage(on){if(roadLanguage)U.uWideRoadLanguage0355.value=on?1:0;},setReadability(on){U.uWideReadability0351.value=on?1:0;},setFinish(on){U.uWideFinish0352.value=finish&&on?1:0;},stats:()=>({version:edgeRestore?S.version:cadenceSync?C.version:roadLanguage?L.version:rebalance?E.version:finish?F.version:readability?R.version:P.version,arrowColorRole:rebalance?T.arrowColorRole:"accent",...(rebalance?{edgeSpillCenter:E.edgeCenter,edgeSpillRadius:edgeRestore&&U.uWideEdgeRestore0357.value?S.radius:E.edgeRadius,edgeSpillRestored:edgeRestore?U.uWideEdgeRestore0357.value:0,edgeSpillGain:edgeRestore&&U.uWideEdgeRestore0357.value?S.gain:1,boostFrameHex:cadenceSync&&languageActive()?U.uWideHexFrom0353.value.getHex():E.frameHex,boostFrameRole:cadenceSync&&languageActive()?C.boostFrameRole:"fixed-amber"}:{}),...(rebalance?{hexFrom:U.uWideHexFrom0353.value.getHex(),hexTo:U.uWideHexTo0353.value.getHex(),hexFront:U.uWideHexFront0353.value,hexActive:U.uWideHexActive0353.value}:{}),readability:U.uWideReadability0351.value,finish:U.uWideFinish0352.value,innerGuide:U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale,outerGuide:U.uWideReadability0351.value?activeProfile().outerGuide:8.8*P.scale,centerWidth:2*(U.uWideReadability0351.value?activeProfile().innerGuide:4*P.scale),width:rebalance?WIDE_ROAD_0353.widthMeters:P.widthMeters,scale:rebalance?WIDE_ROAD_0353.scale:P.scale,chevronPitch:languageActive()?(cadenceSync?C.pitch:L.pitch):P.chevronPitchMeters,
   chevronWidth:2*(languageActive()?L.halfWidth:P.chevronHalfWidthMeters),roadLanguage:languageActive()?1:0,chevronEmission:languageActive()?L.emission:U.uWideReadability0351.value?(U.uWideFinish0352.value?F.arrowEmission:R.arrowEmission):.32,compiled,addedDrawBatches:0,addedTriangles:0,addedPasses:0}),
   dispose(){if(disposed)return;disposed=true;material.onBeforeCompile=before;material.customProgramCacheKey=key;material.needsUpdate=true;}};
 }

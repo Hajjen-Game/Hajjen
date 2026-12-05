@@ -559,3 +559,30 @@ test("0.36.2 native collar reuses retained arch slots and fits the actual roof p
  assert.ok(next.panels.p.every(Number.isFinite));
  assert.ok(next.panels.local.some((x,i)=>i%2===1&&Math.abs(x-c.front)<1e-8));
 });
+
+import {FINISH_ARCHITECTURE_0363,finishArchitecturePlan0363,finishCrown0363,finishCollarDepth0363,finishChannelSplit0363} from "../../tunnel/art/twin-hex.mjs";
+test("0.36.3 twin recessed channels share the native rib, fade into the original feet, and mount the lower dark display",()=>{
+ const profile=FINISH_ARCHITECTURE_0363,modules=planTrueSharedTunnel0281(3400),plans=modules.map(m=>finishArchitecturePlan0363(m,3400)),band=plans.at(-1)[0];
+ assert.deepEqual(plans.slice(1,-1),Array.from({length:8},()=>[]));
+ assert.equal(band.portal,324);assert.ok(band.refined&&band.hero);assert.ok(band.to-band.from>FINISH_ARCHITECTURE_0362.bandBefore+FINISH_ARCHITECTURE_0362.bandAfter);
+ const center=band.portal+ARCH_PROFILE.centerOffset;
+ assert.equal(finishChannelSplit0363(5),0);assert.equal(finishChannelSplit0363(25),0);assert.equal(finishChannelSplit0363(15),1);
+ for(const u of [8,12,15,18,22]){
+  const a=finishCollarDepth0363(center-profile.channelOffset,u,band),b=finishCollarDepth0363(center+profile.channelOffset,u,band),ridge=finishCollarDepth0363(center,u,band);
+  assert.ok(a<.3&&b<.3&&ridge>.8,"real recessed channels must flank a structural ridge");
+ }
+ for(const u of [5,25])assert.equal(finishCollarDepth0363(center,u,band),profile.baseDepth);
+ assert.equal(finishCollarDepth0363(band.from,15,band),profile.baseDepth);
+ assert.equal(finishCollarDepth0363(band.to,15,band),profile.baseDepth);
+ const c=finishCrown0363(),old=finishCrown0362();
+ assert.ok(c.sign.bottom>15&&c.sign.top<old.sign.top&&c.sign.bottom<old.sign.bottom&&c.sign.width>old.sign.width);
+ assert.ok(c.sign.bottom>=c.bottom+.7&&c.back-c.front>old.back-old.front);
+ for(let u=12;u<=18;u+=.05){const [x,y]=c.top(c.front,u);if(Math.abs(x)<=c.sign.width/2)assert.ok(y>c.sign.top);}
+ const sample=(s,x,y)=>({x,y,z:s});
+ const before=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:finishArchitecturePlan0362(modules.at(-1),3400)});
+ const after=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:plans.at(-1)});
+ assert.deepEqual(after.arch,before.arch);assert.ok(after.finishVertices>0&&after.finishVertices<18000);
+ assert.ok(after.panels.c.some((x,i)=>i%3===0&&x===profile.bodyTag));
+ assert.ok(after.panels.c.some((x,i)=>i%3===0&&x===profile.crownTag));
+ assert.equal(after.panels.p.length/3,after.panels.arc.length);assert.ok(after.panels.p.every(Number.isFinite));
+});

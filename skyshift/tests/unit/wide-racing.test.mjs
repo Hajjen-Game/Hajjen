@@ -491,7 +491,16 @@ test("0.36.0 Hyper Gate follows the closed banked course with three safe arches 
  assert.ok(data.rings.every(r=>r.minFoot>16.31&&r.maxY>20));
  assert.ok(data.localPoints.every(p=>Number.isFinite(p.x+p.y)));
  assert.equal(data.line.station,0);assert.equal(data.line.rows,2);assert.equal(data.line.columns,16);assert.equal(data.line.litCells,16);
- assert.ok(positions.some(s=>s>3399)&&positions.some(s=>s<2));
+ // Two rows meet exactly at the seam. Their outside edges are at
+ // +/- half the configured depth, not an arbitrary metre from the seam.
+ const half=HYPER_GATE_0360.lineDepth/2;
+ const hasStation=(values,target)=>values.some(s=>Math.abs(s-target)<1e-8);
+ assert.ok(hasStation(positions,lap-half)&&hasStation(positions,0)&&hasStation(positions,half));
+ for(const b of data.batches.filter(b=>/threshold|dark checker/.test(b.name))){
+  const stations=b.positions.filter((_,i)=>i%3===2);
+  assert.ok(hasStation(stations,lap-half)&&hasStation(stations,0)&&hasStation(stations,half));
+  assert.ok(stations.every(s=>[lap-half,0,half].some(t=>Math.abs(s-t)<1e-8)));
+ }
  assert.equal(data.batches.find(b=>b.name.includes("threshold")).positions.length/18,16);
  assert.ok(data.sign.bottom>15&&data.sign.top>data.sign.bottom);
  assert.ok(data.batches.every(b=>b.positions.length%9===0&&b.positions.every(Number.isFinite)));

@@ -2,6 +2,8 @@
 // Actual race/lap crossing remains owned by the flight engine.
 import {smoothVaultProfile,widePoint,wideRoadShoulderOffset0350} from "./wide-vault.mjs";
 import {zoneRolePair,roleWaveMix} from "../../core/zone-wave.mjs";
+import {FINISH_ARCHITECTURE_0362,finishCrown0362,ARCH_PROFILE,HALF_ARCH_PORTALS} from "./twin-hex.mjs";
+import {adaptSourcePosition0281} from "../true-shared-tunnel-renderer-v0281.mjs";
 export const HYPER_GATE_0360=Object.freeze({
  version:"0.36.0",offsets:Object.freeze([-31,-19,-7]),depths:Object.freeze([2.5,1.8,1.5]),
  widths:Object.freeze([1.85,1.40,1.15]),inset:.52,steps:108,
@@ -146,63 +148,53 @@ export function buildHyperGate0360({positionAt,lap,widthAt,wide,extraRoadHalfWid
  }
  return {batches,rings,sign,localPoints,line:{station:0,depth:P.lineDepth,width:2*half,rows:P.checkerRows,columns:P.checkerColumns,litCells:P.checkerRows*P.checkerColumns/2,integrated:!!P.integratedLine}};
 }
-export function installHyperGate0360(THREE,world,options){
- const P=HYPER_GATE_0361,data=buildHyperGate0360(options,P),root=new THREE.Group(),meshes=[],emitters=[];
- root.name="SKYSHIFT / Hyper Gate "+P.version;
- const body=new THREE.MeshStandardMaterial({color:0x354956,emissive:0x263946,emissiveIntensity:.52,roughness:P.bodyRoughness,metalness:P.bodyMetalness,side:THREE.DoubleSide});
- const dark=new THREE.MeshBasicMaterial({color:0x0b141a,side:THREE.DoubleSide});
- const from=new THREE.Color(),to=new THREE.Color();
- const road=options.roadMesh?.material;if(!road)throw Error("Hyper Gate requires the authoritative road material");
- const finishUniform={value:new THREE.Color()};let finishCompiled=0;
- const previousCompile=road.onBeforeCompile,previousKey=road.customProgramCacheKey;
- road.onBeforeCompile=function(shader,renderer){previousCompile.call(this,shader,renderer);shader.fragmentShader=patchHyperGateFinish0361(shader.fragmentShader,options.lap,options.widthAt(0));shader.uniforms.uHyperGateFinish0361=finishUniform;finishCompiled++;};
- road.customProgramCacheKey=function(){return previousKey.call(this)+"|hyper-gate-finish-0361";};road.needsUpdate=true;
- const geometry=(positions,uv)=>{
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
-  if(uv)g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  g.computeVertexNormals();g.computeBoundingSphere();return g;
- };
- function add(name,g,m){const mesh=new THREE.Mesh(g,m);mesh.name=name;root.add(mesh);meshes.push(mesh);return mesh;}
- for(const b of data.batches){
-  let material=body;
-  if(b.name.includes("dark checker"))material=dark;
-  else if(b.role!=="body"){
-   material=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,side:THREE.DoubleSide});
-   emitters.push({material,role:b.role,station:b.station,gain:b.role==="primary"?P.primaryGain:P.highlightGain});
-  }
-  add(b.name,geometry(b.positions),material);
+// The old freestanding ring builders above are retained only for geometry
+// regression tests. Production uses the native panel/arch architecture.
+export function installIntegratedHyperGate0362(THREE,root,{module,modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness}){
+ const P=FINISH_ARCHITECTURE_0362,c=finishCrown0362(),sample=adaptSourcePosition0281(sourcePositionAt,module);
+ const positions=[],arcs=[],s=c.sign.s,w=c.sign.width/2;
+ const station=module.start+s*module.meters/module.sourceMeters;
+ for(const [x,y] of [[-w,c.sign.bottom],[w,c.sign.bottom],[w,c.sign.top],[-w,c.sign.bottom],[w,c.sign.top],[-w,c.sign.top]]){
+  const v=sample(s,x,y);positions.push(v.x,v.y,v.z);arcs.push(station);
  }
+ const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+ g.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,1,0,1,1,0,0,1,1,0,1],2));
+ g.setAttribute("twinArc",new THREE.Float32BufferAttribute(arcs,1));g.computeBoundingSphere();
  const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=256;
  const ctx=canvas.getContext("2d");if(!ctx)throw Error("Hyper Gate sign canvas unavailable");
  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
- const signMaterial=new THREE.MeshBasicMaterial({map:texture,alphaTest:.5,side:THREE.DoubleSide,toneMapped:false});
- const sign=add("Hyper Gate / integrated race display",geometry(data.sign.positions,data.sign.uv),signMaterial);
- let label="",updates=0,lastWave=null;
+ // Only lettering and restrained checker icons are painted onto the
+ // real crown. No opaque floating plaque, no independent light rings.
+ const material=new THREE.MeshBasicMaterial({map:texture,alphaTest:.42,side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+ const sign=new THREE.Mesh(g,material);sign.name="Hyper Gate / crown inset lettering";root.add(sign);
+ const from=new THREE.Color(),to=new THREE.Color(),finishUniform={value:new THREE.Color()};
+ let label="",updates=0,lastWave=null,finishCompiled=0,road=null,previousCompile=null,previousKey=null,disposed=false;
  function setLabel(next){
-  if(next===label)return;label=next;updates++;
-  ctx.clearRect(0,0,1024,256);
-  ctx.beginPath();ctx.moveTo(70,0);ctx.lineTo(954,0);ctx.lineTo(1024,65);ctx.lineTo(974,248);ctx.lineTo(50,248);ctx.lineTo(0,65);ctx.closePath();
-  ctx.fillStyle="#111e27";ctx.fill();ctx.strokeStyle="#65808a";ctx.lineWidth=9;ctx.stroke();
+  if(next===label)return;label=next;updates++;ctx.clearRect(0,0,1024,256);
   ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.font="italic 900 "+P.signFont+"px Arial, sans-serif";ctx.fillStyle="#fff6e3";ctx.fillText(next,512,128,700);
-  for(const side of [0,1])for(let row=0;row<2;row++)for(let col=0;col<4;col++)if((row+col)%2===0){
-   ctx.fillStyle="#97ccd8";const x=(side?858:68)+col*23,y=103+row*29;
+  ctx.font="italic 900 144px Arial, sans-serif";ctx.fillStyle="#fff6e3";ctx.fillText(next,512,128,740);
+  for(const side of [0,1])for(let row=0;row<2;row++)for(let col=0;col<3;col++)if((row+col)%2===0){
+   ctx.fillStyle="#b6dde4";const x=(side?895:65)+col*23,y=101+row*27;
    ctx.beginPath();ctx.moveTo(x+7,y);ctx.lineTo(x+23,y);ctx.lineTo(x+16,y+18);ctx.lineTo(x,y+18);ctx.closePath();ctx.fill();
   }
-  ctx.fillStyle="#668a96";ctx.fillRect(90,216,844,3);
   texture.needsUpdate=true;
  }
  function update(wave,flight){
-  setLabel(hyperGateLabel0360(flight,options.lap,options.laps));
-  const mixAt=s=>roleWaveMix(s,wave,options.lap);
-  for(const e of emitters){
-   const pair=zoneRolePair(wave,e.role);
-   e.material.color.copy(from.setHex(pair.from)).lerp(to.setHex(pair.to),mixAt(e.station)).multiplyScalar(e.gain);
-  }
+  setLabel(hyperGateLabel0360(flight,lap,laps));
   lastWave={primary:zoneRolePair(wave,"primary"),highlight:zoneRolePair(wave,"highlight")};
-  finishUniform.value.copy(from.setHex(lastWave.primary.from)).lerp(to.setHex(lastWave.primary.to),mixAt(0));
+  finishUniform.value.copy(from.setHex(lastWave.primary.from)).lerp(to.setHex(lastWave.primary.to),roleWaveMix(0,wave,lap));
  }
- world.add(root);update(options.initialWave,null);
- return {update,dispose(){road.onBeforeCompile=previousCompile;road.customProgramCacheKey=previousKey;road.needsUpdate=true;},stats:()=>({version:P.version,rings:data.rings,line:{...data.line,compiled:finishCompiled},sign:{label,updates,brand:P.signBrand,font:P.signFont,...Object.fromEntries(["station","width","bottom","top"].map(k=>[k,data.sign[k]])),visible:sign.visible},wave:lastWave,meshes:meshes.length,triangles:meshes.reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),addedLights:0,addedPasses:0,addedColliders:0,bodyRoughness:P.bodyRoughness})};
- // World scene resource owner releases all geometries/materials/CanvasTexture.
+ function bindRoad(roadMesh){
+  road=roadMesh.material;previousCompile=road.onBeforeCompile;previousKey=road.customProgramCacheKey;
+  road.onBeforeCompile=function(shader,renderer){previousCompile.call(this,shader,renderer);shader.fragmentShader=patchHyperGateFinish0361(shader.fragmentShader,lap,widthAt(0));shader.uniforms.uHyperGateFinish0361=finishUniform;finishCompiled++;};
+  road.customProgramCacheKey=function(){return previousKey.call(this)+"|hyper-gate-finish-0361";};road.needsUpdate=true;
+ }
+ const entry=module.start+(P.entryPortal+ARCH_PROFILE.centerOffset)*module.meters/module.sourceMeters;
+ const exit=modules[0].start+(P.exitPortal+ARCH_PROFILE.centerOffset)*modules[0].meters/modules[0].sourceMeters;
+ if(!HALF_ARCH_PORTALS.includes(P.entryPortal)||!HALF_ARCH_PORTALS.includes(P.exitPortal))throw Error("Hyper Gate must reuse retained native rib slots");
+ update(initialWave,null);
+ return {sign,bindRoad,update,dispose(){if(disposed)return;disposed=true;if(road){road.onBeforeCompile=previousCompile;road.customProgramCacheKey=previousKey;road.needsUpdate=true;}sign.removeFromParent();g.dispose();material.dispose();texture.dispose();},
+ stats:()=>({version:P.version,architecture:"native-satin-collar",rings:[{station:entry,sourcePortal:P.entryPortal,role:"entry"},{station:exit,sourcePortal:P.exitPortal,role:"exit"}],nativeRingsReused:2,standaloneRings:0,
+ line:{station:0,depth:HYPER_GATE_0361.lineDepth,width:widthAt(0)-1,rows:3,columns:16,litCells:24,integrated:true,compiled:finishCompiled},
+ sign:{label,updates,brand:false,font:144,width:c.sign.width,bottom:c.sign.bottom,top:c.sign.top,station,visible:sign.visible,inset:true,ripple:!!g.getAttribute("surfaceRipple0331")},wave:lastWave,meshes:1,triangles:g.getAttribute("position").count/3,addedLights:0,addedPasses:0,addedColliders:0,bodyRoughness:tunnelRoughness})};
 }

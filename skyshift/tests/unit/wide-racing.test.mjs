@@ -534,3 +534,28 @@ test("0.36.1 hero ring and sign are larger, race envelope remains clear, checker
  assert.ok(src.includes("fwidth(hgSin)")&&src.includes("outgoingLight=mix(outgoingLight"));
  assert.ok(!src.includes("roughnessFactor")&&!src.includes("transformed"));
 });
+
+import {FINISH_ARCHITECTURE_0362,finishArchitecturePlan0362,finishCrown0362} from "../../tunnel/art/twin-hex.mjs";
+test("0.36.2 native collar reuses retained arch slots and fits the actual roof profile",()=>{
+ const modules=planTrueSharedTunnel0281(3400),p=FINISH_ARCHITECTURE_0362;
+ const plans=modules.map(m=>finishArchitecturePlan0362(m,3400));
+ assert.deepEqual(plans.slice(1,-1),Array.from({length:8},()=>[]));
+ assert.equal(plans[0][0].portal,0);assert.equal(plans[0][0].from,0);
+ assert.equal(plans.at(-1)[0].portal,324);assert.equal(plans.at(-1)[1].to,368);
+ assert.ok(HALF_ARCH_PORTALS.includes(p.entryPortal)&&HALF_ARCH_PORTALS.includes(p.exitPortal));
+ const c=finishCrown0362();assert.ok(c.front<c.back&&c.sign.s<c.front&&c.front-c.sign.s<.1);
+ assert.ok(c.sign.bottom>15&&c.sign.top>c.sign.bottom);
+ const [left,ly]=c.top(c.front,12),[right,ry]=c.top(c.front,18);
+ assert.ok(left<-c.sign.width/2&&right>c.sign.width/2);
+ assert.ok(ly>c.bottom&&ry>c.bottom);
+ // For every roof profile sample crossing the sign's horizontal extent,
+ // the actual fascia must continue above its lettering.
+ for(let u=12;u<=18;u+=.05){const [x,y]=c.top(c.front,u);if(Math.abs(x)<=c.sign.width/2)assert.ok(y>c.sign.top);}
+ const sample=(s,x,y)=>({x,y,z:s});
+ const old=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true});
+ const next=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:plans.at(-1)});
+ assert.deepEqual(next.arch,old.arch);assert.ok(next.finishVertices>0&&next.finishVertices<10000);
+ assert.equal(next.panels.p.length/3,next.panels.arc.length);
+ assert.ok(next.panels.p.every(Number.isFinite));
+ assert.ok(next.panels.local.some((x,i)=>i%2===1&&Math.abs(x-c.front)<1e-8));
+});

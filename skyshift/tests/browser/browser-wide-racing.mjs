@@ -20,17 +20,17 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.36\.1/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.36\.2/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.36.1");assert.equal(p.modules.length,10);
-   const gate=p.hyperGate;assert.equal(gate.version,"0.36.1");assert.deepEqual(gate.rings.map(r=>r.station),[3369,3380,3391]);assert.equal(gate.rings[0].width,3.8);
-   assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,24);assert.equal(gate.line.depth,6.6);assert.equal(gate.line.integrated,true);assert.ok(gate.line.compiled>0);assert.ok(gate.rings.every(r=>r.minFoot>16.31));
-   assert.ok(gate.sign.bottom>12&&gate.sign.visible&&gate.sign.brand===false&&gate.sign.font===144&&gate.sign.width===24&&gate.triangles<6000);assert.equal(gate.addedLights,0);assert.equal(gate.addedPasses,0);assert.equal(gate.addedColliders,0);
-   assert.equal(gate.bodyRoughness,.76);assert.equal(gate.meshes,8);
+   const p=await read();assert.equal(p.version,"0.36.2");assert.equal(p.modules.length,10);
+   const gate=p.hyperGate;assert.equal(gate.version,"0.36.2");assert.equal(gate.architecture,"native-satin-collar");assert.deepEqual(gate.rings.map(r=>r.sourcePortal),[324,0]);assert.equal(gate.nativeRingsReused,2);assert.equal(gate.standaloneRings,0);assert.ok(gate.rings[0].station>3350&&gate.rings[0].station<3370);assert.ok(gate.rings[1].station<2);
+   assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,24);assert.equal(gate.line.depth,6.6);assert.equal(gate.line.integrated,true);assert.ok(gate.line.compiled>0);assert.ok(p.modules[0].concept.finishArchitecture.vertices>0&&p.modules.at(-1).concept.finishArchitecture.vertices>0);assert.ok(p.modules.slice(1,-1).every(m=>m.concept.finishArchitecture.vertices===0));assert.ok(p.modules.every(m=>m.concept.finishArchitecture.sharedPanelBatch&&m.concept.finishArchitecture.sharedNativeNeon));
+   assert.ok(gate.sign.bottom>12&&gate.sign.visible&&gate.sign.brand===false&&gate.sign.font===144&&gate.sign.width===19.2&&gate.sign.inset&&gate.sign.ripple&&gate.triangles===2);assert.equal(gate.addedLights,0);assert.equal(gate.addedPasses,0);assert.equal(gate.addedColliders,0);
+   assert.equal(gate.bodyRoughness,p.design.material.tunnelRoughness);assert.equal(gate.meshes,1);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);assert.equal(p.cinematicWave.comfortVersion,"0.35.7");assert.equal(p.cinematicWave.comfort,1);assert.equal(p.cinematicWave.whiteScale,.18);

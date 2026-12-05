@@ -445,3 +445,39 @@ test("0.35.6 actual rib tips removed and both memory profiles use the arch endpo
   }
  }
 });
+
+import {WIDE_EDGE_RESTORE_0357,wideEdgeSpill0357,patchWideEdgeRestore0357} from "../../rendering/road/wide-road-0350.mjs";
+import {COMFORT_WAVE_0357,MATERIAL_WAVE_0330,patchMaterialWave0330,patchCinematicWave0320} from "../../tunnel/cinematic-color-wave.mjs";
+import {SPECTRAL_FRONT_GLSL,CINEMATIC_WAVE_0320} from "../../core/zone-wave.mjs";
+test("0.35.7 local edge spill uses physical support instead of the obsolete road cutoff",()=>{
+ const s=WIDE_EDGE_RESTORE_0357;
+ assert.ok(Math.abs(s.center-14.46)<1e-8);assert.equal(s.radius,3.05);
+ assert.equal(wideEdgeSpill0357(s.center),s.gain);
+ assert.equal(wideEdgeSpill0357(-s.center),s.gain);
+ assert.ok(wideEdgeSpill0357(11.5)>.4);assert.equal(wideEdgeSpill0357(8.8),0);
+ for(let i=0;i<4;i++){const a=[1,1,1,1];a[i]=0;assert.equal(wideEdgeSpill0357(s.center,...a),0);}
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const fixture=original+"\nfloat r263Keep=r263Tunnel*r263Guides*(1.0-smoothstep(10.75,11.75,abs(vTrackCoord.y)));\nfloat s95RoadSide=abs(vTrackCoord.y);\nfloat s95Across=exp(-pow((s95RoadSide-10.4)/3.05,2.0));\nfloat s95Energy=uS95Strength*s95Shape*s95Across*s95Safe;\nfloat s95Finish=s95Energy*s95GuideSafe*r263Keep;";
+ const patched=patchWideEdgeRestore0357(fixture);
+ assert.ok(patched.includes("r263Keep=r263Tunnel*r263Guides*(1.0-smoothstep(10.75,11.75,abs(vTrackCoord.y)))"));
+ assert.ok(patched.includes("s95WideKeep0357=r263Tunnel*smoothstep(8.8000,10.5000,s95RoadSide)*1.2000"));
+ assert.ok(patched.includes("s95Energy*s95GuideSafe*mix(r263Keep,s95WideKeep0357,uWideEdgeRestore0357)"));
+ assert.ok(patched.includes("s95Shape*s95Across*s95Safe"));
+ assert.ok(patched.includes("mix(1.7500,3.0500,uWideEdgeRestore0357)"));
+});
+test("0.35.7 narrower white crest, colored shoulder and wake, no palette or static roughness changes",()=>{
+ const p=COMFORT_WAVE_0357,o=MATERIAL_WAVE_0330;
+ assert.ok(p.whiteScale<CINEMATIC_WAVE_0320.whiteScale&&p.whiteWidthScale>1);
+ assert.ok(p.surfaceWhite<o.surfaceWhite/2&&p.sourceWhiteMix<o.sourceWhiteMix/2);
+ assert.ok(p.crestFalloff<o.crestFalloff&&p.wakeTint>o.wakeTint&&p.roughnessDrop<o.roughnessDrop);
+ const base="#include <common>\n"+SPECTRAL_FRONT_GLSL+"\n#include <color_fragment>\nfloat wave1Color=1.0-smoothstep(-66.0,66.0,d);\n// vTrackCoord uZoneFront1 uZoneActiveCount uZone1Accent\n#include <lights_physical_fragment>\n#include <opaque_fragment>";
+ const old=patchCinematicWave0320(base),next=patchCinematicWave0320(base,true);
+ assert.equal(old.white,next.white);assert.equal(old.feathers,next.feathers);
+ assert.ok(next.source.includes("abs((signedDistance*uCW0357WhiteWidth))"));
+ assert.ok(next.source.includes("cw0320Feather(d)"));
+ const wave=patchMaterialWave0330(next.source,"Zone Ribbon · integrated PBR racing deck",true);
+ assert.equal(wave.kind,"road");assert.equal(wave.roughness,true);
+ for(const token of ["mix(0.190,0.070,uCW0357Soft)","mix(vec3(.92,.97,1.0),cw33Hue(uZone1Accent),uCW0357Soft)","mix(0.055,0.072,uCW0357Soft)","mix(0.240,0.060,uCW0357Soft)"])assert.ok(wave.source.includes(token),token);
+ assert.ok(!patchMaterialWave0330(old.source,"Zone Ribbon · integrated PBR racing deck").source.includes("uCW0357Soft"));
+});

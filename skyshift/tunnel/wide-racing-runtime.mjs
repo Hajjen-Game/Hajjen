@@ -45,12 +45,12 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   roadOptics.finish?.setComparison?.({road:d.lights.roadCinematic?HYBRID_ROAD.cinematic:0});
   pipeline.bloom.enabled=d.lights.bloom;
   if(grade?.pass)grade.pass.enabled=d.lights.grade;
-  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true,rebalance:true,roadLanguage:true,cadenceSync:true,THREE});
+  roadLayout=installWideRoad0350(roadMesh.material,{readability:true,finish:true,rebalance:true,roadLanguage:true,cadenceSync:true,edgeRestore:true,THREE});
   roadLayout.updateWave(initialWave);
   setRichAtmosphere(true);
   ripple=installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh});
   ripple.update(initialWave);
  }catch(error){dispose();throw error;}
- return {active:true,updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);roadLayout.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRoadLanguage:on=>roadLayout.setRoadLanguage(on),setRichAtmosphere,dispose,
+ return {active:true,updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);roadLayout.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRoadLanguage:on=>roadLayout.setRoadLanguage(on),setEdgeRestore:on=>roadLayout.setEdgeRestore(on),setRichAtmosphere,dispose,
   stats:()=>({active:!disposed,version:WIDE_RACING_VERSION,design:d,modules:concepts.map((c,i)=>({module:tunnel.modules[i],concept:c.stats(),wide:deformations[i].stats()})),lighting:lighting.stats(),material:material.stats(),ripple:ripple.stats(),roadLayout:roadLayout.stats(),richAtmosphere:{enabled:rich,profile:RICH_CHROMATIC_0352,addedLights:0,addedPasses:0}})};
 }

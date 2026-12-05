@@ -511,3 +511,26 @@ test("0.36.0 integrated display announces the approaching lap without modifying 
  for(const [flight,label] of cases){const before=JSON.stringify(flight);assert.equal(hyperGateLabel0360(flight),label);assert.equal(JSON.stringify(flight),before);}
  assert.equal(HYPER_GATE_0360.bodyRoughness,.76);
 });
+
+import {HYPER_GATE_0361,hyperGateChecker0361,patchHyperGateFinish0361} from "../../tunnel/art/hyper-gate.mjs";
+test("0.36.1 hero ring and sign are larger, race envelope remains clear, checker is painted not overlaid",()=>{
+ const old=HYPER_GATE_0360,next=HYPER_GATE_0361;
+ const data=buildHyperGate0360({lap:3400,wide:WIDE_RACING_PROFILE.wide,extraRoadHalfWidth:(31.32-23.2)/2,widthAt:()=>31.32,positionAt:(s,x,y)=>({x,y,z:s})},next);
+ assert.deepEqual(data.rings.map(r=>r.station),[3369,3380,3391]);
+ assert.ok(data.rings.every((r,i)=>r.width>old.widths[i]&&r.minFoot>16.31&&r.maxY>20));
+ assert.ok(data.sign.width>old.signWidth&&data.sign.bottom>12&&data.sign.top-data.sign.bottom>old.signHeight);
+ assert.equal(next.signBrand,false);assert.ok(next.signFont>101);assert.equal(data.line.integrated,true);assert.equal(data.line.litCells,24);assert.equal(data.line.station,0);
+ assert.equal(data.batches.length,7);assert.ok(data.batches.every(b=>b.positions.length%9===0&&b.positions.every(Number.isFinite)));
+ assert.ok(data.batches.reduce((n,b)=>n+b.positions.length/9,0)<6000);
+ const half=31.32/2-.5,cell=2*half/16;
+ for(let row=0;row<3;row++)for(let col=0;col<16;col++){
+  const s=-3.3+(row+.5)*2.2,x=-half+(col+.5)*cell;
+  assert.equal(hyperGateChecker0361(s,x),(row+col)%2===0?1:0);
+  assert.equal(hyperGateChecker0361(s+3400,x),hyperGateChecker0361(s,x));
+ }
+ assert.equal(hyperGateChecker0361(4,0),null);assert.equal(hyperGateChecker0361(0,16),null);
+ const src=patchHyperGateFinish0361("#include <common>\nvarying vec2 vTrackCoord;\n#include <opaque_fragment>",3400,31.32);
+ assert.ok(src.includes("mod(vTrackCoord.x+1700.00000,3400.00000)-1700.00000"));
+ assert.ok(src.includes("fwidth(hgSin)")&&src.includes("outgoingLight=mix(outgoingLight"));
+ assert.ok(!src.includes("roughnessFactor")&&!src.includes("transformed"));
+});

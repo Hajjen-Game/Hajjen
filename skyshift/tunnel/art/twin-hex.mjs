@@ -96,6 +96,51 @@ export function wideFootEmitterIndices0354(count){
   return [0,1].flatMap(side=>Array.from({length:keep*6},(_,i)=>base+side*perSide*6+i));
  }));
 }
+// The remaining protruding floor plate belongs to the native curved rib,
+ // not the old graphite mount or glow grid. Cut the first and last floor
+ // facets in the actual smoothed rib (both its substrate and PBR coat).
+export function wideRibFootIndices0356(count){
+ const size=count/portals.length;
+ if(!Number.isInteger(size)||size!==372)throw Error("Unexpected smoothed rib topology: "+count);
+ return Uint16Array.from(halfPortalIndices(count).filter(i=>i%size>=6&&i%size<size-6));
+}
+// Use precisely the lower arch's source-space profile and inset. The
+// native lamp previously used a different root, slope, and depth.
+export function wideArchFootPoint0356(s,side,u,inset=ARCH_PROFILE.inset){
+ if(![-1,1].includes(side)||u<3||u>5)throw Error("Wide foot profile out of range");
+ const f=side<0?u:30-u,[x,y]=smoothVaultProfile(s,f);
+ return [x-Math.sign(x)*inset,y];
+}
+// Re-seat only the retained L core and halo in the existing emitter buffer.
+// Keep the original RGBA, palette role, topology and unused legacy vertices.
+// Track station is now explicit, for identical banked deformation and ripple.
+export function alignWideFootEmitter0356(count,sample,write){
+ const perSide=count/(portals.length*2*6),vertical=perSide===84?9:perSide===37?5:0;
+ if(!vertical)throw Error("Unexpected native foot emitter topology: "+count);
+ const stations=new Float32Array(count);
+ let vertices=0;
+ for(const [pi,portal] of portals.entries()){
+  const center=clamp(portal+ARCH_PROFILE.centerOffset,.65,366.9);
+  for(const [si,side] of [-1,1].entries()){
+   const base=(pi*2+si)*perSide*6;
+   stations.fill(center,base,base+perSide*6);
+   let q=0;
+   const strip=(lo,hi,half)=>{
+    const a=clamp(center-half,.035,367.59),b=clamp(center+half,.035,367.59);
+    for(const [s,u] of [[a,lo],[a,hi],[b,hi],[a,lo],[b,hi],[b,lo]]){
+     const [x,y]=wideArchFootPoint0356(s,side,u),v=sample(s,x,y),i=base+q*6;
+     // q is the quad number; write advances locally below.
+     write(i+vertices%6,v);stations[i+vertices%6]=s;vertices++;
+    }
+    q++;
+   };
+   for(let k=0;k<vertical;k++)strip(4+k/vertical,4+(k+1)/vertical,ARCH_PROFILE.coreWidth/2);
+   for(let k=0;k<8;k++)strip(4-k/8,4-(k+1)/8,ARCH_PROFILE.coreWidth/2);
+   for(const half of [.46,.78]){strip(4,5,half);strip(4,3,half);}
+  }
+ }
+ return {stations,vertices};
+}
 export function halfArchIndices(){return halfPortalIndices(portals.length*120);}
 const halfArchDistanceGLSL=HALF_ARCH_PORTALS.map(p=>`halfArchD=min(halfArchD,abs(vTwinLocal.y-${(p+ARCH_PROFILE.centerOffset).toFixed(2)}));`).join("\n");
 export const LIGHT_HIERARCHY=Object.freeze({archGain:1.68,spineGain:2.55,hexGain:1.42,sideGain:.48});
@@ -387,8 +432,29 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
   const count=g.getAttribute("position").count;
   const trim=fixedDesign&&m.name==="SKYSHIFT 0.28.7 / original arch foot graphite L mount";
   const trimSpill=fixedDesign&&m.name==="SKYSHIFT 0.28.1 / original joined amber arch feet";
+  if(trimSpill){
+   const pos=g.getAttribute("position");
+   const aligned=alignWideFootEmitter0356(count,frame,(i,v)=>pos.setXYZ(i,v.x,v.y,v.z));
+   g.setAttribute("trackS",new THREE.BufferAttribute(aligned.stations,1));pos.needsUpdate=true;g.computeBoundingBox();g.computeBoundingSphere();
+  }
+  if(trim){
+   // Seat the retained upright backing behind the same rib, no wider than
+   // the structural portal. The already-removed floor plate stays removed.
+   const pos=g.getAttribute("position"),station=new Float32Array(count);
+   for(const [pi,portal] of portals.entries())for(const [si,side] of [-1,1].entries()){
+    const base=pi*24+si*12,a=portal,b=Math.min(portal+2.1,368);
+    station.fill(portal,base,base+12);
+    const uv=[[a,4],[a,5],[b,5],[a,4],[b,5],[b,4]];
+    for(const [j,[s,u]] of uv.entries()){
+     const [x,y]=wideArchFootPoint0356(s,side,u,.36),v=frame(s,x,y);
+     pos.setXYZ(base+6+j,v.x,v.y,v.z);station[base+6+j]=s;
+    }
+   }
+   g.setAttribute("trackS",new THREE.BufferAttribute(station,1));pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  }
   nativeCadence.push({m,g,old,half:new THREE.BufferAttribute(trim?wideFootMountIndices0353(count):trimSpill?wideFootEmitterIndices0354(count):halfPortalIndices(count),1),count,trim,trimSpill});
  });
+ frame.clear();
  if(nativeCadence.length!==3)throw Error("Studio expected rib, foot mount and foot emitter; got "+nativeCadence.map(x=>x.m.name).join(", "));
  // The native rib PBR coat shares its original geometry. Swap every user
  // together to preserve the same material/optical response and draw count.
@@ -399,7 +465,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
   if(smooth&&!smoothRib){
    const data=smoothVaultRibData(rib.g,frame);smoothRib=new THREE.BufferGeometry();
    for(const [k,a] of Object.entries(rib.g.attributes))smoothRib.setAttribute(k,new THREE.BufferAttribute(new a.array.constructor(data[k]),a.itemSize,a.normalized));
-   smoothRib.computeVertexNormals();smoothRib.computeBoundingSphere();smoothRibHalf=new THREE.BufferAttribute(halfPortalIndices(smoothRib.getAttribute("position").count),1);frame.clear();
+   smoothRib.computeVertexNormals();smoothRib.computeBoundingSphere();smoothRibHalf=new THREE.BufferAttribute(fixedDesign?wideRibFootIndices0356(smoothRib.getAttribute("position").count):halfPortalIndices(smoothRib.getAttribute("position").count),1);frame.clear();
   }
   for(const user of rib.users)user.geometry=smooth?smoothRib:rib.g;
   for(const r of nativeCadence){
@@ -612,7 +678,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
    meshes[4].visible=wide&&design.lights.guide&&guideData.spans.length>0;
   },
-  stats:()=>({active,stage,smoothVault:{enabled:wide,profile:SMOOTH_VAULT,archVertices:meshes[3].geometry.getAttribute("position").count,ribVertices:rib.m.geometry.getAttribute("position").count,ribCoatShared:rib.users.every(m=>m.geometry===rib.m.geometry),addedDrawBatches:0},chromatic:{enabled:wide,profile:CHROMATIC_SATIN,richAtmosphere:U.uTwinRich0352.value,richProfile:RICH_CHROMATIC_0352,front:U.uTwinFront.value,waveActive:U.uTwinActive.value,primaryFrom:U.uTwinPrimaryFrom.value.getHex(),primaryTo:U.uTwinPrimaryTo.value.getHex(),secondaryFrom:U.uTwinSecondaryFrom.value.getHex(),highlightFrom:U.uTwinHighlightFrom.value.getHex(),addedLights:0,addedPasses:0},inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"relaxed-grade-chord-accent-exclusion",cadence:"half-lap",eligibleCount:selectedGuide.eligibleCount,newDrawBatches:meshes[4].visible?1:0},cadence:{trimmedFootSpill:wide&&half&&nativeCadence.some(r=>r.trimSpill),trimmedFloorMount:wide&&half&&nativeCadence.some(r=>r.trim),mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:meshes[3].geometry.index?.count??meshes[3].geometry.getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.m.geometry.getAttribute("position").count,drawn:r.m.geometry.index?.count??r.m.geometry.getAttribute("position").count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,smoothVault:{enabled:wide,profile:SMOOTH_VAULT,archVertices:meshes[3].geometry.getAttribute("position").count,ribVertices:rib.m.geometry.getAttribute("position").count,ribCoatShared:rib.users.every(m=>m.geometry===rib.m.geometry),addedDrawBatches:0},chromatic:{enabled:wide,profile:CHROMATIC_SATIN,richAtmosphere:U.uTwinRich0352.value,richProfile:RICH_CHROMATIC_0352,front:U.uTwinFront.value,waveActive:U.uTwinActive.value,primaryFrom:U.uTwinPrimaryFrom.value.getHex(),primaryTo:U.uTwinPrimaryTo.value.getHex(),secondaryFrom:U.uTwinSecondaryFrom.value.getHex(),highlightFrom:U.uTwinHighlightFrom.value.getHex(),addedLights:0,addedPasses:0},inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"relaxed-grade-chord-accent-exclusion",cadence:"half-lap",eligibleCount:selectedGuide.eligibleCount,newDrawBatches:meshes[4].visible?1:0},cadence:{alignedFoot:wide&&half&&nativeCadence.some(r=>r.trimSpill&&r.m.geometry.getAttribute("trackS")),trimmedRibFoot:wide&&half&&!!fixedDesign&&rib.m.geometry.index?.count===HALF_ARCH_PORTALS.length*(372-12),trimmedFootSpill:wide&&half&&nativeCadence.some(r=>r.trimSpill),trimmedFloorMount:wide&&half&&nativeCadence.some(r=>r.trim),mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:meshes[3].geometry.index?.count??meshes[3].geometry.getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.m.geometry.getAttribute("position").count,drawn:r.m.geometry.index?.count??r.m.geometry.getAttribute("position").count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){applyNativeCadence(false);smoothRib?.dispose();if(!fixedDesign)for(const g of wideShared??[])g.dispose();restoreObsidian();for(const o of original)o.m.visible=o.visible;for(let i=0;i<meshes.length;i++)meshes[i].geometry=conceptGeometries[i];alternateGeometry?.dispose();for(const g of obsidianGeometry??[])g.dispose();for(const pair of slashGeometries.values())for(const g of pair)g?.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

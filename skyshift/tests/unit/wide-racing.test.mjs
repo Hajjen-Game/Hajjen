@@ -400,3 +400,48 @@ test("0.35.5 modifies only localized arrow mask and energy with identical hex wa
  ctrl.setFinish(false);assert.equal(ctrl.stats().roadLanguage,0);ctrl.setFinish(true);assert.equal(ctrl.stats().roadLanguage,1);
  ctrl.dispose();
 });
+
+import {WIDE_CADENCE_0356,wideChevronMask0356,patchWideCadence0356} from "../../rendering/road/wide-road-0350.mjs";
+import {wideRibFootIndices0356,wideArchFootPoint0356,alignWideFootEmitter0356,ARCH_PROFILE,HALF_ARCH_PORTALS} from "../../tunnel/art/twin-hex.mjs";
+import {tunnelProfilePoint0211} from "../../tunnel/tunnel-megastructure-v0211.mjs";
+test("0.35.6 keeps every other 0.35.5 arrow at exactly the old phase and size",()=>{
+ const c=WIDE_CADENCE_0356,l=WIDE_ROAD_LANGUAGE_0355;
+ assert.equal(c.pitch,27.2);assert.equal(c.halfWidth,l.halfWidth);assert.equal(c.stroke,l.stroke);assert.equal(c.emission,l.emission);
+ for(let i=0;i<250;i++){
+  const s=l.pitch*.5+i*l.pitch;
+  assert.ok(wideChevronMask0355(s,0)>.99);
+  assert.equal(wideChevronMask0356(s,0),i%2===0?1:0);
+  assert.equal(wideChevronMask0356(s,0,1),0);
+ }
+ assert.equal(wideChevronMask0356(l.pitch*.5+3400,0),1);
+});
+test("0.35.6 boost rim and glyph share the exact moving highlight source",()=>{
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const source=patchWideCadence0356(original+"\nroad=mix(road,zoneBoost,clamp(boostArrows*.97+\n    vaultHalo0283*.23+vaultRim0283*.58,0.0,1.0));\nzoneBoost*(boostArrows*.90+vaultHalo0283*.46+vaultRim0283*.21+padCoverage*.035);");
+ assert.ok(source.includes("pitch0355=mix(20.0000,27.2000,language0355)"));
+ assert.ok(source.includes("mod(s+6.8000*language0355,pitch0355)"));
+ assert.ok(source.indexOf("vec3 wideHex0353=")<source.indexOf("zoneBoost=mix(zoneBoost,wideHex0353,"));
+ assert.ok(source.indexOf("zoneBoost=mix(zoneBoost,wideHex0353,")<source.indexOf("float padCoverage ="));
+ assert.ok(source.includes("vec3 widePadFrame0354=mix(vec3(1.0,.503,.136),zoneBoost,"));
+ assert.ok(source.includes("widePadFrame0354*vaultRim0283*.21"));
+});
+test("0.35.6 actual rib tips removed and both memory profiles use the arch endpoint and tangent",()=>{
+ const count=TUNNEL_PORTALS_0211.length*372,idx=wideRibFootIndices0356(count);
+ assert.equal(idx.length,HALF_ARCH_PORTALS.length*360);
+ assert.deepEqual(Array.from(idx),Array.from(halfPortalIndices(count)).filter(i=>i%372>=6&&i%372<366));
+ for(const [perSide,vertical] of [[84,9],[37,5]]){
+  const n=TUNNEL_PORTALS_0211.length*2*6*perSide,points=new Map();
+  const a=alignWideFootEmitter0356(n,(s,x,y)=>({x,y,z:s}),(i,v)=>points.set(i,v));
+  assert.equal(a.vertices,TUNNEL_PORTALS_0211.length*2*(vertical+12)*6);assert.equal(points.size,a.vertices);
+  for(const [pi,portal] of TUNNEL_PORTALS_0211.entries())for(const [si,side] of [-1,1].entries()){
+   const start=(pi*2+si)*perSide*6,top=points.get(start+(vertical-1)*6+1);
+   const [x,y]=tunnelProfilePoint0211(side<0?5:25,top.z);
+   assert.ok(Math.abs(top.x-(x-Math.sign(x)*ARCH_PROFILE.inset))<1e-8);
+   assert.ok(Math.abs(top.y-y)<1e-8);
+   assert.ok(Math.abs(a.stations[start+(vertical-1)*6+1]-top.z)<.0001);
+   const tip=points.get(start+(vertical+7)*6+1),[tx,ty]=wideArchFootPoint0356(tip.z,side,3);
+   assert.ok(Math.hypot(tip.x-tx,tip.y-ty)<1e-8);
+  }
+ }
+});

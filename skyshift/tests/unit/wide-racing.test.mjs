@@ -363,3 +363,40 @@ test("0.35.4 edge light peak follows the true deck edge without lighting telemet
  assert.ok(source.includes("road=mix(road,widePadFrame0354,vaultRim0283*.58)"));
  assert.ok(source.includes("widePadFrame0354*vaultRim0283*.21"));
 });
+
+import {WIDE_ROAD_LANGUAGE_0355,wideChevronMask0355,patchWideRoadLanguage0355} from "../../rendering/road/wide-road-0350.mjs";
+test("0.35.5 larger arrow paint repeats seamlessly and stays clear of telemetry and boost",()=>{
+ const l=WIDE_ROAD_LANGUAGE_0355;
+ assert.equal(l.pitch,13.6);assert.ok(Math.abs(3400/l.pitch-250)<1e-10);
+ assert.equal(2*l.halfWidth,2.8);assert.ok(l.halfWidth<WIDE_TELEMETRY_0353.innerGuide/3);
+ assert.ok(l.stroke>WIDE_READABILITY_0351.arrowStroke);
+ const s=l.pitch/2;
+ for(const x of [-1.25,0,1.25]){
+  assert.ok(wideChevronMask0355(s-WIDE_ROAD_0350.chevronSlope*Math.abs(x),x)>.99);
+  assert.equal(wideChevronMask0355(s-WIDE_ROAD_0350.chevronSlope*Math.abs(x),x,1),0);
+ }
+ assert.equal(wideChevronMask0355(s,1.6),0);
+ assert.equal(wideChevronMask0355(s+l.pitch/2,0),0);
+ assert.ok(Math.abs(wideChevronMask0355(s+3400,0)-wideChevronMask0355(s,0))<1e-9);
+});
+test("0.35.5 modifies only localized arrow mask and energy with identical hex wave and matte optics",()=>{
+ const base=patchPremiumShaders("#include <common>\n#include <begin_vertex>","#include <common>\n#include <color_fragment>\n#include <emissivemap_fragment>\n#include <opaque_fragment>");
+ const original=patchSkyshieldSurface(base.fragmentShader,{refined:true,dual:true,sharp:true});
+ const prior=patchWideTelemetry0353(original),next=patchWideRoadLanguage0355(original);
+ for(const line of prior.split("\n").filter(l=>/wideHex|wideCore0351=|s95|widePadFrame0354|skyshieldSurface\(|skyshieldMask\(|wideSpill0352|spectralWaveOffset\(/.test(l)))assert.ok(next.includes(line),"changed preserved shader line: "+line);
+ assert.ok(next.includes("pitch0355=mix(20.0000,13.6000,language0355)"));
+ assert.ok(next.includes("halfWidth0355=mix(0.9500,1.4000,language0355)"));
+ assert.ok(next.includes("mix(1.0400,1.2400,uWideRoadLanguage0355)"));
+ assert.ok(next.includes("wideArrow0350*mix(.68,0.8200,uWideRoadLanguage0355*finish0352)"));
+ assert.ok(next.includes("wideChevron0350(trackS,trackL)*(1.0-smoothstep(0.0,.1,padCoverage))"));
+ class Color{setHex(v){this.hex=v;}getHex(){return this.hex;}}
+ const m={onBeforeCompile(shader){shader.fragmentShader=original;},customProgramCacheKey(){return "old";}};
+ const ctrl=installWideRoad0350(m,{readability:true,finish:true,rebalance:true,roadLanguage:true,THREE:{Color}}),shader={uniforms:{}};
+ const wave={shaderBaseStage:6,activeCount:1,fronts:[45,-10000,-10000]};
+ ctrl.updateWave(wave);m.onBeforeCompile(shader);assert.equal(shader.fragmentShader,next);
+ const current=ctrl.stats();assert.equal(current.version,"0.35.5");assert.equal(current.chevronWidth,2.8);assert.equal(current.chevronPitch,13.6);assert.equal(current.chevronEmission,1.24);
+ ctrl.setRoadLanguage(false);assert.equal(shader.uniforms.uWideRoadLanguage0355.value,0);assert.equal(ctrl.stats().chevronPitch,20);assert.equal(ctrl.stats().chevronWidth,1.9);assert.equal(ctrl.stats().hexFrom,current.hexFrom);assert.equal(ctrl.stats().hexTo,current.hexTo);
+ ctrl.setRoadLanguage(true);assert.equal(ctrl.stats().roadLanguage,1);
+ ctrl.setFinish(false);assert.equal(ctrl.stats().roadLanguage,0);ctrl.setFinish(true);assert.equal(ctrl.stats().roadLanguage,1);
+ ctrl.dispose();
+});

@@ -20,20 +20,20 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.4/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.35\.5/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.35.4");assert.equal(p.modules.length,10);
+   const p=await read();assert.equal(p.version,"0.35.5");assert.equal(p.modules.length,10);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);
    for(const role of ["wall","road","shoulder","inlay","emitter"])assert.ok(p.cinematicWave.propagationRoles[role]>0,JSON.stringify(p.cinematicWave));
    assert.ok(p.cinematicWave.roughnessMaterials>=2,JSON.stringify(p.cinematicWave));
-   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.4");
-   assert.equal(p.roadLayout.width,31.32);assert.equal(p.roadLayout.chevronPitch,20);assert.equal(p.roadLayout.chevronWidth,1.9);
+   assert.equal(p.physicalWidth,31.32);assert.equal(p.roadLayout.version,"0.35.5");
+   assert.equal(p.roadLayout.width,31.32);assert.equal(p.roadLayout.chevronPitch,13.6);assert.equal(p.roadLayout.chevronWidth,2.8);assert.equal(p.roadLayout.chevronEmission,1.24);assert.equal(p.roadLayout.roadLanguage,1);
    assert.equal(p.roadLayout.readability,1);assert.equal(p.roadLayout.centerWidth,15.6);
    assert.equal(p.roadLayout.innerGuide,7.8);assert.equal(p.roadLayout.outerGuide,13.8);
    assert.equal(p.roadLayout.arrowColorRole,"highlight");
@@ -61,7 +61,7 @@ try{
    assert.equal(p.manta.additionalLights,0);assert.equal(p.manta.additionalTextures,0);
    assert.equal(p.manta.finish.titanium.roughness,.52);assert.equal(p.manta.finish.chamfer.roughness,.46);
    assert.equal(p.manta.finish.chamfer.clearcoat,.03);
-   assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);
+   assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);assert.equal(p.material.uniforms.uLabRoadRoughness,.84);assert.equal(p.material.uniforms.uLabRoadMetalness,.78);assert.equal(p.material.uniforms.uLabRoadDirectSpecular,.64);assert.equal(p.material.uniforms.uLabRoadIndirectSpecular,.7);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
    assert.ok(p.modules.every(m=>{const s=m.concept.smoothVault;return s.enabled&&s.archVertices===3360&&s.ribVertices===3720&&s.ribCoatShared&&s.addedDrawBatches===0&&m.concept.cadence.indexCount===1680&&m.concept.hybrid.panelTriangles<75000;}));
    assert.equal(p.modules[3].concept.slash.fields,0);
@@ -107,6 +107,25 @@ try{
     assert.deepEqual([wave[6].palette.primary,wave[6].palette.secondary,wave[6].palette.highlight],[0xff583d,0xffbd35,0x27e9db]);
     assert.ok(proof.transition.wideChromatic.every(c=>c.waveActive===1&&c.front===proof.transition.front));
     const cinematic=proof.transition.cinematicComparison;
+    assert.equal(cinematic.previousLanguageLayout.roadLanguage,0);
+    assert.equal(cinematic.previousLanguageLayout.chevronPitch,20);
+    assert.equal(cinematic.previousLanguageLayout.chevronWidth,1.9);
+    assert.equal(cinematic.previousLanguageLayout.hexFrom,proof.transition.wideRoadLayout.hexFrom);
+    assert.equal(cinematic.previousLanguageLayout.hexTo,proof.transition.wideRoadLayout.hexTo);
+    assert.equal(cinematic.previousLanguageWork.calls,cinematic.rippleWork.calls);
+    assert.equal(cinematic.previousLanguageWork.triangles,cinematic.rippleWork.triangles);
+    const oldLanguage=PNG.sync.read(Buffer.from(cinematic.previousLanguagePng.split(",")[1],"base64"));
+    const newLanguage=PNG.sync.read(Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
+    assert.equal(oldLanguage.width,newLanguage.width);assert.equal(oldLanguage.height,newLanguage.height);
+    let languagePixels=0;
+    for(let i=0;i<oldLanguage.data.length;i+=4){
+     const x=(i/4%oldLanguage.width)/oldLanguage.width,y=Math.floor(i/4/oldLanguage.width)/oldLanguage.height;
+     if(y<.48||x<.30||x>.70)continue;
+     if(Math.max(Math.abs(oldLanguage.data[i]-newLanguage.data[i]),Math.abs(oldLanguage.data[i+1]-newLanguage.data[i+1]),Math.abs(oldLanguage.data[i+2]-newLanguage.data[i+2]))>4)languagePixels++;
+    }
+    assert.ok(languagePixels>20,"Road language must visibly change central lower frame: "+languagePixels);
+    writeFileSync(dir+"/8gb-road-0354-before.png",Buffer.from(cinematic.previousLanguagePng.split(",")[1],"base64"));
+    writeFileSync(dir+"/8gb-road-0355-after.png",Buffer.from(cinematic.ripplePng.split(",")[1],"base64"));
     assert.equal(cinematic.rippleWork.calls,cinematic.previousRoadWork.calls);
     assert.equal(cinematic.rippleWork.triangles,cinematic.previousRoadWork.triangles);
     const oldRoad=PNG.sync.read(Buffer.from(cinematic.previousRoadPng.split(",")[1],"base64"));
@@ -201,7 +220,7 @@ try{
     for(const z of wave)writeFileSync(dir+"/8gb-chromatic-zone-"+(z.stage+1)+".png",Buffer.from(z.png.split(",")[1],"base64"));
     writeFileSync(dir+"/8gb-chromatic-wave.png",Buffer.from(proof.transition.png.split(",")[1],"base64"));
    }
-   const final=await read();assert.equal(final.roadLayout.finish,1);assert.equal(final.richAtmosphere.enabled,true);assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
+   const final=await read();assert.equal(final.roadLayout.roadLanguage,1);assert.equal(final.roadLayout.finish,1);assert.equal(final.richAtmosphere.enabled,true);assert.ok(final.material.compiled.road>0&&final.lighting.compiled["concept-arch"]>0&&final.lighting.compiled.conceptSurface>0&&final.lighting.compiled.chromaticFloor>0);
    assert.ok(final.lighting.compiled.guide>0&&final.modules.some(m=>m.concept.compiled[4]>0),"Approved seam guide did not compile in the rendered race");
    assert.ok(!errors.length,errors.join("\n"));writeFileSync(dir+"/"+memory+"gb-proof.json",JSON.stringify({poses,profile:final},null,2));
   }catch(e){const state=await page.evaluate(()=>({boot:window.__skyshiftBoot,error:document.querySelector("#error")?.textContent,url:location.href})).catch(()=>null);writeFileSync(dir+"/"+memory+"gb-failure.json",JSON.stringify({state,errors,message:String(e)},null,2));await page.screenshot({path:dir+"/"+memory+"gb-failure.png",timeout:10000}).catch(()=>{});throw e;}

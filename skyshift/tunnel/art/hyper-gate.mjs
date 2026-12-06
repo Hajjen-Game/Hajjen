@@ -2,7 +2,7 @@
 // Actual race/lap crossing remains owned by the flight engine.
 import {smoothVaultProfile,widePoint,wideRoadShoulderOffset0350} from "./wide-vault.mjs";
 import {zoneRolePair,roleWaveMix} from "../../core/zone-wave.mjs";
-import {FINISH_ARCHITECTURE_0364,finishCrown0363,ARCH_PROFILE,HALF_ARCH_PORTALS} from "./twin-hex.mjs";
+import {FINISH_ARCHITECTURE_0365,finishCrown0363,ARCH_PROFILE,HALF_ARCH_PORTALS} from "./twin-hex.mjs";
 import {adaptSourcePosition0281} from "../true-shared-tunnel-renderer-v0281.mjs";
 export const HYPER_GATE_0360=Object.freeze({
  version:"0.36.0",offsets:Object.freeze([-31,-19,-7]),depths:Object.freeze([2.5,1.8,1.5]),
@@ -150,8 +150,8 @@ export function buildHyperGate0360({positionAt,lap,widthAt,wide,extraRoadHalfWid
 }
 // The old freestanding ring builders above are retained only for geometry
 // regression tests. Production uses the native panel/arch architecture.
-export function installIntegratedHyperGate0364(THREE,root,{module,modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness}){
- const P=FINISH_ARCHITECTURE_0364,c=finishCrown0363(),sample=adaptSourcePosition0281(sourcePositionAt,module);
+export function installIntegratedHyperGate0365(THREE,root,{module,modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness}){
+ const P=FINISH_ARCHITECTURE_0365,c=finishCrown0363(),sample=adaptSourcePosition0281(sourcePositionAt,module);
  const positions=[],arcs=[],s=c.sign.s,w=c.sign.width/2;
  const station=module.start+s*module.meters/module.sourceMeters;
  for(const [x,y] of [[-w,c.sign.bottom],[w,c.sign.bottom],[w,c.sign.top],[-w,c.sign.bottom],[w,c.sign.top],[-w,c.sign.top]]){
@@ -199,7 +199,7 @@ export function installIntegratedHyperGate0364(THREE,root,{module,modules,source
  if(!HALF_ARCH_PORTALS.includes(P.entryPortal)||!HALF_ARCH_PORTALS.includes(P.exitPortal))throw Error("Hyper Gate must reuse retained native rib slots");
  update(initialWave,null);
  return {sign,bindRoad,update,dispose(){if(disposed)return;disposed=true;if(road){road.onBeforeCompile=previousCompile;road.customProgramCacheKey=previousKey;road.needsUpdate=true;}sign.removeFromParent();g.dispose();material.dispose();texture.dispose();},
- stats:()=>({version:P.version,architecture:"native-satin-detailed-continuous",rings:[{station:entry,sourcePortal:P.entryPortal,role:"entry"},{station:exit,sourcePortal:P.exitPortal,role:"exit"}],nativeRingsReused:2,standaloneRings:0,channels:2,channelSeparation:2*P.channelOffset,matchingExit:true,crownContinuity:true,
+ stats:()=>({version:P.version,architecture:"native-satin-independent-neon",rings:[{station:entry,sourcePortal:P.entryPortal,role:"entry"},{station:exit,sourcePortal:P.exitPortal,role:"exit"}],nativeRingsReused:2,standaloneRings:0,channels:2,independentRibbons:true,channelSeparation:2*P.channelOffset,matchingExit:true,crownContinuity:true,
  line:{station:0,depth:HYPER_GATE_0361.lineDepth,width:widthAt(0)-1,rows:3,columns:16,litCells:24,integrated:true,compiled:finishCompiled},
  sign:{label,updates,brand:false,font:152,darkGlass:true,width:c.sign.width,bottom:c.sign.bottom,top:c.sign.top,station,visible:sign.visible,inset:true,ripple:!!g.getAttribute("surfaceRipple0331")},wave:lastWave,meshes:1,triangles:g.getAttribute("position").count/3,addedLights:0,addedPasses:0,addedColliders:0,bodyRoughness:tunnelRoughness})};
 }

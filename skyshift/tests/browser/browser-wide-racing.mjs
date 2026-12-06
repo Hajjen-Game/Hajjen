@@ -20,15 +20,15 @@ try{
   try{
    await page.goto(target,{waitUntil:"domcontentloaded",timeout:90000});
    await page.waitForFunction(()=>window.__skyshiftBoot?.menuReadyMs!==undefined||window.__skyshiftBoot?.phase==="ready"||window.__skyshiftBoot?.phase==="failed",null,{timeout:40000});
-   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.36\.4/);
+   assert.match(await page.locator("#menu-track-name").textContent(),/WIDE EDITION.*0\.36\.5/);
    await page.locator("#start-btn").click();
    await page.waitForFunction(()=>["ready","failed"].includes(window.__skyshiftBoot?.phase),null,{timeout:300000});
    assert.equal(await page.evaluate(()=>window.__skyshiftBoot.phase),"ready");
    await page.waitForFunction(()=>window.__skyshiftWideRacingProbe&&window.__skyshiftPerfProbe?.().state==="playing",null,{timeout:60000});
    const read=()=>page.evaluate(()=>window.__skyshiftWideRacingProbe());
-   const p=await read();assert.equal(p.version,"0.36.4");assert.equal(p.modules.length,10);
-   const gate=p.hyperGate;assert.equal(gate.version,"0.36.4");assert.equal(gate.architecture,"native-satin-detailed-continuous");assert.equal(gate.channelSeparation,2.1);assert.ok(gate.crownContinuity&&gate.matchingExit);assert.equal(gate.channels,2);assert.deepEqual(gate.rings.map(r=>r.sourcePortal),[324,0]);assert.equal(gate.nativeRingsReused,2);assert.equal(gate.standaloneRings,0);assert.ok(gate.rings[0].station>3350&&gate.rings[0].station<3370);assert.ok(gate.rings[1].station<2);
-   assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,24);assert.equal(gate.line.depth,6.6);assert.equal(gate.line.integrated,true);assert.ok(gate.line.compiled>0);assert.ok(p.modules[0].concept.finishArchitecture.vertices>0&&p.modules.at(-1).concept.finishArchitecture.vertices>0);assert.ok(p.modules.slice(1,-1).every(m=>m.concept.finishArchitecture.vertices===0));assert.ok(p.modules.every(m=>m.concept.finishArchitecture.sharedPanelBatch&&m.concept.finishArchitecture.sharedNativeNeon));assert.equal(p.modules.filter(m=>m.concept.finishArchitecture.dualChannel).length,2);assert.ok(p.modules.at(-1).concept.finishArchitecture.detailed&&p.modules.at(-1).concept.finishArchitecture.crownContinuity&&p.modules.at(-1).concept.finishArchitecture.washGain===.18);assert.ok(p.modules[0].concept.finishArchitecture.matchingExit&&p.modules[0].concept.finishArchitecture.detailed);
+   const p=await read();assert.equal(p.version,"0.36.5");assert.equal(p.modules.length,10);
+   const gate=p.hyperGate;assert.equal(gate.version,"0.36.5");assert.equal(gate.architecture,"native-satin-independent-neon");assert.ok(gate.independentRibbons);assert.equal(gate.channelSeparation,2.1);assert.ok(gate.crownContinuity&&gate.matchingExit);assert.equal(gate.channels,2);assert.deepEqual(gate.rings.map(r=>r.sourcePortal),[324,0]);assert.equal(gate.nativeRingsReused,2);assert.equal(gate.standaloneRings,0);assert.ok(gate.rings[0].station>3350&&gate.rings[0].station<3370);assert.ok(gate.rings[1].station<2);
+   assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,24);assert.equal(gate.line.depth,6.6);assert.equal(gate.line.integrated,true);assert.ok(gate.line.compiled>0);assert.ok(p.modules[0].concept.finishArchitecture.vertices>0&&p.modules.at(-1).concept.finishArchitecture.vertices>0);assert.ok(p.modules.slice(1,-1).every(m=>m.concept.finishArchitecture.vertices===0));assert.ok(p.modules.every(m=>m.concept.finishArchitecture.sharedPanelBatch&&m.concept.finishArchitecture.sharedNativeNeon));assert.equal(p.modules.filter(m=>m.concept.finishArchitecture.dualChannel).length,2);assert.ok(p.modules.at(-1).concept.finishArchitecture.detailed&&p.modules.at(-1).concept.finishArchitecture.crownContinuity&&p.modules.at(-1).concept.finishArchitecture.washGain===.15);assert.ok(p.modules[0].concept.finishArchitecture.matchingExit&&p.modules[0].concept.finishArchitecture.detailed);
    assert.ok(gate.sign.bottom>12&&gate.sign.visible&&gate.sign.brand===false&&gate.sign.font===152&&gate.sign.width===20.4&&gate.sign.darkGlass&&gate.sign.inset&&gate.sign.ripple&&gate.triangles===2);assert.equal(gate.addedLights,0);assert.equal(gate.addedPasses,0);assert.equal(gate.addedColliders,0);
    assert.equal(gate.bodyRoughness,p.design.material.tunnelRoughness);assert.equal(gate.meshes,1);
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
@@ -68,7 +68,10 @@ try{
    assert.equal(p.manta.finish.chamfer.clearcoat,.03);
    assert.deepEqual(p.design.wide,{width:120,height:85,flat:30});assert.equal(p.design.material.roadRoughness,.84);assert.equal(p.material.uniforms.uLabRoadRoughness,.84);assert.equal(p.material.uniforms.uLabRoadMetalness,.78);assert.equal(p.material.uniforms.uLabRoadDirectSpecular,.64);assert.equal(p.material.uniforms.uLabRoadIndirectSpecular,.7);
    assert.ok(p.modules.every(m=>m.wide.active&&m.wide.vertices>0&&m.concept.cadence.mode==="half"&&m.concept.cadence.drawnArches*2===m.concept.cadence.sourceArches));
-   assert.ok(p.modules.every(m=>{const s=m.concept.smoothVault;return s.enabled&&s.archVertices===3360&&s.ribVertices===3720&&s.ribCoatShared&&s.addedDrawBatches===0&&m.concept.cadence.indexCount===1680&&m.concept.hybrid.panelTriangles<75000;}));
+   assert.ok(p.modules.every(m=>{const s=m.concept.smoothVault,f=m.concept.finishArchitecture;
+    const total=f.archRanges.reduce((n,a)=>n+a.count,0),drawn=f.archRanges.filter((a,i)=>i%2===0).reduce((n,a)=>n+a.count,0);
+    return s.enabled&&s.archVertices===total&&s.ribVertices===3720&&s.ribCoatShared&&s.addedDrawBatches===0&&m.concept.cadence.indexCount===drawn&&m.concept.hybrid.panelTriangles<75000&&(f.corrected?f.separateRibbons.length===2&&f.lensClearance===.10&&total>3360&&drawn>1680:total===3360&&drawn===1680);
+   }));
    assert.equal(p.modules[3].concept.slash.fields,0);
    assert.ok(p.modules.every(m=>{const g=m.concept.guide;return String(g.facets)==="7,23"&&g.policy==="relaxed-grade-chord-accent-exclusion"&&g.cadence==="half-lap"&&g.glow==="shared-hex-stroke"&&g.colorRole==="highlight"&&g.active===(g.spans.length>0)&&g.newDrawBatches===Number(g.active)&&(g.vertices>0)===g.active&&m.concept.wallHex.profile==="shield-hollow"&&m.concept.wallHex.hollow;}));
    assert.deepEqual(p.modules.map(m=>m.concept.guide.eligibleCount),[5,6,6,1,7,5,6,6,5,7]);
@@ -92,7 +95,7 @@ try{
     for(const side of [-1,1]){const k=side<0?"left":"right";assert.equal(sides.hex[k]>0,m.concept.slash.bays.some(b=>b.hexSide===side));assert.equal(sides.slash[k]>0,m.concept.slash.bays.some(b=>b.hexSide===-side));}
    }
    const poses=[];
-   for(const station of [30,338,342,410,718,1120,1215,1698,2900,3335,3350,3390]){
+   for(const station of [30,338,342,410,718,1120,1215,1698,2900,3335,3350,3360,3390]){
     const pose=await page.evaluate(s=>window.__skyshiftTrackRepairTeleport(s),station);
     assert.equal(pose.track,"vault");assert.equal(pose.finishS,3400);assert.ok(pose.withinPhysicalRoll);
     await page.waitForTimeout(300);

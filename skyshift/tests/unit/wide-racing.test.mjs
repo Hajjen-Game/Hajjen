@@ -623,3 +623,53 @@ test("0.36.4 both existing portals have separated channels and a continuous appr
   assert.ok(next.finishVertices>0&&next.finishVertices<24000);
  }
 });
+
+import {FINISH_ARCHITECTURE_0365,finishArchitecturePlan0365,finishChannelFrame0365,finishCollarDepth0365,finishRibbonPoint0365,finishArchIndices0365} from "../../tunnel/art/twin-hex.mjs";
+test("0.36.5 separate native glow ribbons clear the collar, retain feet and preserve variable half cadence",()=>{
+ const profile=FINISH_ARCHITECTURE_0365,modules=planTrueSharedTunnel0281(3400),plans=modules.map(m=>finishArchitecturePlan0365(m,3400));
+ assert.deepEqual(plans.slice(1,-1),Array.from({length:8},()=>[]));
+ const sample=(s,x,y)=>({x,y,z:s});
+ for(const [mod,band] of [[modules.at(-1),plans.at(-1)[0]],[modules[0],plans[0][0]]]){
+  const old=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:finishArchitecturePlan0364(mod,3400)});
+  const next=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:finishArchitecturePlan0365(mod,3400)});
+  assert.equal(next.archRanges.length,TUNNEL_PORTALS_0211.length);
+  assert.deepEqual(next.finishRibbons.map(r=>r.channel),["main","secondary"]);
+  assert.ok(next.finishRibbons.every(r=>r.count>336&&r.count<6000&&r.count%3===0));
+  const indices=Array.from(finishArchIndices0365(next.archRanges));
+  assert.equal(indices.length,next.archRanges.filter(a=>HALF_ARCH_PORTALS.includes(a.portal)).reduce((n,a)=>n+a.count,0));
+  for(const a of next.archRanges){
+   assert.equal(indices.filter(i=>i>=a.start&&i<a.start+a.count).length,HALF_ARCH_PORTALS.includes(a.portal)?a.count:0);
+   if(a.portal!==band.portal){
+    const b=old.archRanges.find(b=>b.portal===a.portal);
+    assert.deepEqual(next.arch.p.slice(a.start*3,(a.start+a.count)*3),old.arch.p.slice(b.start*3,(b.start+b.count)*3));
+   }
+  }
+  for(const ribbon of next.finishRibbons){
+   for(let i=ribbon.start;i<ribbon.start+ribbon.count;i++){
+    assert.equal(next.arch.c[i*3],ribbon.tag);assert.ok(Math.abs(next.arch.uv[i*2])<=1.600001);
+    assert.ok(next.arch.arc[i]>=0&&next.arch.arc[i]<=368);
+   }
+  }
+  for(let u=5;u<=25;u+=.25){
+   const f=finishChannelFrame0365(u,band);
+   for(const channel of ["main","secondary"])for(const d of [-.26,0,.26]){
+    const q=finishRibbonPoint0365(u,d,channel,band);
+    assert.ok(Number.isFinite(q.x+q.y+q.s));
+    if(f.split===1){
+     assert.ok(profile.collarDepth+profile.lensClearance-finishCollarDepth0365(q.s,u,band)>=profile.lensClearance-1e-8);
+     assert.ok(Math.abs(q.distance-d)<1e-8);
+    }
+   }
+   if(u===5||u===25){
+    assert.equal(f.split,0);assert.equal(f.main,f.secondary);assert.equal(f.center,band.portal+ARCH_PROFILE.centerOffset);
+    const q=finishRibbonPoint0365(u,0,"main",band),[x,y]=wideArchFootPoint0356(q.s,u===5?-1:1,5);
+    assert.ok(Math.abs(q.x-x)<1e-8&&Math.abs(q.y-y)<1e-8);
+   }
+  }
+  assert.ok(next.panels.p.every(Number.isFinite)&&next.arch.p.every(Number.isFinite));
+  assert.equal(next.arch.p.length/3,next.arch.arc.length);
+  assert.ok(next.finishVertices<24000);
+ }
+ const c=finishCrown0363();
+ for(let u=12;u<=18;u+=.25)assert.ok(finishChannelFrame0365(u,plans.at(-1)[0]).secondary+.26<c.front);
+});

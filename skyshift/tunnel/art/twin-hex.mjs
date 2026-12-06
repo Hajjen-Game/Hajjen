@@ -953,7 +953,33 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
   }
   return samples;
  }
- return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,seamVisibility,restoreObsidian,
+ // Explicit smoke-only ray audit on the mounted, Wide-deformed CPU
+ // geometry at rest. Test both sides and crown, from perpendicular and
+ // approach views. Does not claim GPU wave displacement visibility.
+ function finishVisibility(){
+  if(!finishCorrected||!data.finishRibbons.length)return [];
+  const g=meshes[3].geometry,local=g.getAttribute("twinLocal"),uv=g.getAttribute("uv"),arc=g.getAttribute("twinArc"),pos=g.getAttribute("position");
+  const ray=new THREE.Raycaster(),samples=[];
+  tunnel.root.updateMatrixWorld(true);
+  for(const ribbon of data.finishRibbons)for(const u of [8,11,15,19,22]){
+   let idx=-1,best=Infinity;
+   for(let i=ribbon.start;i<ribbon.start+ribbon.count;i++){
+    const error=Math.abs(local.getX(i)-u)*10+Math.abs(uv.getX(i));
+    if(error<best){best=error;idx=i;}
+   }
+   if(idx<0||best>1e-4)throw Error("Missing mounted Hyper Gate core sample");
+   const point=new THREE.Vector3().fromBufferAttribute(pos,idx).applyMatrix4(meshes[3].matrixWorld),station=arc.getX(idx);
+   for(const [lead,lateral] of [[0,0],[20,-4],[20,4]]){
+    const s=((station-lead)%lap+lap)%lap,o=positionAt(s,lateral,8);
+    const from=new THREE.Vector3(o.x,o.y,o.z),delta=point.clone().sub(from),distance=delta.length();
+    ray.set(from,delta.normalize());ray.near=0;ray.far=Math.max(0,distance-.045);
+    const hits=ray.intersectObjects([meshes[0],rib.m],false);
+    samples.push({portal:finishLitBands[0].portal,channel:ribbon.channel,u,lead,lateral,clear:hits.length===0,obstacle:hits[0]?.object.name??null,distanceToCore: hits.length?distance-hits[0].distance:null});
+   }
+  }
+  return samples;
+ }
+ return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,seamVisibility,finishVisibility,restoreObsidian,
   setRichAtmosphere(on){U.uTwinRich0352.value=on?1:0;U.uTwinSurfaceSat.value=on?RICH_CHROMATIC_0352.tunnelSaturation/1.12:1;},
   apply(on,design){
    const nextObsidian=on&&isObsidian(design.concept);

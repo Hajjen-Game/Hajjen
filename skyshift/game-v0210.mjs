@@ -1735,6 +1735,7 @@ async function initScene(){
   hyperGate0360=wideRacing0310.hyperGate;
   const {installCinematicWave0320}=await import("./tunnel/cinematic-color-wave.mjs");
   cinematicWave0320=installCinematicWave0320(THREE,scene,{comfort:true});
+  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftFinishVisibility=()=>wideRacing0310.finishVisibility();
   if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),deckAudit:deckGeometryAudit028911(),physicalWidth:widthAt(0),cinematicWave:cinematicWave0320.stats(),hyperGate:hyperGate0360.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
  }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});

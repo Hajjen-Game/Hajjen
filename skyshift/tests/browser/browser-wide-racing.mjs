@@ -31,6 +31,13 @@ try{
    assert.equal(gate.line.station,0);assert.equal(gate.line.litCells,24);assert.equal(gate.line.depth,6.6);assert.equal(gate.line.integrated,true);assert.ok(gate.line.compiled>0);assert.ok(p.modules[0].concept.finishArchitecture.vertices>0&&p.modules.at(-1).concept.finishArchitecture.vertices>0);assert.ok(p.modules.slice(1,-1).every(m=>m.concept.finishArchitecture.vertices===0));assert.ok(p.modules.every(m=>m.concept.finishArchitecture.sharedPanelBatch&&m.concept.finishArchitecture.sharedNativeNeon));assert.equal(p.modules.filter(m=>m.concept.finishArchitecture.dualChannel).length,2);assert.ok(p.modules.at(-1).concept.finishArchitecture.detailed&&p.modules.at(-1).concept.finishArchitecture.crownContinuity&&p.modules.at(-1).concept.finishArchitecture.washGain===.15);assert.ok(p.modules[0].concept.finishArchitecture.matchingExit&&p.modules[0].concept.finishArchitecture.detailed);
    assert.ok(gate.sign.bottom>12&&gate.sign.visible&&gate.sign.brand===false&&gate.sign.font===152&&gate.sign.width===20.4&&gate.sign.darkGlass&&gate.sign.inset&&gate.sign.ripple&&gate.triangles===2);assert.equal(gate.addedLights,0);assert.equal(gate.addedPasses,0);assert.equal(gate.addedColliders,0);
    assert.equal(gate.bodyRoughness,p.design.material.tunnelRoughness);assert.equal(gate.meshes,1);
+   const finishVisibility=await page.evaluate(()=>window.__skyshiftFinishVisibility());
+   writeFileSync(dir+"/"+memory+"gb-finish-visibility.json",JSON.stringify(finishVisibility,null,2));
+   assert.equal(finishVisibility.length,60);assert.equal(finishVisibility.filter(s=>s.lead===0).length,20);
+   assert.ok(finishVisibility.filter(s=>s.lead===0).every(s=>s.clear),JSON.stringify(finishVisibility.filter(s=>s.lead===0&&!s.clear)));
+   // Approach rays are recorded for visual triage; they are not a claim
+   // of full GPU ripple or arbitrary camera angle coverage.
+   console.log("Hyper Gate approach visibility",finishVisibility.filter(s=>s.lead>0&&s.clear).length,"/40");
    assert.equal(p.cinematicWave.version,"0.32.0");assert.equal(p.cinematicWave.addedPasses,0);assert.equal(p.cinematicWave.addedLights,0);
    assert.ok(p.cinematicWave.compiledMaterials>0);
    assert.equal(p.cinematicWave.propagationVersion,"0.33.0");assert.equal(p.cinematicWave.propagation,1);assert.equal(p.cinematicWave.comfortVersion,"0.35.7");assert.equal(p.cinematicWave.comfort,1);assert.equal(p.cinematicWave.whiteScale,.18);

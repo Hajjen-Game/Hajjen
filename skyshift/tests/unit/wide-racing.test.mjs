@@ -586,3 +586,40 @@ test("0.36.3 twin recessed channels share the native rib, fade into the original
  assert.ok(after.panels.c.some((x,i)=>i%3===0&&x===profile.crownTag));
  assert.equal(after.panels.p.length/3,after.panels.arc.length);assert.ok(after.panels.p.every(Number.isFinite));
 });
+
+import {FINISH_ARCHITECTURE_0364,finishArchitecturePlan0364,finishCollarDepth0364,finishChannelFrame0364,finishArchSpan0364} from "../../tunnel/art/twin-hex.mjs";
+test("0.36.4 both existing portals have separated channels and a continuous approach-facing crown",()=>{
+ const profile=FINISH_ARCHITECTURE_0364,modules=planTrueSharedTunnel0281(3400),plans=modules.map(m=>finishArchitecturePlan0364(m,3400)),entry=plans.at(-1)[0],exit=plans[0][0];
+ assert.deepEqual(plans.slice(1,-1),Array.from({length:8},()=>[]));
+ assert.equal(entry.portal,324);assert.equal(exit.portal,0);assert.ok(entry.detailed&&exit.detailed&&!exit.hero);
+ assert.ok(profile.channelOffset>FINISH_ARCHITECTURE_0363.channelOffset);
+ for(const band of [entry,exit]){
+  for(const u of [8,12,15,18,22]){
+   const f=finishChannelFrame0364(u,band),span=finishArchSpan0364(u,band);
+   assert.ok(Math.abs(f.secondary-f.main-2.1)<1e-8);
+   assert.ok(span.a<=f.main-.26&&span.b>=f.secondary+.26);
+   assert.ok(finishCollarDepth0364(f.main,u,band)<.5&&finishCollarDepth0364(f.secondary,u,band)<.5);
+   assert.ok(finishCollarDepth0364(f.center,u,band)>.8);
+  }
+  for(const u of [5,25]){
+   const f=finishChannelFrame0364(u,band);assert.equal(f.split,0);assert.equal(f.main,f.secondary);assert.equal(f.center,band.portal+ARCH_PROFILE.centerOffset);
+  }
+ }
+ const c=finishCrown0363();
+ for(let u=12;u<=18;u+=.25){
+  const f=finishChannelFrame0364(u,entry);
+  assert.ok(f.secondary+.26<c.front,"both light cores must pass in front of the crown face");
+ }
+ const sample=(s,x,y)=>({x,y,z:s});
+ for(const [mod,band] of [[modules.at(-1),entry],[modules[0],exit]]){
+  const old=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:finishArchitecturePlan0363(mod,3400)});
+  const next=buildTwinHexData(sample,{wide:true,hybrid:true,half:true,slash:true,finishBands:finishArchitecturePlan0364(mod,3400)});
+  assert.equal(next.arch.p.length,old.arch.p.length);
+  const per=next.arch.p.length/TUNNEL_PORTALS_0211.length,idx=TUNNEL_PORTALS_0211.indexOf(band.portal);
+  assert.notDeepEqual(next.arch.p.slice(idx*per,(idx+1)*per),old.arch.p.slice(idx*per,(idx+1)*per));
+  for(let i=0;i<TUNNEL_PORTALS_0211.length;i++)if(i!==idx)assert.deepEqual(next.arch.p.slice(i*per,(i+1)*per),old.arch.p.slice(i*per,(i+1)*per));
+  const tag=next.arch.c.filter((x,i)=>i%3===0&&x===2).length;assert.equal(tag,per/3);
+  assert.equal(next.panels.p.length/3,next.panels.arc.length);assert.ok(next.panels.p.every(Number.isFinite));
+  assert.ok(next.finishVertices>0&&next.finishVertices<24000);
+ }
+});

@@ -1735,6 +1735,7 @@ async function initScene(){
   hyperGate0360=wideRacing0310.hyperGate;
   const {installCinematicWave0320}=await import("./tunnel/cinematic-color-wave.mjs");
   cinematicWave0320=installCinematicWave0320(THREE,scene,{comfort:true});
+  if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftFinishVisibility=()=>wideRacing0310.finishVisibility();
   if(new URLSearchParams(location.search).get("wideSmoke")==="1")window.__skyshiftWideRacingProbe=()=>({...wideRacing0310.stats(),deckAudit:deckGeometryAudit028911(),physicalWidth:widthAt(0),cinematicWave:cinematicWave0320.stats(),hyperGate:hyperGate0360.stats(),manta:{...activeCraft.polishStats(),sockets:activeCraft.engineSockets.map(s=>[s.x,s.y,s.z]),finish:Object.fromEntries(["titanium","chamfer","graphite","turbine"].map(k=>{const m=activeCraft.materials[k];return [k,{color:m.color.getHex(),roughness:m.roughness,metalness:m.metalness,clearcoat:m.clearcoat}];}))}});
  }
  if(new URLSearchParams(location.search).get("satinComfortSmoke")==="1")window.__skyshiftSatinComfortProbe=()=>({requested:satinComfortEnabled0310(location.search),profile:satinComfort0310.stats(),pmrem:pmremPipeline?.stats?.(),zoneGeometry:trueSharedVault?.zoneGeometryStats?.()});
@@ -3813,7 +3814,7 @@ async function initScene(){
   "3 × 3,400 M · GRIP · OPEN SWEEPS · LUMEN PASS · NO RISK LINES":
   "3 × 3,400 M · GRIP · WALL · CORKSCREW · SHADOW TUNNEL";
  if(VAULT_MEGA_JUMP_ACTIVE){
-  const displayedRelease=widePreview0310?"0.36.4":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
+  const displayedRelease=widePreview0310?"0.36.5":raceProgress0312?CURRENT_RACE_PRESENTATION:VAULT_JUMP_VERSION;
   UI.trackName.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.topbarTrack.textContent=(widePreview0310?"NEON VAULT · WIDE EDITION · ":isRift()?"NEON RIFT · DYNAMIC 3D · ":"NEON VAULT · MEGA JUMP · ")+displayedRelease;
   UI.trackTagline.textContent=isRift()?"BANKED S-CURVES · VERTICAL RIFT · TWIN LEAPS":"EXPANSION CHAMBER · 54.4 M LEAP · AIR TRICKS";
@@ -4009,7 +4010,7 @@ function endRun(won){
  recordRealGhostPose(true);
  const ttResult=raceSession.finish(won,flight);
  UI.end.dataset.mode="race";
- $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.36.4":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
+ $("result-course").textContent=(widePreview0310?"WIDE VAULT":isRift()?"NEON RIFT":"NEON VAULT")+" · "+(widePreview0310?"0.36.5":raceProgress0312?CURRENT_RACE_PRESENTATION:"LEGACY RULES");
  const card=$("pilot-result-card");
  card.classList.remove("hidden");
  const shield=clamp(flight.shield,0,100);

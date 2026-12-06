@@ -275,6 +275,83 @@ export const FINISH_ARCHITECTURE_0364=Object.freeze({
  joints:Object.freeze([8,11,19,22])
 });
 const F64=FINISH_ARCHITECTURE_0364;
+// The previous wide ribbon crossed the opaque central ridge. Give each
+// diffuser its own swept surface, with a shallow seat and a clear lens
+// face. Both still use the same native arch shader/material/draw batch.
+export const FINISH_ARCHITECTURE_0365=Object.freeze({
+ ...F64,version:"0.36.5",grooveDepth:1.00,lensClearance:.10,
+ exitLead:1.72,mainGain:1.0,secondaryGain:.78,washGain:.15,
+ ribbonOffsets:Object.freeze([-1.6,-.8,-.4,-.26,0,.26,.4,.8,1.6])
+});
+const F65=FINISH_ARCHITECTURE_0365;
+const smoother65=(a,b,u)=>{const t=clamp((u-a)/(b-a),0,1);return t*t*t*(t*(t*6-15)+10);};
+export function finishArchitecturePlan0365(module,lap){
+ return finishArchitecturePlan0364(module,lap).map(b=>({...b,corrected:true}));
+}
+export function finishChannelFrame0365(u,band){
+ const split=band.tail?0:finishChannelSplit0363(u);
+ const nativeCenter=clamp(band.portal+ARCH_PROFILE.centerOffset,.65,366.9);
+ const crown=band.hero?smoother65(7,12,u)*(1-smoother65(18,23,u)):0;
+ const center=nativeCenter-F65.crownLead*crown+(band.hero||band.tail?0:F65.exitLead*split);
+ const offset=F65.channelOffset*split;
+ return {center,split,main:center-offset,secondary:center+offset,crown};
+}
+export function finishCollarDepth0365(s,u,band){
+ const edge=finishSmooth(0,1.05,Math.min(s-band.from,band.to-s)),f=finishChannelFrame0365(u,band);
+ const d=Math.min(Math.abs(s-f.main),Math.abs(s-f.secondary));
+ const groove=1-finishSmooth(F65.channelHalf,F65.channelHalf+F65.channelFeather,d);
+ const joint=1-finishSmooth(.025,.11,Math.min(...F65.joints.map(x=>Math.abs(u-x))));
+ const depth=mix(F65.collarDepth-.12*joint,F65.grooveDepth,groove);
+ return mix(F65.baseDepth,band.tail?F65.collarDepth-.12*joint:depth,edge*finishChannelSplit0363(u));
+}
+function finishRows0365(){
+ const us=[5,25];
+ for(let u=5;u<25;u+=.25)us.push(u);
+ for(const u of F65.joints)us.push(u-.11,u-.025,u,u+.025,u+.11);
+ return [...new Set(us)].sort((a,b)=>a-b);
+}
+export function finishRibbonPoint0365(u,offset,channel,band){
+ const f=finishChannelFrame0365(u,band),s=clamp(f[channel]+offset,0,368);
+ // A flush diffuser above the maximum adjacent ridge, not down inside
+ // the recess where an oblique ray can hit the shoulder before the core.
+ // Preserve native L-foot endpoints using the original inset convention.
+ const [x,y]=smoothVaultProfile(s,u),inset=ARCH_PROFILE.inset;
+ const rounded=u>9.5&&u<20.5;
+ const dx=rounded?inset*clamp(x/4.45,-1,1)*(.45+.55*finishSmooth(8,12,Math.abs(x))):Math.sign(x)*inset*(Math.abs(x)>10?1:.45);
+ const base=[x-dx,y-(y>12?inset*.7:0)];
+ const depth=F65.collarDepth+F65.lensClearance;
+ const lens=localPoint(s,u,depth,true);
+ return {s,u,x:mix(base[0],lens[0],f.split),y:mix(base[1],lens[1],f.split),distance:s-f[channel],split:f.split};
+}
+// Explicit variable ranges preserve half cadence even though only the
+// two special arches have more vertices. Never divide the new batch into
+// equal portal groups: that would silently draw unrelated triangles.
+export function finishArchIndices0365(ranges){
+ const out=[];
+ for(const a of ranges)if(HALF_ARCH_PORTALS.includes(a.portal))for(let i=a.start;i<a.start+a.count;i++)out.push(i);
+ return Uint32Array.from(out);
+}
+function appendFinishRibbons0365(dest,sample,band){
+ const rows=finishRows0365(),ranges=[];
+ for(const channel of ["main","secondary"]){
+  const start=dest.p.length/3,tag=channel==="main"?2:3;
+  const v=(u,d)=>{
+   const q=finishRibbonPoint0365(u,d,channel,band),p=sample(q.s,q.x,q.y);
+   dest.p.push(p.x,p.y,p.z);dest.c.push(tag,1,1);dest.arc.push(q.s);
+   dest.uv.push(q.distance,u>=12&&u<=18?1:0);dest.local.push(u,q.s);
+  };
+  for(let i=0;i<rows.length-1;i++)for(let j=0;j<F65.ribbonOffsets.length-1;j++){
+   const a=rows[i],b=rows[i+1],x=F65.ribbonOffsets[j],y=F65.ribbonOffsets[j+1];
+   // Module seam clipping can collapse a cell; do not emit zero-area quads.
+   const ax=finishRibbonPoint0365(a,x,channel,band),ay=finishRibbonPoint0365(a,y,channel,band);
+   const bx=finishRibbonPoint0365(b,x,channel,band),by=finishRibbonPoint0365(b,y,channel,band);
+   if(ay.s-ax.s<1e-8&&by.s-bx.s<1e-8)continue;
+   for(const [u,d] of [[a,x],[a,y],[b,y],[a,x],[b,y],[b,x]])v(u,d);
+  }
+  ranges.push({channel,start,count:dest.p.length/3-start,tag});
+ }
+ return ranges;
+}
 export function finishArchitecturePlan0364(module,lap){
  return finishArchitecturePlan0363(module,lap).map(b=>({...b,detailed:true,
   ...(b.hero?{from:b.portal-F64.bandBefore,to:b.portal+F64.bandAfter}:b.tail?{}:{to:b.portal+F64.bandAfter})}));
@@ -345,7 +422,7 @@ export function finishCrown0362(portal=FA.entryPortal,profile=FA){
 }
 export function finishCrown0363(portal=F63.entryPortal){return finishCrown0362(portal,F63);}
 export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wide=false,wideBays=[],finishBands=[]}={}){
- const panels=empty(),spine=empty(),hex=empty(),arch=empty();
+ const panels=empty(),spine=empty(),hex=empty(),arch=empty(),archRanges=[],finishRibbons=[];
  const inlayBays=wide?wideBays:originalHexBays;
  const add=(dest,s,u,depth,color,uv=[0,0])=>{
   const [x,y]=localPoint(s,u,typeof depth==="function"?depth(s,u):depth,wide),p=sample(s,x,y);
@@ -384,7 +461,11 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
  for(const portal of portals){
   const center=clamp(portal+ARCH_PROFILE.centerOffset,.65,366.9);
   const a=Math.max(0,center-ARCH_PROFILE.haloWidth/2),b=Math.min(368,center+ARCH_PROFILE.haloWidth/2);
-  const finishBand=finishBands.find(f=>f.detailed&&!f.tail&&f.portal===portal);
+  const finishBand=finishBands.find(f=>f.detailed&&!f.tail&&f.portal===portal),start=arch.p.length/3;
+  if(finishBand?.corrected){
+   finishRibbons.push(...appendFinishRibbons0365(arch,sample,finishBand));
+   archRanges.push({portal,start,count:arch.p.length/3-start});continue;
+  }
   for(let j=5;j<25;j++){
    // Native inset convention seats this on the existing curved rib.
    const v=(s,u)=>{
@@ -409,6 +490,7 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
    const steps=wide?smoothVaultFacetSteps(j,true):1;
    for(let k=0;k<steps;k++){const lo=j+k/steps,hi=j+(k+1)/steps;for(const [s,u] of [[a,lo],[b,lo],[b,hi],[a,lo],[b,hi],[a,hi]])v(s,u);}
   }
+  archRanges.push({portal,start,count:arch.p.length/3-start});
  }
  const panelColor=(s,u)=>{
   const {arch,spine}=satinSpillWeights(s,u);
@@ -463,7 +545,23 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
  // behind the native luminous inset; no separate colored light strips.
  const finishStart=panels.p.length/3;
  for(const band of finishBands){
-  if(band.detailed&&!band.tail){
+  if(band.corrected&&!band.tail){
+   const rows=finishRows0365();
+   const knots=u=>{
+    const f=finishChannelFrame0365(u,band);
+    // Keep ordered, non-crossing boundaries as the channels join at the foot.
+    const offsets=[-2.85,-1.85,-1.57,-1.33,-1.05,-.77,-.53,0,.53,.77,1.05,1.33,1.57,1.85,2.85];
+    return [band.from,...offsets.map(x=>clamp(f.center+x,band.from,band.to)),band.to];
+   };
+   for(let k=0;k<rows.length-1;k++){
+    const u=rows[k],v=rows[k+1],a=knots(u),b=knots(v);
+    for(let i=0;i<a.length-1;i++){
+     if(a[i+1]-a[i]<1e-8&&b[i+1]-b[i]<1e-8)continue;
+     quad(panels,[[a[i],u],[a[i+1],u],[b[i+1],v],[b[i],v]],(s,u)=>finishCollarDepth0365(s,u,band),
+      (s,u)=>[F65.bodyTag,satinSpillWeights(s,u,true).arch,.008],(s,u)=>[(s-band.from)/(band.to-band.from),(u-5)/20]);
+    }
+   }
+  }else if(band.detailed&&!band.tail){
    // Sweep the actual groove cross-section along the curved channel
    // path. Both roof turns and the side joints have explicit vertices.
    const us=[5,25];
@@ -584,7 +682,7 @@ export function buildTwinHexData(sample,{hybrid=false,slash=false,half=false,wid
   surface(hex,xlo,xhi,lo,hi,SLASH_PROFILE.depth,[1,1,0],
    (s,u)=>[(s-xlo)/(xhi-xlo),side<0?(u-lo)/(hi-lo):(hi-u)/(hi-lo)]);
  }
- return {panels,spine,hex,arch,finishVertices,fields:inlayBays.length,slashFields:slash?inlayBays.length:0,cellsPerSide,spineSegments,seamSpans};
+ return {panels,spine,hex,arch,archRanges,finishRibbons,finishVertices,fields:inlayBays.length,slashFields:slash?inlayBays.length:0,cellsPerSide,spineSegments,seamSpans};
 }
 export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fixedDesign=null){
  const module=tunnel.modules[0];
@@ -595,7 +693,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
  if(!selectedGuide||!Array.isArray(selectedGuide.spans))throw Error("Wide concept requires the full-lap guide plan");
  const guideData=buildWideGuideData(frame,selectedGuide.spans);
  const finishBands=inlayPolicy?.finishBands??[],finishRefined=finishBands.some(b=>b.refined),finishHero=finishBands.find(b=>b.refined&&b.hero);
- const finishDetailed=finishBands.some(b=>b.detailed),finishLitBands=finishBands.filter(b=>b.detailed&&!b.tail);
+ const finishDetailed=finishBands.some(b=>b.detailed),finishLitBands=finishBands.filter(b=>b.detailed&&!b.tail),finishCorrected=finishBands.some(b=>b.corrected);
  const data=buildTwinHexData(frame,fixedDesign?{hybrid:true,wide:true,slash:fixedDesign.slashPanels,half:fixedDesign.archCadence==="half",wideBays,finishBands}:undefined),hybridPanels=fixedDesign?null:buildTwinHexData(frame,{hybrid:true}).panels;frame.clear();
  const original=[],nativeObsidian=[],nativeCadence=[];
  tunnel.root.traverse(m=>{
@@ -709,11 +807,20 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
     float hgJoint0364=1.0-smoothstep(.025,.10+hgJointAA0364,hgJointD0364);
     float hgLipD0364=min(abs(vTwinUV.x-.055),abs(vTwinUV.x-.945));
     float hgLip0364=1.0-smoothstep(.012,.036+fwidth(hgLipD0364),hgLipD0364);
-    vec3 hgBase0364=mix(vec3(.032,.041,.052),vec3(.014,.019,.027),hgCrown0363);
+    vec3 hgBase0364=mix(${finishCorrected?"vec3(.024,.030,.039)":"vec3(.032,.041,.052)"},vec3(.014,.019,.027),hgCrown0363);
     vec3 hgDetail0364=hgBase0364*(1.0-.54*hgJoint0364*(1.0-hgCrown0363))+vec3(.011,.013,.016)*hgLip0364*(1.0-hgCrown0363);
     diffuseColor.rgb=mix(diffuseColor.rgb,hgDetail0364,hgBody0363);
    `);
-   if(i===3&&finishLitBands.length)terms.push(`
+   if(i===3&&finishCorrected&&finishLitBands.length)terms.push(`
+    // UV.x is now the physical signed distance within ONE diffuser.
+    // Reuse native core/halo width and coverage, not a squeezed double mask.
+    float hgRibbon0365=step(1.5,twinW.r),hgSecond0365=step(2.5,twinW.r);
+    float hgSplit0365=smoothstep(5.0,8.0,vTwinLocal.x)*(1.0-smoothstep(22.0,25.0,vTwinLocal.x));
+    float hgGain0365=mix(${F65.mainGain.toFixed(3)},${F65.secondaryGain.toFixed(3)}*hgSplit0365,hgSecond0365);
+    vec3 hgNeon0365=studioChroma(studioArchInlay(vTwinUV.x,mix(twinPrimary,twinHighlight,hgSecond0365),uTwinHybrid)*hgGain0365,uTwinSourceSat);
+    diffuseColor.rgb=mix(diffuseColor.rgb,hgNeon0365,hgRibbon0365);
+   `);
+   else if(i===3&&finishLitBands.length)terms.push(`
     float hgLocal0364=step(1.5,twinW.r);
     float hgSplit0364=smoothstep(5.0,8.0,vTwinLocal.x)*(1.0-smoothstep(22.0,25.0,vTwinLocal.x));
     float hgOffset0364=${F64.channelOffset.toFixed(3)}*hgSplit0364;
@@ -782,14 +889,14 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
      vec3 hybridShoulder=wash*edgeSheen*resolved*.24;
      ${finishRefined?"vec3 hgPbr0363=outgoingLight;":""}
      outgoingLight=studioChroma((satinBase+wash+softSpec+grazingSatin+wash*.19*edgeSheen*resolved+uTwinHybrid*(hybridLocal+hybridShoulder)+outgoingLight*mix(.12,.55,uTwinHybrid))*mix(1.0,mix(.19,1.0,bevel),resolved),uTwinSurfaceSat);
-     ${finishRefined?`vec3 hgSatin0363=diffuseColor.rgb*(.76+.24*facing)+hgPbr0363*.22+wash*${(finishDetailed?F64:F63).washGain.toFixed(3)}*(.72+.28*grazing);
-     ${finishDetailed?"hgSatin0363+=vec3(.014,.017,.021)*hgLip0364*(.45+.55*grazing)*(1.0-hgCrown0363);":""}
+     ${finishRefined?`vec3 hgSatin0363=diffuseColor.rgb*(.76+.24*facing)+hgPbr0363*.22+wash*${(finishCorrected?F65:finishDetailed?F64:F63).washGain.toFixed(3)}*(.72+.28*grazing);
+     ${finishDetailed?(finishCorrected?"hgSatin0363+=vec3(.009,.011,.014)*hgLip0364*(.45+.55*grazing)*(1.0-hgCrown0363);":"hgSatin0363+=vec3(.014,.017,.021)*hgLip0364*(.45+.55*grazing)*(1.0-hgCrown0363);"):""}
      outgoingLight=mix(outgoingLight,hgSatin0363,hgBody0363);`:""}
     `+"\n"+out);
    }
    Object.assign(shader.uniforms,U);compiled[i]++;
   };
-  mat.customProgramCacheKey=()=>"studio-twin-hex-1324-"+i+"-"+wideBays.map(b=>b.portal+":"+b.hexSide).join(",")+(finishRefined?(finishDetailed?"-finish0364-":"-finish0363-")+(finishHero?.portal??"exit"):"");
+  mat.customProgramCacheKey=()=>"studio-twin-hex-1324-"+i+"-"+wideBays.map(b=>b.portal+":"+b.hexSide).join(",")+(finishRefined?(finishCorrected?"-finish0365-":finishDetailed?"-finish0364-":"-finish0363-")+(finishHero?.portal??"exit"):"");
   const mesh=new THREE.Mesh(g,mat);mesh.name=names[i];if(i===3)mesh.renderOrder=3;mesh.visible=false;tunnel.root.add(mesh);return mesh;
  });
  const conceptGeometries=meshes.map(m=>m.geometry),conceptGeometry=conceptGeometries[0];
@@ -846,7 +953,33 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
   }
   return samples;
  }
- return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,seamVisibility,restoreObsidian,
+ // Explicit smoke-only ray audit on the mounted, Wide-deformed CPU
+ // geometry at rest. Test both sides and crown, from perpendicular and
+ // approach views. Does not claim GPU wave displacement visibility.
+ function finishVisibility(){
+  if(!finishCorrected||!data.finishRibbons.length)return [];
+  const g=meshes[3].geometry,local=g.getAttribute("twinLocal"),uv=g.getAttribute("uv"),arc=g.getAttribute("twinArc"),pos=g.getAttribute("position");
+  const ray=new THREE.Raycaster(),samples=[];
+  tunnel.root.updateMatrixWorld(true);
+  for(const ribbon of data.finishRibbons)for(const u of [8,11,15,19,22]){
+   let idx=-1,best=Infinity;
+   for(let i=ribbon.start;i<ribbon.start+ribbon.count;i++){
+    const error=Math.abs(local.getX(i)-u)*10+Math.abs(uv.getX(i));
+    if(error<best){best=error;idx=i;}
+   }
+   if(idx<0||best>1e-4)throw Error("Missing mounted Hyper Gate core sample");
+   const point=new THREE.Vector3().fromBufferAttribute(pos,idx).applyMatrix4(meshes[3].matrixWorld),station=arc.getX(idx);
+   for(const [lead,lateral] of [[0,0],[20,-4],[20,4]]){
+    const s=((station-lead)%lap+lap)%lap,o=positionAt(s,lateral,8);
+    const from=new THREE.Vector3(o.x,o.y,o.z),delta=point.clone().sub(from),distance=delta.length();
+    ray.set(from,delta.normalize());ray.near=0;ray.far=Math.max(0,distance-.045);
+    const hits=ray.intersectObjects([meshes[0],rib.m],false);
+    samples.push({portal:finishLitBands[0].portal,channel:ribbon.channel,u,lead,lateral,clear:hits.length===0,obstacle:hits[0]?.object.name??null,distanceToCore: hits.length?distance-hits[0].distance:null});
+   }
+  }
+  return samples;
+ }
+ return {focusStation:module.start+125*module.meters/module.sourceMeters,updateWave,seamVisibility,finishVisibility,restoreObsidian,
   setRichAtmosphere(on){U.uTwinRich0352.value=on?1:0;U.uTwinSurfaceSat.value=on?RICH_CHROMATIC_0352.tunnelSaturation/1.12:1;},
   apply(on,design){
    const nextObsidian=on&&isObsidian(design.concept);
@@ -863,7 +996,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
    meshes[2].geometry=wide?extra[1]:conceptGeometries[2];
    meshes[1].geometry=obsidian?obsidianGeometry[1]:extra?extra[2]:conceptGeometries[1];
    meshes[3].geometry=obsidian?obsidianGeometry[2]:extra?extra[3]:conceptGeometries[3];
-   if(wide){wideArchHalf??=new THREE.BufferAttribute(halfPortalIndices(meshes[3].geometry.getAttribute("position").count),1);meshes[3].geometry.setIndex(half?wideArchHalf:null);}
+   if(wide){wideArchHalf??=new THREE.BufferAttribute(finishCorrected?finishArchIndices0365(data.archRanges):halfPortalIndices(meshes[3].geometry.getAttribute("position").count),1);meshes[3].geometry.setIndex(half?wideArchHalf:null);}
    const material=meshes[0].material,map=hybrid?reflectionMap:null;
    if(material.envMap!==map){material.envMap=map;material.needsUpdate=true;}
    material.envMapIntensity=hybrid&&design.lights.pmrem?design.material.tunnelPmrem*.55:0;
@@ -884,7 +1017,7 @@ export function installTwinHexConcept(THREE,tunnel,positionAt,lap,inlayPolicy,fi
    meshes[3].visible=on&&(design.lights.arch||design.lights.crown);
    meshes[4].visible=wide&&design.lights.guide&&guideData.spans.length>0;
   },
-  stats:()=>({active,stage,finishArchitecture:{bands:finishBands,vertices:data.finishVertices,sharedPanelBatch:true,sharedNativeNeon:true,refined:finishRefined,dualChannel:!!finishHero||finishLitBands.length>0,bodyTag:finishRefined?F63.bodyTag:null,washGain:finishRefined?(finishDetailed?F64:F63).washGain:null,detailed:finishDetailed,channelSeparation:finishLitBands.length?2*F64.channelOffset:null,crownContinuity:!!finishHero&&finishDetailed,matchingExit:finishLitBands.some(b=>!b.hero)},smoothVault:{enabled:wide,profile:SMOOTH_VAULT,archVertices:meshes[3].geometry.getAttribute("position").count,ribVertices:rib.m.geometry.getAttribute("position").count,ribCoatShared:rib.users.every(m=>m.geometry===rib.m.geometry),addedDrawBatches:0},chromatic:{enabled:wide,profile:CHROMATIC_SATIN,richAtmosphere:U.uTwinRich0352.value,richProfile:RICH_CHROMATIC_0352,front:U.uTwinFront.value,waveActive:U.uTwinActive.value,primaryFrom:U.uTwinPrimaryFrom.value.getHex(),primaryTo:U.uTwinPrimaryTo.value.getHex(),secondaryFrom:U.uTwinSecondaryFrom.value.getHex(),highlightFrom:U.uTwinHighlightFrom.value.getHex(),addedLights:0,addedPasses:0},inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"relaxed-grade-chord-accent-exclusion",cadence:"half-lap",eligibleCount:selectedGuide.eligibleCount,newDrawBatches:meshes[4].visible?1:0},cadence:{alignedFoot:wide&&half&&nativeCadence.some(r=>r.trimSpill&&r.m.geometry.getAttribute("trackS")),trimmedRibFoot:wide&&half&&!!fixedDesign&&rib.m.geometry.index?.count===HALF_ARCH_PORTALS.length*(372-12),trimmedFootSpill:wide&&half&&nativeCadence.some(r=>r.trimSpill),trimmedFloorMount:wide&&half&&nativeCadence.some(r=>r.trim),mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:meshes[3].geometry.index?.count??meshes[3].geometry.getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.m.geometry.getAttribute("position").count,drawn:r.m.geometry.index?.count??r.m.geometry.getAttribute("position").count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
+  stats:()=>({active,stage,finishArchitecture:{bands:finishBands,vertices:data.finishVertices,sharedPanelBatch:true,sharedNativeNeon:true,refined:finishRefined,dualChannel:!!finishHero||finishLitBands.length>0,bodyTag:finishRefined?F63.bodyTag:null,washGain:finishRefined?(finishCorrected?F65:finishDetailed?F64:F63).washGain:null,detailed:finishDetailed,corrected:finishCorrected,separateRibbons:data.finishRibbons.map(a=>({channel:a.channel,vertices:a.count})),archRanges:data.archRanges.map(a=>({...a})),lensClearance:finishCorrected?F65.lensClearance:null,channelSeparation:finishLitBands.length?2*F64.channelOffset:null,crownContinuity:!!finishHero&&finishDetailed,matchingExit:finishLitBands.some(b=>!b.hero)},smoothVault:{enabled:wide,profile:SMOOTH_VAULT,archVertices:meshes[3].geometry.getAttribute("position").count,ribVertices:rib.m.geometry.getAttribute("position").count,ribCoatShared:rib.users.every(m=>m.geometry===rib.m.geometry),addedDrawBatches:0},chromatic:{enabled:wide,profile:CHROMATIC_SATIN,richAtmosphere:U.uTwinRich0352.value,richProfile:RICH_CHROMATIC_0352,front:U.uTwinFront.value,waveActive:U.uTwinActive.value,primaryFrom:U.uTwinPrimaryFrom.value.getHex(),primaryTo:U.uTwinPrimaryTo.value.getHex(),secondaryFrom:U.uTwinSecondaryFrom.value.getHex(),highlightFrom:U.uTwinHighlightFrom.value.getHex(),addedLights:0,addedPasses:0},inlayGeometrySides:inlayGeometrySides(),wallHex:{profile:wide?"shield-hollow":"original",...(wide?SHIELD_WALL_HEX:{})},guide:{active:meshes[4].visible,facets:[...WIDE_GUIDE_SEAM.facets],spans:guideData.spans,vertices:meshes[4].geometry.getAttribute("position").count,colorRole:"highlight",glow:"shared-hex-stroke",policy:"relaxed-grade-chord-accent-exclusion",cadence:"half-lap",eligibleCount:selectedGuide.eligibleCount,newDrawBatches:meshes[4].visible?1:0},cadence:{alignedFoot:wide&&half&&nativeCadence.some(r=>r.trimSpill&&r.m.geometry.getAttribute("trackS")),trimmedRibFoot:wide&&half&&!!fixedDesign&&rib.m.geometry.index?.count===HALF_ARCH_PORTALS.length*(372-12),trimmedFootSpill:wide&&half&&nativeCadence.some(r=>r.trimSpill),trimmedFloorMount:wide&&half&&nativeCadence.some(r=>r.trim),mode:half?"half":"full",sourceArches:portals.length,drawnArches:half?HALF_ARCH_PORTALS.length:portals.length,indexCount:meshes[3].geometry.index?.count??meshes[3].geometry.getAttribute("position").count,footUnchanged:!half,nativeBatches:nativeCadence.map(r=>({name:r.m.name,full:r.m.geometry.getAttribute("position").count,drawn:r.m.geometry.index?.count??r.m.geometry.getAttribute("position").count}))},slash:{active:slash,fields:slash?wideBays.length:0,spans:SLASH_SPANS,bays:wide?wideBays:[],strokes:SLASH_PROFILE.count,gain:U.uTwinSlash.value,sharedBatch:true},obsidian:{active:obsidian,profile:OBSIDIAN_STYLE,allocated:!!obsidianGeometry,fixtures:obsidianData?.fixtures.length??0,whiteFixtures:obsidianData?.fixtures.filter(f=>f.white).length??0,shellQuads:obsidianData?.shellQuads??0,nativeHidden:obsidian&&nativeObsidian.every(o=>!o.m.visible),hexVisible:meshes[2].visible,archVisible:meshes[3].visible},hybrid:{active:hybrid,profile:HYBRID_DEPTH,originalPmrem:hybrid&&meshes[0].material.envMap===reflectionMap,pmremIntensity:meshes[0].material.envMapIntensity,cold:U.uTwinCold.value,warm:U.uTwinWarm.value,panelTriangles:meshes[0].geometry.getAttribute("position").count/3},shader:"skyshield-0305-surface-transfer",wallMaterial:meshes[0].material.type,compiled:compiled.slice(),surfaceUV:true,lightHierarchy:"local-satin-137",hexRadius:HEX_RADIUS,neonHarmonized:true,archProfile:{...ARCH_PROFILE,glow:{...ARCH_GLOW},active:meshes[3].visible,footUnchanged:!half},recessedReveal:true,recessDepth:PANEL_DEPTH.face-PANEL_DEPTH.hex,beveledPanels:true,distanceFiltering:"coverage-lod",hexSpans:[CONCEPT_HEX_SPAN,RIGHT_HEX_SPAN],spillGates:{arch:U.uTwinArch.value,crown:U.uTwinCrown.value,spine:U.uTwinSpine.value,hex:U.uTwinHex.value},wallRoughness:U.uTwinRough.value,materialResponse:Object.fromEntries(["uTwinSurfaceSat","uTwinSourceSat","uTwinCore","uTwinHalo","uTwinRoughResponse","uTwinMetalResponse","uTwinSpecResponse"].map(k=>[k,U[k].value])),fields:wide?wideBays.length:data.fields,cellsPerSide:data.cellsPerSide,spineSegments:data.spineSegments,seam:{...SEAM_LIGHT,spans:data.seamSpans.length,longest:Math.max(...data.seamSpans.map(x=>x.end-x.start))},meshes:meshes.length-(wide?0:1),triangles:meshes.filter((_,i)=>wide||i!==4).reduce((n,m)=>n+m.geometry.getAttribute("position").count/3,0),originalHidden:original.every(o=>!o.m.visible),originalRestored:original.every(o=>o.m.visible===o.visible),newDynamicLights:0,newRenderPasses:0}),
   dispose(){applyNativeCadence(false);smoothRib?.dispose();if(!fixedDesign)for(const g of wideShared??[])g.dispose();restoreObsidian();for(const o of original)o.m.visible=o.visible;for(let i=0;i<meshes.length;i++)meshes[i].geometry=conceptGeometries[i];alternateGeometry?.dispose();for(const g of obsidianGeometry??[])g.dispose();for(const pair of slashGeometries.values())for(const g of pair)g?.dispose();for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}
  };
 }

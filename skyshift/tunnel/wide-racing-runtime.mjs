@@ -1,7 +1,7 @@
 // Opt-in adapter. The game and Studio use the same geometry/material builders.
-import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan,finishArchitecturePlan0364} from "./art/twin-hex.mjs";
+import {installTwinHexConcept,selectWideInlayPlan,selectWideGuidePlan,finishArchitecturePlan0365} from "./art/twin-hex.mjs";
 import {installWideVault} from "./art/wide-vault.mjs";
-import {installIntegratedHyperGate0364} from "./art/hyper-gate.mjs";
+import {installIntegratedHyperGate0365} from "./art/hyper-gate.mjs";
 import {installStudioLighting} from "./art/lighting.mjs";
 import {installLiveMaterial} from "./art/live-material.mjs";
 import {RICH_CHROMATIC_0352} from "./art/emissive-inlay.mjs";
@@ -26,10 +26,10 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   // Exactly one fixed design per source module: do not allocate lab variants.
   for(const [i,module] of tunnel.modules.entries()){
    const root=tunnel.root.children[i];
-   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start),finishBands:finishArchitecturePlan0364(module,lap)},d);
+   const concept=installTwinHexConcept(THREE,{root,modules:[module]},sourcePositionAt,lap,{...policy,selectedBays:plan.get(module.start),selectedGuide:guidePlan.get(module.start),finishBands:finishArchitecturePlan0365(module,lap)},d);
    concepts.push(concept);
    concept.apply(true,d);concept.updateWave(initialWave);
-   if(Math.abs(module.end-lap)<1e-6)hyperGate=installIntegratedHyperGate0364(THREE,root,{module,modules:tunnel.modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness:d.material.tunnelRoughness});
+   if(Math.abs(module.end-lap)<1e-6)hyperGate=installIntegratedHyperGate0365(THREE,root,{module,modules:tunnel.modules,sourcePositionAt,lap,laps,initialWave,widthAt,tunnelRoughness:d.material.tunnelRoughness});
    const wide=installWideVault(root,positionAt,module,{sectionWeight:s=>1-chamberBlend(s),fixed:true,extraRoadHalfWidth:(WIDE_ROAD_0353.widthMeters-WIDE_ROAD_0353.baseWidthMeters)/2});
    deformations.push(wide);wide.apply(true,d.wide);wide.commit();
   }
@@ -54,6 +54,6 @@ export function installWideRacing(THREE,{tunnel,positionAt,sourcePositionAt,lap,
   ripple=installSurfaceRipple0331(THREE,{tunnel,positionAt,lap,roadMesh});
   ripple.update(initialWave);
  }catch(error){dispose();throw error;}
- return {active:true,hyperGate,updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);roadLayout.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRoadLanguage:on=>roadLayout.setRoadLanguage(on),setEdgeRestore:on=>roadLayout.setEdgeRestore(on),setRichAtmosphere,dispose,
+ return {active:true,hyperGate,finishVisibility:()=>concepts.flatMap(c=>c.finishVisibility()),updateWave:(wave,playerArc)=>{for(const c of concepts)c.updateWave(wave);roadLayout.updateWave(wave);ripple.update(wave,playerArc);},setRippleComparison:on=>ripple.setComparison(on),setRippleBaseline:on=>ripple.setBaseline(on),setRippleDoubleGain:on=>ripple.setDoubleGain(on),setRoadReadability:on=>roadLayout.setReadability(on),setRoadFinish:on=>roadLayout.setFinish(on),setRoadLanguage:on=>roadLayout.setRoadLanguage(on),setEdgeRestore:on=>roadLayout.setEdgeRestore(on),setRichAtmosphere,dispose,
   stats:()=>({active:!disposed,version:WIDE_RACING_VERSION,design:d,modules:concepts.map((c,i)=>({module:tunnel.modules[i],concept:c.stats(),wide:deformations[i].stats()})),lighting:lighting.stats(),material:material.stats(),ripple:ripple.stats(),roadLayout:roadLayout.stats(),richAtmosphere:{enabled:rich,profile:RICH_CHROMATIC_0352,addedLights:0,addedPasses:0}})};
 }
